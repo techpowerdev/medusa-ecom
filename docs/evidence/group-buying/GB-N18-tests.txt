@@ -1,0 +1,165 @@
+GB-N18 — ค่าคอนฟิกที่ไม่มีทางครบเป้า → 400 (สร้าง/แก้) + migration script log (spec 04 กฎข้อ 71, AC-610–612)
+ฐาน: origin/develop fe4f5c92 · Node 22.23.4 · รันในเครื่อง 2026-12-25
+
+== Red (ก่อนเขียน helper): unit target-reachable + validators ==
+Cannot find module '../utils/target-reachable' · Tests: 2 failed, 28 passed, 30 total
+
+== unit: target-reachable.unit.spec.ts + validators.unit.spec.ts (AC-610, กฎ 71b) ==
+PASS src/api/admin/group-buy/__tests__/validators.unit.spec.ts
+  AdminCreateGroupBuyCampaign — is_tax_inclusive
+    ✓ defaults to true when not sent
+    ✓ keeps an explicit true
+    ✓ keeps an explicit false
+    ✓ rejects a non-boolean ("true")
+    ✓ rejects a non-boolean (1)
+    ✓ rejects a non-boolean (null)
+  AdminCreateGroupBuyCampaign — single product (GB-6e)
+    ✓ rejects two products with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED
+    ✓ rejects empty values with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED
+    ✓ rejects no target rules with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED
+    ✓ rejects a variant scope with GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED
+  AdminCreateGroupBuyCampaign — date range refine (GB-N9)
+    ✓ starts_at "abc" + valid ends_at → only starts_at issues, no range issue
+    ✓ ends_at "abc" + valid starts_at → only the ends_at date-time format issue
+    ✓ starts_at null + ends_at "abc" → only the ends_at issue
+    ✓ valid dates with ends_at equal than starts_at → range issue at ends_at (unchanged)
+    ✓ valid dates with ends_at earlier than starts_at → range issue at ends_at (unchanged)
+    ✓ valid and ordered → success
+    ✓ starts_at null → success
+    ✓ starts_at omitted → success
+  AdminCreateGroupBuyCampaign — max units refine with a bad application_method (GB-N9)
+    ✓ application_method omitted → issue at application_method, no max units issue
+    ✓ application_method null → issue at application_method, no max units issue
+    ✓ application_method a string → issue at application_method, no max units issue
+    ✓ application_method an empty object → issue at application_method, no max units issue
+    ✓ application_method max_quantity as a string → issue at application_method, no max units issue
+    ✓ target_type order (child refine fails, continue) → both the target_type and the max units issues
+  AdminCreateGroupBuyCampaign — unreachable target (GB-N18)
+    ✓ people 6 + max_people_per_group 5 → issue ที่ target_value มี code และชื่อ field
+    ✓ ขัดสองข้อ → สอง issue
+    ✓ ค่าเท่ากัน → success
+    ✓ target_value 1.5 → ไม่ throw, ไม่มี issue ของ GB_CAMPAIGN_TARGET_UNREACHABLE
+    ✓ target_value -3 → ไม่ throw, ไม่มี issue ของ GB_CAMPAIGN_TARGET_UNREACHABLE
+    ✓ max_people_per_group 1.5 → ไม่ throw, ไม่มี issue ของ GB_CAMPAIGN_TARGET_UNREACHABLE
+PASS src/modules/group_buy/__tests__/target-reachable.unit.spec.ts
+  targetReachConflicts
+    ✓ ขัดหลายข้อ → คืนทุกรายการ
+    ✓ null/undefined = ไม่จำกัด
+    ✓ ค่า int4 สูงสุดคูณกันไม่ overflow (BigInt)
+    ✓ target_value ไม่ใช่จำนวนเต็ม → ไม่ throw (validator ของ field เป็นตัวบอก)
+    ✓ target_value เป็น string → ไม่ throw (validator ของ field เป็นตัวบอก)
+    ✓ limit ไม่ใช่จำนวนเต็ม → ไม่ throw (validator ของ field เป็นตัวบอก)
+    ✓ ไฟล์ helper ไม่ import อะไรเลย (admin import ได้)
+    ข้อ 1: people > max_people_per_group
+      ✓ people 5, max_people_per_group 5 → []
+      ✓ people 6, max_people_per_group 5 → [["target_value","max_people_per_group"]]
+      ✓ orders ไม่ใช้ข้อ 1
+      ✓ units ไม่ใช้ข้อ 1
+    ข้อ 2: people/orders > max_total_orders
+      ✓ people: เท่ากันผ่าน, +1 ขัด
+      ✓ orders: เท่ากันผ่าน, +1 ขัด
+      ✓ units ไม่ใช้ข้อ 2
+    ข้อ 3: units > max_units_per_person × P
+      ✓ P = max_people_per_group: เท่ากันผ่าน, +1 ขัด
+      ✓ P = max_total_orders เมื่อน้อยกว่า max_people_per_group
+      ✓ P = max_total_orders เมื่อตั้งค่าเดียว
+      ✓ P เท่ากัน → เลือก max_people_per_group
+      ✓ ไม่ตั้ง max_units_per_person หรือไม่มี P → ไม่จำกัด
+    ข้อ 4: orders > max_people_per_group × max_units_per_person
+      ✓ เท่ากันผ่าน, +1 ขัด
+      ✓ ตั้งค่าเดียว → ไม่ใช้ข้อ 4
+      ✓ people ไม่ใช้ข้อ 4 (มีแค่ข้อ 1)
+  targetUnreachableMessages / assertTargetReachable
+    ✓ ข้อความขึ้นต้นด้วย code และระบุค่าของทุก field
+    ✓ ไม่ขัด → ไม่ throw
+    ✓ ขัด → MedusaError INVALID_DATA ข้อความรวมทุกรายการ
+    ✓ code ไม่อยู่ใน GB_CONFLICT_CODES (400 ไม่ใช่ 409)
+Test Suites: 2 passed, 2 total
+Tests:       56 passed, 56 total
+
+== integration http: group-buy-campaigns.spec.ts (AC-611) ==
+      ✓ creates a Medusa campaign + draft GBT- template promotion linked to the campaign
+      ✓ template code on a cart with X gives no adjustment; once active it would give X only
+      ✓ rolls back the Medusa campaign and template when the group buy campaign cannot be created
+      ✓ restores the campaign, template, links and Medusa campaign when a later step fails
+      ✓ requires an admin user
+      ✓ creates (returning template_promotion_id), lists, retrieves and updates a draft campaign
+      ✓ rejects an invalid body with 400
+      ✓ application_method omitted or null → 400 invalid_data (not 500); nothing is created
+      ✓ template is_tax_inclusive defaults to true, keeps false, and rejects a non-boolean (AC-20c)
+      ✓ returns 404 for an unknown campaign
+      ✓ DELETE on a draft campaign removes the campaign, template, Medusa campaign and links (AC-20a)
+      ✓ DELETE on an active campaign → 400 and nothing is removed (AC-20a)
+        ✓ rejects every non-ISO starts_at and ends_at (and ends_at null) with 400 invalid_data; nothing is created
+        ✓ starts_at null or omitted → 200 with a Medusa campaign that has no start
+        ✓ ISO Z and the same instant at +07:00 → 200 with identical Medusa campaign dates
+        ✓ ends_at not after starts_at → 400 as before
+      ✓ draft → active → ended succeed; active again on active is a no-op 200
+      ✓ rejects active → draft and ended → active with 400
+      ✓ rejects draft → active when the Medusa campaign ends_at has passed
+      ✓ editing target_value of an active campaign → 400; name and pay_within_hours are still editable
+      ✓ two concurrent POSTs with key K → both 200 with the same campaign; one of each is created
+      ✓ POST K again later (different body) → 200 same id, nothing new; key K2 → a new campaign
+      ✓ no key twice → two campaigns (previous behaviour)
+      ✓ key with a space → 400 invalid_data; nothing is created
+      ✓ key 129 characters → 400 invalid_data; nothing is created
+      ✓ key 7 characters → 400 invalid_data; nothing is created
+      ✓ accepts a 128-character key
+      ✓ POST K that fails after the lock → error, nothing left; POST K again → 200 without waiting for the lock TTL
+      ✓ createGroupBuyCampaignWorkflow called directly and concurrently with the same key → one campaign
+      ✓ POST with one product → 200
+      ✓ POST with two products → 400 invalid_data with the code; no Medusa campaign/promotion is created
+      ✓ POST with values: [] → 400 invalid_data with the code; no Medusa campaign/promotion is created
+      ✓ POST with no items.product.id rule → 400 invalid_data with the code; no Medusa campaign/promotion is created
+      ✓ POST with a variant-level scope → 400 invalid_data with the code; no Medusa campaign/promotion is created
+      ✓ createGroupBuyCampaignWorkflow called directly with two products → same code; nothing is created
+      ✓ draft whose template was edited to two products via the Promotion module → activate 400, still draft
+      ✓ fixed thb 500 → 400 invalid_data with the lowest variant price; nothing is created
+      ✓ fixed thb 1000 → 400 invalid_data with the lowest variant price; nothing is created
+      ✓ fixed usd 20 → 400 invalid_data with the lowest variant price; nothing is created
+      ✓ fixed thb 499.99 (price list THB 100 is ignored) → 200
+      ✓ fixed usd 19 → 200
+      ✓ percentage 100 → 200
+      ✓ allocation across is compared with the unit price too: 500 → 400, 499.99 → 200
+      ✓ a failed request with idempotency_key K, then K again with 499.99 → 200 and one campaign is created
+      ✓ POST with target_value = 2147483648 → 400 invalid_data; nothing is created
+      ✓ POST with max_total_orders = 2147483648 → 400 invalid_data; nothing is created
+      ✓ POST with max_units_per_person = 2147483648 → 400 invalid_data; nothing is created
+      ✓ POST with max_people_per_group = 2147483648 → 400 invalid_data; nothing is created
+      ✓ POST with team_duration_hours = 2147483648 → 400 invalid_data; nothing is created
+      ✓ POST with pay_within_hours = 2147483648 → 400 invalid_data; nothing is created
+      ✓ max_total_orders and pay_within_hours = 2147483647 → 200 and read back unchanged
+      ✓ updating a draft with max_total_orders = 2147483648 → 400 invalid_data; value unchanged
+      ✓ POST max_quantity=2, max_units_per_person=3 → 400 invalid_data; nothing is created
+      ✓ POST max_quantity=2, max_units_per_person=2 → 200
+      ✓ POST max_quantity=2, max_units_per_person=1 → 200
+      ✓ POST without max_units_per_person → 200
+      ✓ POST without max_quantity (allocation across) and max_units_per_person=50 → 200
+      ✓ updating a draft so max_units_per_person exceeds the template max_quantity → 400; value unchanged
+      ✓ active campaign + max_units_per_person over the template max_quantity → 400 not_allowed (status check first); value unchanged
+      ✓ POST people 6 + max_people_per_group 5 → 400 invalid_data naming both fields; no Medusa campaign/promotion is created
+      ✓ POST orders 10 + max_total_orders 5 → 400; nothing is created
+      ✓ POST people 5 + max_people_per_group 5 (equal) → 200
+      ✓ POST orders 5 + max_total_orders 5 (equal) → 200
+      ✓ createGroupBuyCampaignWorkflow called directly → invalid_data with the code before the lock; nothing is created
+      ✓ draft people 5: max_people_per_group 4 → 400 and the value is unchanged; max_people_per_group null → 200
+      ✓ draft orders 5 + max_total_orders 5: target_value 6 alone → 400 (merged with the stored limit)
+Test Suites: 1 passed, 1 total
+Tests:       66 passed, 66 total
+
+== integration http: gb-n18-unreachable-target-report.spec.ts (AC-612) ==
+    ✓ ขัด 2 (draft, active) + ไม่ขัด 1 + ended ขัด 1 → warn ครบ 2 id พร้อม fields ไม่มี ended; แถวไม่เปลี่ยน; รันซ้ำได้ผลเดิม
+    ✓ ไม่มีแคมเปญที่ขัด → ไม่มี warn
+Test Suites: 1 passed, 1 total
+Tests:       2 passed, 2 total
+
+== integration http: group-buy-join.spec.ts (regression — เป้า orders ปรับให้ไม่เกิน max_total_orders) ==
+Test Suites: 1 passed, 1 total
+Tests:       40 passed, 40 total
+
+== pnpm --filter backend test:unit ==
+Test Suites: 166 passed, 166 total
+Tests:       3250 passed, 3250 total
+
+== pnpm lint && pnpm typecheck && build ==
+lint: 0 errors (warning เดิมของ develop เท่านั้น) · typecheck: ผ่าน · pnpm --filter backend build: ผ่าน

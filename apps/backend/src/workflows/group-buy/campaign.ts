@@ -29,6 +29,7 @@ import { assertCampaignPatchAllowed } from "../../modules/group_buy/utils/campai
 import { assertMaxUnitsWithinMaxQuantity } from "../../modules/group_buy/utils/max-units"
 import { assertFixedDiscountBelowPrice, type VariantPrice } from "../../modules/group_buy/utils/fixed-discount"
 import { assertSingleProductScope, singleProductIdOf } from "../../modules/group_buy/utils/single-product"
+import { assertTargetReachable } from "../../modules/group_buy/utils/target-reachable-error"
 import { generateTemplateCode } from "../../modules/group_buy/utils/template-code"
 import { loadGroupBuyCampaign } from "./load-campaign"
 
@@ -103,6 +104,8 @@ export const updateGroupBuyCampaignStep = createStep(
         loaded.promotion?.application_method?.max_quantity
       )
     }
+    // GB-N18 (กฎข้อ 71c): patch แบบ partial — รวมกับค่าเดิม (null ใน patch = ไม่จำกัด) แล้วตรวจก่อนเขียน
+    assertTargetReachable({ ...previous, ...patch })
 
     const campaign = await service.updateGroupBuyCampaigns({ id, ...patch })
     const restore = Object.fromEntries(Object.keys(patch).map((key) => [key, previous[key]]))
@@ -181,6 +184,15 @@ export const validateSingleProductScopeStep = createStep(
   }
 )
 
+// GB-N18 (spec 04 กฎข้อ 71b): ผู้เรียก workflow ตรงไม่ผ่าน validator — ตรวจก่อนสร้างอะไร (อ่านอย่างเดียว ไม่มี compensation)
+export const validateTargetReachableStep = createStep(
+  "validate-target-reachable",
+  async (input: GroupBuyCampaignConfig) => {
+    assertTargetReachable(input)
+    return new StepResponse(undefined)
+  }
+)
+
 // spec 04 กฎข้อ 41: ส่วนลด fixed ต้องต่ำกว่าราคาฐานต่ำสุดของ variant ในสกุลเดียวกัน — อ่านอย่างเดียว ไม่มี compensation
 // รันก่อน acquireLockStep ทุก request (รวม idempotency_key เดิม — กฎข้อ 41d); กันได้เฉพาะตอนสร้าง (กฎข้อ 41f)
 export const validateFixedDiscountBelowVariantPriceStep = createStep(
@@ -236,6 +248,7 @@ export const createGroupBuyCampaignWorkflow = createWorkflow(
   "create-group-buy-campaign",
   function (input: CreateGroupBuyCampaignInput) {
     validateSingleProductScopeStep(input)
+    validateTargetReachableStep(input)
     validateFixedDiscountBelowVariantPriceStep(input)
 
     // กฎข้อ 33b: lock ต่อ key แล้วค่อยหา — request พร้อมกันด้วย key เดียวกันเห็นแคมเปญที่ตัวแรกสร้าง
