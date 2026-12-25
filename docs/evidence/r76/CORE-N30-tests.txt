@@ -1,0 +1,46 @@
+# CORE-N30 — ผลทดสอบ (spec 01 กฎ 211, AC-643, ADR-056) — Medusa 2.23.1
+
+## unit: TEST_TYPE=unit jest src/api/admin/promotions/__tests__/storefront-public.unit.spec.ts
+PASS src/api/admin/promotions/__tests__/storefront-public.unit.spec.ts
+  STOREFRONT_PUBLIC_MESSAGES (AC-643 (10))
+    ✓ มีข้อความครบทุกเหตุผลของกฎข้อ 209 และทุกข้อความมีอักษรไทยและละติน (2 ms)
+  guardStorefrontPublic
+    ✓ ค่าผลของธงไม่ใช่ true ({"metadata": [Object]}) → next() โดยไม่ query affiliate (1 ms)
+    ✓ ค่าผลของธงไม่ใช่ true ({"metadata": [Object]}) → next() โดยไม่ query affiliate
+    ✓ ค่าผลของธงไม่ใช่ true ({"metadata": null}) → next() โดยไม่ query affiliate
+    ✓ ค่าผลของธงไม่ใช่ true ({"code": "AFF1"}) → next() โดยไม่ query affiliate
+    ✓ ค่าผลของธงไม่ใช่ true (undefined) → next() โดยไม่ query affiliate (1 ms)
+    ✓ ปิดธงของโค้ดที่เปิดไว้ได้เสมอ
+    ✓ เปิดธงของ percentage ปกติ → next(); promotion + affiliate รวม 2 query
+    ✓ ค่าเดิมทำให้ helper คืน automatic → 400 ข้อความของเหตุผลนั้น (1 ms)
+    ✓ ค่าเดิมทำให้ helper คืน buyget → 400 ข้อความของเหตุผลนั้น
+    ✓ ค่าเดิมทำให้ helper คืน group_buy → 400 ข้อความของเหตุผลนั้น
+    ✓ ค่าเดิมทำให้ helper คืน customer_specific → 400 ข้อความของเหตุผลนั้น
+    ✓ ค่าเดิมทำให้ helper คืน fixed_shipping → 400 ข้อความของเหตุผลนั้น (1 ms)
+    ✓ ค่าเดิมทำให้ helper คืน code_format → 400 ข้อความของเหตุผลนั้น
+    ✓ code ตรง affiliate (ไม่สนตัวพิมพ์) → 400 affiliate
+    ✓ ธงเปิดไว้แล้ว (ค่าเดิม) แก้ code เป็นค่าที่ตรง affiliate → 400
+    ✓ ค่าใน body มาก่อนค่าเดิม (field ต่อ field)
+    ✓ create: ใช้ rules ของ body และไม่ query promotion
+  ลำดับ middleware (กฎข้อ 211 — หลัง guard เดิมทั้งหมด)
+    ✓ /admin/promotions: guardStorefrontPublic อยู่ท้ายสุด
+    ✓ /admin/promotions/:id: guardStorefrontPublic อยู่ท้ายสุด (1 ms)
+Test Suites: 1 passed, 1 total
+Tests:       20 passed, 20 total
+
+## integration: TEST_TYPE=integration:http jest --forceExit integration-tests/http/core-n30-storefront-public-guard.spec.ts
+PASS integration-tests/http/core-n30-storefront-public-guard.spec.ts (8.966 s)
+    ✓ (1) percentage ปกติ → 200; GET ได้ธง true และ metadata key เดิมยังอยู่ (536 ms)
+    ✓ (2)(3)(6)(7) customer rule / affiliate code / automatic → 400 ตามเหตุผล; ส่ง false → 200 (541 ms)
+    ✓ (4)(5)(7) GBT-* ของแคมเปญ → 400 group_buy (false → 200); GB-* ของกลุ่ม → ข้อความ locked เดิม (384 ms)
+    ✓ (8) POST /admin/promotions พร้อมธง + rule customer.groups.id → 400 และไม่มี promotion ถูกสร้าง (153 ms)
+    ✓ (9) โค้ดที่เปิดธงแล้ว แก้ code เป็นค่าที่ตรง affiliate → 400 และ code เดิมไม่เปลี่ยน (182 ms)
+Test Suites: 1 passed, 1 total
+Tests:       5 passed, 5 total
+
+## red (ก่อนลงทะเบียน guard ใน middlewares.ts): integration 4 failed, 1 passed — (2)(4)(8)(9) ได้ 200 แทน 400; (1) ผ่านอยู่แล้ว (เปิดธงของโค้ดปกติ)
+
+## ชุดอื่นที่รันในเครื่อง
+- integration-tests/http/group-buy-promotion-lock.spec.ts (promotionLinks ขยาย fields): Tests: 30 passed, 30 total
+- pnpm --filter backend test:unit: Test Suites: 169 passed, 169 total · Tests: 3334 passed, 3334 total
+- pnpm lint (0 errors) · pnpm typecheck ผ่าน · pnpm --filter backend build ผ่าน
