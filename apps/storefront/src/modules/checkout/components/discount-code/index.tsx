@@ -1,8 +1,10 @@
 "use client"
 
+import { Button as LoadingButton } from "@/components/button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import React from "react"
@@ -14,6 +16,7 @@ import { useActionForm } from "@lib/hooks/use-action-form"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
 import { convertToLocale } from "@lib/util/money"
 import { isCustomerCode } from "@lib/util/price-breakdown"
+import { type PublicPromotionCode, publicCodesForCart, publicCodeTerms } from "@lib/util/public-promotion"
 import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
@@ -54,9 +57,11 @@ const INPUT_ERROR_ID = `${INPUT_ID}-error`
 
 type DiscountCodeProps = {
   cart: HttpTypes.StoreCart
+  /** CORE-N32 (spec 01 กฎข้อ 214a): โค้ดสาธารณะจาก `listPublicPromotionCodes` (หน้า server อ่านครั้งเดียว) — ว่าง/ไม่ส่ง = ไม่แสดงส่วนนี้ */
+  publicCodes?: PublicPromotionCode[]
 }
 
-const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
+const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [] }) => {
   const [isOpen, setIsOpen] = React.useState(false)
   // SFUI-26g (กฎ 102d; session หลัก 2026-12-02 Q2 = ค): error ของการลบโค้ด = ระดับฟอร์ม (Alert นอก isOpen — กฎ 85)
   // error ของการใส่โค้ด = fieldErrors.code ของ action → FieldError ใต้ discount-input
@@ -64,6 +69,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   // CORE-36 (กฎข้อ 94): โค้ดที่กำลังลบ (แสดงสถานะ) + ref กันคลิกซ้อนใน tick เดียว ก่อน state re-render (แบบ CORE-27)
   // CORE-40 (กฎข้อ 98a): ref/สถานะเดียวกันกันทั้งการใส่และการลบ — action โค้ดค้างได้ทีละหนึ่ง
   const [removingCode, setRemovingCode] = React.useState<string | null>(null)
+  // CORE-N32 (กฎข้อ 214c): โค้ดของการ์ดที่กำลังใส่ (ปุ่มนั้น isLoading) + error ใต้การ์ดนั้น — ใช้ busyRef เดียวกับฟอร์ม/การลบ
+  const [applyingCode, setApplyingCode] = React.useState<string | null>(null)
+  const [cardError, setCardError] = React.useState<{ code: string; message: string } | null>(null)
   const busyRef = React.useRef(false)
   // CORE-40 (กฎข้อ 98b): ชุดโค้ดจาก action ที่สำเร็จล่าสุด ผูกกับ prop `cart.promotions` ที่เห็นตอนนั้น —
   // prop เปลี่ยน (cart refresh แล้ว) = ข้อมูลใหม่กว่า → กลับไปใช้ prop
@@ -94,6 +102,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     setRemovingCode(code)
     // CORE-34 (กฎข้อ 92): ล้าง error ของรอบก่อน (ทั้งของการใส่และการลบ) ก่อนส่ง
     setRemoveError("")
+    setCardError(null)
     form.clearErrors("code")
 
     try {
@@ -118,6 +127,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     }
     // ส่งช่องว่าง = ล้าง error ของรอบก่อนแล้วจบ (พฤติกรรมเดิมก่อน CORE-40)
     setRemoveError("")
+    setCardError(null)
     // CORE-4j (กฎข้อ 73a): trim ช่องว่างหัวท้ายก่อนส่ง — ไม่แปลงตัวพิมพ์ (Medusa เทียบตัวพิมพ์)
     const code = formData.get("code")?.toString().trim()
     if (!code) {
@@ -146,7 +156,30 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     initialState: null as ApplyState,
     defaultValues: { code: "" },
   })
-  const busy = isPending || removingCode !== null
+  const busy = isPending || removingCode !== null || applyingCode !== null
+
+  // CORE-N32 (กฎข้อ 214c): การ์ด "ใช้โค้ด" = ทางเดียวกับฟอร์ม (submitPromotionCodes + busyRef) — action โค้ดค้างได้ทีละหนึ่ง
+  const applyPublicCode = async (code: string) => {
+    if (busyRef.current) {
+      return
+    }
+    busyRef.current = true
+    setApplyingCode(code)
+    setRemoveError("")
+    setCardError(null)
+    form.clearErrors("code")
+
+    try {
+      const message = await submitPromotionCodes([...knownCodes(), code], code, PROMOTION_FAILED, rememberCodes)
+      setCardError(message ? { code, message } : null)
+    } finally {
+      busyRef.current = false
+      setApplyingCode(null)
+    }
+  }
+  // กฎข้อ 213c: ตัด fixed สกุลอื่น; กฎข้อ 214d: โค้ดที่อยู่ใน cart แล้ว (ไม่สนตัวพิมพ์) → "ใช้แล้ว"
+  const cards = publicCodesForCart(publicCodes, cart.currency_code)
+  const appliedCodes = new Set((cart.promotions ?? []).flatMap((p) => (p.code ? [p.code.toLowerCase()] : [])))
   const codeError = form.formState.errors.code?.message ?? ""
   // CORE-28 (กฎข้อ 85): error ของการใส่โค้ดยังเห็นเมื่อปิดช่อง — แสดงที่ระดับฟอร์มแทนจนกว่าจะเปิดช่องอีกครั้ง
   const formError = removeError || (isOpen ? "" : codeError)
@@ -295,6 +328,62 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
               })}
             </div>
           </div>
+        )}
+
+        {cards.length > 0 && (
+          <section className="w-full mt-2" data-testid="public-promo-list" aria-labelledby="public-promo-heading">
+            <h2 id="public-promo-heading" className="text-sm leading-6 font-semibold mb-2">
+              โค้ดส่วนลดที่ใช้ได้
+            </h2>
+            <ItemGroup className="gap-2">
+              {cards.map((card) => {
+                const terms = publicCodeTerms(card)
+                const applied = appliedCodes.has(card.code.toLowerCase())
+                const error = cardError?.code === card.code ? cardError.message : ""
+                return (
+                  // `Item` ใส่ data-variant/data-size ก่อน `{...props}` — ล้างทั้งคู่ (แบบ order-items-preview): e2e กฎ 79 (sfui-19)
+                  // นับทุก `[data-variant][data-size]` เป็นปุ่ม แต่การ์ดไม่ใช่ปุ่ม (class ของ variant/size ยังมาจาก cva)
+                  <Item
+                    key={card.code}
+                    role="listitem"
+                    variant="outline"
+                    size="sm"
+                    className="flex-nowrap items-start"
+                    data-variant={undefined}
+                    data-size={undefined}
+                    data-testid="public-promo-card"
+                    data-code={card.code}
+                  >
+                    <ItemContent className="min-w-0">
+                      <ItemTitle className="flex-wrap">
+                        <Badge variant="secondary" className="max-w-full truncate" data-testid="public-promo-code">
+                          {card.code}
+                        </Badge>
+                        <span data-testid="public-promo-headline">{terms.headline}</span>
+                      </ItemTitle>
+                      {terms.details.map((detail) => (
+                        <ItemDescription key={detail} data-testid="public-promo-detail">
+                          {detail}
+                        </ItemDescription>
+                      ))}
+                      {error && <FieldError data-testid="public-promo-error">{error}</FieldError>}
+                    </ItemContent>
+                    <ItemActions>
+                      <LoadingButton
+                        variant="outline"
+                        disabled={applied || busy}
+                        isLoading={applyingCode === card.code}
+                        onClick={() => applyPublicCode(card.code)}
+                        data-testid="public-promo-apply"
+                      >
+                        {applied ? "ใช้แล้ว" : "ใช้โค้ด"}
+                      </LoadingButton>
+                    </ItemActions>
+                  </Item>
+                )
+              })}
+            </ItemGroup>
+          </section>
         )}
       </div>
     </div>

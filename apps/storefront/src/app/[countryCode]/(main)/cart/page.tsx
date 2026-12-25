@@ -3,6 +3,7 @@ import { getCartId } from "@lib/data/cookies"
 import { retrieveCustomer } from "@lib/data/customer"
 import { redirectIfStaleSession } from "@lib/data/session"
 import { getCartFlashAllocations, getCartFlashChecks } from "@lib/data/flash-sales"
+import { listPublicPromotionCodes } from "@lib/data/promotions"
 import { pendingShippingOptions } from "@lib/data/shipping-pending-options"
 import { listVariantStockCaps } from "@lib/data/variant-stock"
 import { cartErrorNotice } from "@lib/util/cart-error"
@@ -41,12 +42,14 @@ export default async function Cart(props: {
   // FS-34 (กฎข้อ 39): request เดียวกันให้แถวแยก "ราคาแฟลชเซล × k / ราคาปกติ × (n−k)" (ล้ม → แถวแบบเดิม)
   // EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้ว — แถวค่าจัดส่งไม่นับ method ค้างที่ถูกกรองออก (ขอเฉพาะ cart ผสม/จัดส่งที่มี method)
   // CORE-N22 (spec 01 กฎข้อ 202c, e): สต็อกของทุก variant ใน cart — request เดียว ไม่ cache; ล้ม → {} (ไม่จำกัด)
-  const [customer, flash, allocation, shippingOptions, stockCaps] = await Promise.all([
+  // CORE-N32 (spec 01 กฎข้อ 214a): โค้ดสาธารณะครั้งเดียวต่อหน้า (cache ADR-017) — ขอเฉพาะเมื่อมีตะกร้าที่มีสินค้า (ที่เดียวที่แสดง)
+  const [customer, flash, allocation, shippingOptions, stockCaps, publicCodes] = await Promise.all([
     retrieveCustomer(),
     cart ? getCartFlashChecks(cart) : null,
     cart && mayHaveFlashAllocation(cart.items ?? [], cart.promotions) ? getCartFlashAllocations(cart.id) : null,
     cart ? pendingShippingOptions(cart) : undefined,
     cart ? listVariantStockCaps((cart.items ?? []).flatMap((item) => (item.variant_id ? [item.variant_id] : []))) : undefined,
+    cart?.items?.length ? listPublicPromotionCodes() : undefined,
   ])
 
   return (
@@ -58,6 +61,7 @@ export default async function Cart(props: {
       errorNotice={errorNotice}
       flashMaybeEnded={flash?.maybeEnded}
       flashAllocation={allocation}
+      publicCodes={publicCodes}
       shippingOptions={shippingOptions}
       stockCaps={stockCaps}
     />
