@@ -51,7 +51,8 @@ test("AC-71 (2): PDP เลือกจำนวนเกิน stock แล้�
 }) => {
   const admin = await adminHeaders(request)
   const pk = await publishableKey(request, admin)
-  const { productId } = await createFlashProduct(request, admin, "SFUI21E-STOCK", 2)
+  // CORE-N22 (spec 01 กฎข้อ 202b): ตัวเลือกมีเพดานตามสต็อก → เปิด PDP ตอนสต็อก 5 เลือก 5 แล้วลดเหลือ 2 ก่อนกดเพิ่ม
+  const { productId } = await createFlashProduct(request, admin, "SFUI21E-STOCK", 5)
   try {
     const { product } = await ok(await request.get(`${BACKEND_URL}/admin/products/${productId}?fields=handle`, { headers: admin }), "product")
     await signInAs(context, baseURL!, await createCustomer(request, pk))
@@ -60,6 +61,7 @@ test("AC-71 (2): PDP เลือกจำนวนเกิน stock แล้�
       await expect(page.getByTestId("add-product-button")).toBeEnabled({ timeout: 2_000 })
     }).toPass({ timeout: 15_000 })
     await chooseOption(page.getByTestId("product-quantity-select"), "5")
+    await setStocked(request, admin, productId, 2)
     await page.getByTestId("add-product-button").click()
     const error = page.getByTestId("add-to-cart-error")
     await expectAlert(error)
@@ -267,3 +269,18 @@ test("AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว 
     await deleteAllThenExpectOk(request, admin, [`/admin/products/${productId}`])
   }
 })
+
+/** CORE-N22 (spec 01 กฎข้อ 202): ตั้ง `stocked_quantity` ของสินค้า variant เดียวที่ location แรก (admin API แบบ pay-38c) */
+async function setStocked(request: APIRequestContext, admin: Headers, productId: string, stocked: number) {
+  const get = async (path: string) => ok(await request.get(`${BACKEND_URL}${path}`, { headers: admin }), path)
+  const { product } = await get(`/admin/products/${productId}?fields=id,*variants.inventory_items`)
+  const { stock_locations } = await get("/admin/stock-locations?limit=1")
+  const item = product.variants[0].inventory_items[0].inventory_item_id
+  await ok(
+    await request.post(`${BACKEND_URL}/admin/inventory-items/${item}/location-levels/${stock_locations[0].id}`, {
+      headers: admin,
+      data: { stocked_quantity: stocked },
+    }),
+    "update stock level"
+  )
+}

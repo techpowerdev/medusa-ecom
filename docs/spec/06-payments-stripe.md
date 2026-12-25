@@ -1938,13 +1938,13 @@ none
           ปรับแบบเดียวกัน (ระบุเหตุผลใน PR); assert ของพฤติกรรม (redirect, placeOrder, renew) ห้ามแก้
 
 ### Acceptance criteria (r73 — spec 06)
-- AC-577 (PAY-N11, กฎ 50 a–e) unit render ของจริงแบบ `src/pay-38c-promptpay-recheck.test.tsx` (fake timer, mock Stripe/server action) ไฟล์ใหม่ `src/pay-n11-promptpay-paid-notice.test.tsx`:
+- ☑ AC-577 (PAY-N11, กฎ 50 a–e) unit render ของจริงแบบ `src/pay-38c-promptpay-recheck.test.tsx` (fake timer, mock Stripe/server action) ไฟล์ใหม่ `src/pay-n11-promptpay-paid-notice.test.tsx`:
   (1) QR แสดง → tick แรก `retrievePaymentIntent` = `succeeded` → `promptpay-qr` หาย, `promptpay-awaiting-order` แสดงข้อความตามกฎ 50d, `placeOrder` ถูกเรียก (ทางสำรอง) — **ล้มบน develop** (ต้องรอ tick ที่ 5);
   (2) `processing` → ผลเดียวกับ (1); (3) `requires_action` และ retrieve reject → QR อยู่ต่อ; (4) retrieve ค้าง → tick ถัดไปไม่ยิงซ้ำ; resolve หลัง secret เปลี่ยน → ไม่เปลี่ยนสถานะ;
   (5) `getPromptPayState` = `paid` ขณะ `placeOrder` ค้าง → `promptpay-awaiting-order` แสดงก่อน `placeOrder` resolve;
   (6) นับ call **หลัง QR แสดง** (ล้าง mock หลัง `showQr` — call ของ `syncAffiliateBefore`/`openQr` ไม่นับ): ครบ 5 tick ที่ PI `requires_action` → `retrievePaymentIntent` ถูกเรียก 5 ครั้งพอดี (4 จากกฎนี้ + 1 จาก ① ของ 38i — กฎ 50a) และ `checkCartInventory` 1 ครั้ง;
   (7) unit เดิมปรับตามกฎ 50g เท่านั้นแล้วผ่าน: `pay-38c-*` (c) ได้ค่าที่คาดเดิมหลังกรอง call, `pay-n2-*` เคส AC-506 (`showAwaitingOrderViaExpire`) ได้ assert เดิมทั้งหมด, ไฟล์อื่นจาก grep ผ่าน
-- AC-578 (PAY-N11) e2e Stripe test mode จริง `e2e/pay-n11-promptpay-paid-notice.spec.ts` (skip เมื่อไม่มี key แบบ `HAS_STRIPE_UI` เดิม; helper `support/stripe.ts` + helper checkout เดิม ห้ามเขียนซ้ำ):
+- ☑ AC-578 (PAY-N11 — ผลจริงรอ CI: เครื่อง builder ไม่มี Stripe key) e2e Stripe test mode จริง `e2e/pay-n11-promptpay-paid-notice.spec.ts` (skip เมื่อไม่มี key แบบ `HAS_STRIPE_UI` เดิม; helper `support/stripe.ts` + helper checkout เดิม ห้ามเขียนซ้ำ):
   ขั้น review พร้อมเพย์ → `promptpay-qr` มองเห็น → **ทันที** `page.route` ให้ POST ที่มี header `next-action` ถูก `abort()` (poll/ทางสำรองไม่ถึง backend — Stripe.js ไม่ถูกกั้น) แล้ว `authorizePromptPay` →
   `promptpay-awaiting-order` มองเห็นภายใน 7 วินาที และ `promptpay-qr` ไม่อยู่ → `unroute` → หน้า `/order/<id>/confirmed`, `storeOrders` = 1 รายการ;
   (บน develop อาจผ่านโดยบังเอิญถ้า tick ที่ 5 ของ 38i ตกในช่วง 7 วินาที — review #1067 — **red test หลักคือ AC-577 (1)**; e2e นี้เป็น regression ของ flow จริง)
@@ -1953,7 +1953,7 @@ none
 ### Test plan / Tasks (r73 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N11 | ☐ poll อ่านสถานะ PI ทุก tick ระหว่าง QR (tick ตรวจซ้ำอ่านครั้งเดียว) → จ่ายแล้วขึ้น "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | `modules/checkout/components/promptpay-payment/index.tsx`, (ถ้าแยก helper) `lib/util/payment-session.ts`, `e2e/support/sfui-baseline.json` (ร่วมกับ CORE-N21), unit ใหม่ + `src/pay-38c-promptpay-recheck.test.tsx`, `src/pay-n2-promptpay-poll-race.test.tsx` (fixture ตามกฎ 50g), e2e ใหม่ | ~40 + ~230 test | AC-577–578 | PR เอกสาร r73 | ✓ (390/1280 ภาพสถานะรอ order) |
+| PAY-N11 | ☑ poll อ่านสถานะ PI ทุก tick ระหว่าง QR (tick ตรวจซ้ำอ่านครั้งเดียว) → จ่ายแล้วขึ้น "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | `modules/checkout/components/promptpay-payment/index.tsx`, (ถ้าแยก helper) `lib/util/payment-session.ts`, `e2e/support/sfui-baseline.json` (ร่วมกับ CORE-N21), unit ใหม่ + `src/pay-38c-promptpay-recheck.test.tsx`, `src/pay-n2-promptpay-poll-race.test.tsx` (fixture ตามกฎ 50g), e2e ใหม่ | ~40 + ~230 test | AC-577–578 | PR เอกสาร r73 | ✓ (390/1280 ภาพสถานะรอ order) |
 
 ∥ ทุก task r73 ยกเว้น **ไฟล์ร่วม `e2e/support/sfui-baseline.json` กับ CORE-N21 (spec 01)** — แนะนำ CORE-N21 merge ก่อน แล้ว PAY-N11 sync develop เก็บทั้งสองฝั่ง · closure `refund_email` (checkout + `src/lib/*`) → CI รัน pay-19 · e2e ใหม่ใช้ Stripe จริง (shard ที่มี secret; ในเครื่องต้องมี key + `stripe listen` ตาม CLAUDE.md) ·
 × feature: ไม่แตะ · evidence `docs/evidence/r73/PAY-N11/`

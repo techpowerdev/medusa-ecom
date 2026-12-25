@@ -6,9 +6,9 @@ import { useActionForm } from "@lib/hooks/use-action-form"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Button } from "@/components/button"
-import { Field, FieldLabel } from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useId, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { type Control, Controller } from "react-hook-form"
 
 export type ReturnableLine = {
@@ -31,7 +31,8 @@ const INITIAL: ReturnRequestState = { success: false, error: null }
  * SFUI-16a (spec 09 กฎ 40b–41; ADR-033): ช่องจำนวน/เหตุผลของหนึ่งแถว — select ของ shadcn ประกอบตามตัวอย่าง docs; แยกเป็น component ของแถวเพราะต้องใช้
  * `useId` ต่อแถว (id ของ trigger)
  * SFUI-26h (spec 09 กฎ 99; ADR-043 D2): ค่าอยู่ใน react-hook-form ผ่าน `Controller` (`Select` แบบ controlled + `name` → select ซ่อนของ Radix ส่งค่าใน FormData)
- * ไม่มี error ของช่องเดียว (กฎ 94) จึงไม่มี `FieldError` — `aria-invalid`/`data-invalid` ตาม `fieldState` เพื่อให้ DOM เท่าเดิมเมื่อไม่ผิด
+ * `aria-invalid`/`data-invalid` ตาม `fieldState` เพื่อให้ DOM เท่าเดิมเมื่อไม่ผิด
+ * CORE-N24 (spec 01 กฎ 204a): ช่องเหตุผลมี error ของช่องเดียว (บังคับเลือกเมื่อจำนวน > 0) → `FieldError` testid `return-item-reason-error`
  */
 function ReturnItemFields({
   line,
@@ -100,6 +101,7 @@ function ReturnItemFields({
                   onBlur={field.onBlur}
                   id={`${id}-reason`}
                   aria-invalid={fieldState.invalid || undefined}
+                  aria-describedby={fieldState.invalid ? `${id}-reason-error` : undefined}
                   data-testid="return-item-reason"
                   data-value={String(field.value ?? "")}
                   className="w-full"
@@ -114,6 +116,7 @@ function ReturnItemFields({
                   ))}
                 </SelectContent>
               </Select>
+              <FieldError id={`${id}-reason-error`} data-testid="return-item-reason-error" errors={[fieldState.error]} />
             </Field>
           )}
         />
@@ -127,8 +130,10 @@ const ReturnRequestForm = ({ orderId, displayId, lines, reasons }: Props) => {
   // SFUI-26h (spec 09 กฎ 100–101): RHF + zod ผ่าน useActionForm แบบ progressive (`action` บน <form> — ส่งได้แบบไม่มี JS)
   // CORE-20d (กฎข้อ 66e): ส่งล้มแล้วคงจำนวน/เหตุผลที่เลือก — มี JS: submit ผ่าน preventDefault ฟอร์มไม่ถูก reset (กฎ 100e);
   // ไม่มี JS: ค่าเริ่มต้นจาก `values` ที่ action คืน (กฎ 98)
+  // CORE-N24 (spec 01 กฎ 204a): schema ตัวเดียวกับ `requestReturn` — reason ชุดเดียวกับที่หน้าอ่าน (ว่าง = ไม่บังคับ)
+  const schema = useMemo(() => returnRequestSchema({ reasonIds: reasons.map((reason) => reason.id) }), [reasons])
   const { form, formProps, state, isPending } = useActionForm({
-    schema: returnRequestSchema,
+    schema,
     action: requestReturn,
     initialState: INITIAL,
     defaultValues: (initial) =>

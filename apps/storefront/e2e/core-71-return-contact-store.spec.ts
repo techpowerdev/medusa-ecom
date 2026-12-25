@@ -9,6 +9,7 @@ import {
   fulfillAndShip,
   placeOrder,
   publishableKey,
+  seededReturnReasonId,
   signInAs,
 } from "./support/medusa"
 import { expectThai } from "./support/thai-text"
@@ -45,6 +46,7 @@ async function mockReturnAction(page: Page, orderId: string, replacement: string
 
 test.describe("AC-170: ขอคืนสินค้าเมื่อ location ไม่มีของ", () => {
   let orderId: string
+  let reasonId: string
 
   test.beforeEach(async ({ request, context, baseURL }) => {
     test.setTimeout(180_000)
@@ -52,6 +54,7 @@ test.describe("AC-170: ขอคืนสินค้าเมื่อ location
     const pk = await publishableKey(request, admin)
     const customer = await createCustomer(request, pk)
     orderId = (await placeOrder(request, pk, customer)).id
+    reasonId = await seededReturnReasonId(request, admin)
     await fulfillAndShip(request, admin, orderId)
     await signInAs(context, baseURL!, customer)
   })
@@ -70,6 +73,8 @@ test.describe("AC-170: ขอคืนสินค้าเมื่อ location
     await step("เลือกจำนวนแล้วส่งคำขอคืน", async () => {
       await page.goto(`/${CC}/account/orders/details/${orderId}/return`)
       await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-quantity"), "1")
+      // CORE-N24 (spec 01 กฎ 204): ร้านมี reason → ต้องเลือกเหตุผลก่อนส่ง
+      await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-reason"), reasonId)
       await page.getByTestId("return-submit-button").click()
     })
 
@@ -97,6 +102,8 @@ test.describe("AC-170: ขอคืนสินค้าเมื่อ location
     await step("ส่งคำขอคืนแล้วเห็นข้อความเดิม", async () => {
       await page.goto(`/${CC}/account/orders/details/${orderId}/return`)
       await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-quantity"), "1")
+      // CORE-N24 (spec 01 กฎ 204): ร้านมี reason → ต้องเลือกเหตุผลก่อนส่ง
+      await chooseOption(page.getByTestId("return-item").first().getByTestId("return-item-reason"), reasonId)
       await page.getByTestId("return-submit-button").click()
       await expect(page.getByTestId("return-error")).toHaveText("ส่งคำขอคืนสินค้าไม่สำเร็จ กรุณาลองใหม่อีกครั้ง", {
         timeout: 30_000,

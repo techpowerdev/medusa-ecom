@@ -33,7 +33,7 @@ import {
 } from "@lib/util/pending-add-to-cart"
 import { isBuyReturnPath, readReturnTo } from "@lib/util/login-return"
 import { ACCOUNT_CUSTOMER_FIELDS, loginNoticeRedirect, withCartAddedNotice } from "@lib/util/login-notice"
-import { buyFromPermalink } from "@lib/util/server-cart"
+import { buyErrorPath, buyFromPermalink } from "@lib/util/server-cart"
 import { clearCustomerSession, establishCustomerSession, transferCartCookie } from "./customer-session"
 import { medusaFetch } from "./medusa-fetch"
 import { loginSchema, signupSchema } from "@lib/forms/auth"
@@ -328,8 +328,13 @@ async function continueAfterAuth(
       url.pathname.slice("/buy/".length),
       url.searchParams.get("context/address_country")
     )
-    if ("error" in bought || bought.next === "login") {
-      return { state: "error", error: "error" in bought ? bought.error : "กรุณาเข้าสู่ระบบอีกครั้ง" }
+    // CORE-N21 (spec 01 กฎข้อ 201c — qa #1069 D1): session ตั้งแล้ว → คืน state error ไม่ได้ (หน้า render dashboard
+    // ข้อความหาย และ URL ค้าง return_to ที่มี variant id) → ไปหน้า cart พร้อม code เดียวกับ route
+    if ("error" in bought) {
+      redirect(buyErrorPath(bought))
+    }
+    if (bought.next === "login") {
+      return { state: "error", error: "กรุณาเข้าสู่ระบบอีกครั้ง" }
     }
     redirect(`/${bought.countryCode}/checkout`)
   }

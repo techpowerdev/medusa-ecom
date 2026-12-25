@@ -1,0 +1,82 @@
+# CORE-N24 — ฟอร์มขอคืนบังคับเลือกเหตุผล (spec 01 กฎ 204, AC-575)
+# ฐาน: origin/develop 04c6be6a · Node 22.23.4 · 2026-12-25
+
+## Red (บน develop ก่อนแก้): src/core-n24-return-reason-required.test.ts
+Tests  7 failed | 2 passed (9) — returnRequestSchema ยังไม่ใช่ factory / ไม่มี return-item-reason-error
+
+## Green: vitest (ไฟล์ที่เกี่ยวข้อง)
+ ✓ src/return-request-action.test.ts > requestReturn เมื่อ backend ปฏิเสธ (CORE-20d) > 400 RETURN_WINDOW_EXPIRED → ข้อความไทยเฉพาะ code และคืนค่าที่เลือกไว้
+ ✓ src/return-request-action.test.ts > requestReturn เมื่อ backend ปฏิเสธ (CORE-20d) > region ไม่ตั้ง return_window_days → ใช้ค่าเริ่มต้นแล้วส่งถึง backend (ไม่ปฏิเสธเอง)
+ ✓ src/return-request-action.test.ts > requestReturn เมื่อ location ไม่มีของ (CORE-71) > 400 RETURN_ITEM_NOT_STOCKED → contactStore + ข้อความไทยไม่มี ลองใหม่ และคืนค่าที่เลือก
+ ✓ src/return-request-action.test.ts > requestReturn เมื่อ location ไม่มีของ (CORE-71) > 400 RETURN_NO_LOCATION → contactStore + ข้อความไทยไม่มี ลองใหม่
+ ✓ src/return-request-action.test.ts > requestReturn เมื่อ location ไม่มีของ (CORE-71) > error อื่น (รวมข้อความอังกฤษเดิมที่ไม่มี code) → ข้อความเดิม ไม่มี contactStore
+ ✓ src/lib/forms/return-request.test.ts > returnRequestSchema({ reasonIds: [] }) > ทุกแถวจำนวน 0 → ล้มที่ path รวม ข้อความเดิมของ server (อักษรไทย)
+ ✓ src/lib/forms/return-request.test.ts > returnRequestSchema({ reasonIds: [] }) > มีแถวจำนวน > 0 อย่างน้อยหนึ่งแถว → ผ่าน (เหตุผลไม่บังคับ)
+ ✓ src/lib/forms/return-request.test.ts > returnRequestSchema({ reasonIds: [] }) > FormData ของ server (ไม่มี JS: Radix ไม่ render select ซ่อน → ไม่มี quantity:*) → ล้ม
+ ✓ src/lib/forms/return-request.test.ts > returnRequestSchema({ reasonIds: [] }) > ค่าที่ไม่ใช่ตัวเลข/ติดลบไม่นับเป็นการเลือก
+ ✓ src/return-request-action.test.ts > requestReturn ตรวจ schema ก่อนเรียก Medusa (SFUI-26h) > ทุกแถวจำนวน 0 → error ระดับฟอร์มข้อความเดิม + ค่าที่เลือก ไม่มี fieldErrors และไม่เรียก Medusa (อ่านแค่ return reason — CORE-N24)
+ ✓ src/return-request-action.test.ts > requestReturn บังคับเหตุผลการคืน (CORE-N24) > ไม่เลือกเหตุผล → fieldErrors ของ reason:<id> ไม่มี error ระดับฟอร์ม และไม่ส่งไป Medusa
+ ✓ src/return-request-action.test.ts > requestReturn บังคับเหตุผลการคืน (CORE-N24) > reason id ที่ไม่อยู่ในรายการ → error เดียวกัน ไม่ส่งไป Medusa
+ ✓ src/return-request-action.test.ts > requestReturn บังคับเหตุผลการคืน (CORE-N24) > reason ที่อยู่ในรายการ → ส่งไป Medusa พร้อม reason_id
+ ✓ src/return-request-action.test.ts > requestReturn บังคับเหตุผลการคืน (CORE-N24) > ร้านไม่มี reason / อ่านไม่ได้ → ไม่บังคับ (พฤติกรรมเดิม — กฎ 204c)
+ ✓ src/core-n24-return-reason-required.test.ts > returnRequestSchema({ reasonIds }) (กฎ 204a) > ข้อความไทย
+ ✓ src/core-n24-return-reason-required.test.ts > returnRequestSchema({ reasonIds }) (กฎ 204a) > reasonIds=[r1]: จำนวน 1 ไม่มีเหตุผล → issue ที่ reason:<id>
+ ✓ src/core-n24-return-reason-required.test.ts > returnRequestSchema({ reasonIds }) (กฎ 204a) > reasonIds=[r1]: เหตุผลที่ไม่อยู่ในรายการ (rx) → issue เดียวกัน
+ ✓ src/core-n24-return-reason-required.test.ts > returnRequestSchema({ reasonIds }) (กฎ 204a) > reasonIds=[r1]: เลือก r1 → ผ่าน; แถวจำนวน 0 ไม่บังคับ
+ ✓ src/core-n24-return-reason-required.test.ts > returnRequestSchema({ reasonIds }) (กฎ 204a) > reasonIds=[] → ผ่านโดยไม่มีเหตุผล (พฤติกรรมเดิม — กฎ 204c)
+ ✓ src/core-n24-return-reason-required.test.ts > returnRequestSchema({ reasonIds }) (กฎ 204a) > ไม่เลือกสักชิ้น → error ระดับฟอร์มเดิมอย่างเดียว (กฎ 204d)
+ ✓ src/sfui-25b-returns.test.ts > ฟอร์มขอคืนสินค้า (กฎ 93a–b, AC-83) > ส่งแล้วได้ error → เลือกจำนวนใหม่ → return-error หาย; ส่งใหม่ได้ error ใหม่ → แสดงอีก
+ ✓ src/sfui-25b-returns.test.ts > ฟอร์มขอคืนสินค้า (กฎ 93a–b, AC-83) > error แบบติดต่อร้าน (return-contact-store) หายเมื่อเปลี่ยนจำนวนเช่นกัน
+ ✓ src/sfui-25b-returns.test.ts > ฟอร์มขอคืนสินค้า (กฎ 93a–b, AC-83) > reasons = [] → return-request-hint ไม่มีคำว่า เหตุผล; มี reason → ข้อความเดิม
+ ✓ src/sfui-25b-returns.test.ts > รายละเอียดคำสั่งซื้อ: คำขอคืนที่รออยู่ (กฎ 93c) > Σ return_requested_quantity = 3 → order-return-requested มีเลข 3 และอักษรไทย
+ ✓ src/sfui-25b-returns.test.ts > รายละเอียดคำสั่งซื้อ: คำขอคืนที่รออยู่ (กฎ 93c) > ไม่มีคำขอ (0) → ไม่แสดง
+ ✓ src/sfui-26h-return-form.test.tsx > ฟอร์มขอคืนสินค้า RHF + zod (SFUI-26h) > ทุกแถวจำนวน 0 → return-error ข้อความเดิมจาก client ไม่เรียก action และไม่มีช่องใด aria-invalid (กฎ 102b, 102e)
+ ✓ src/core-n24-return-reason-required.test.ts > ฟอร์มขอคืน: ไม่เลือกเหตุผล (กฎ 204a) > เลือกจำนวนไม่เลือกเหตุผล → return-item-reason-error ใต้แถวนั้น + aria-invalid, ไม่เรียก action, focus ช่องเหตุผล
+ ✓ src/core-n24-return-reason-required.test.ts > ฟอร์มขอคืน: ไม่เลือกเหตุผล (กฎ 204a) > fieldErrors จาก server (reason id ไม่อยู่ในรายการ) → แสดงใต้ช่องเดียวกัน
+ ✓ src/core-n24-return-reason-required.test.ts > ฟอร์มขอคืน: ไม่เลือกเหตุผล (กฎ 204a) > ไม่มี reason → ไม่มีช่องเหตุผล ส่งได้ด้วยจำนวนอย่างเดียว (กฎ 204c)
+ ✓ src/sfui-26h-return-form.test.tsx > ฟอร์มขอคืนสินค้า RHF + zod (SFUI-26h) > error จาก client หายเมื่อเปลี่ยนจำนวน (กฎ 93a) แล้วส่งได้: action 1 ครั้งด้วยค่าที่เลือก + order_id
+ ✓ src/sfui-26h-return-form.test.tsx > ฟอร์มขอคืนสินค้า RHF + zod (SFUI-26h) > submit ซ้ำระหว่างรอ action → เรียก action ครั้งเดียว (กฎ 100d)
+ ✓ src/sfui-26h-return-form.test.tsx > ฟอร์มขอคืนสินค้า RHF + zod (SFUI-26h) > server ตอบ error → ค่าที่เลือกคงอยู่ (ไม่ reset/remount) และเลือกค่าเดิมซ้ำไม่ซ่อน error (guard next !== current)
+ ✓ src/sfui-26h-return-form.test.tsx > ฟอร์มขอคืนสินค้า RHF + zod (SFUI-26h) > HTML จาก server ไม่มี novalidate (ส่งได้แบบไม่มี JS — กฎ 101); หลัง mount มี noValidate
+ Test Files  5 passed (5)
+      Tests  33 passed (33)
+
+## vitest ทั้งชุด storefront
+Test Files  238 passed (238) · Tests  3352 passed (3352)
+
+## playwright --project=unit
+426 passed
+
+## e2e chromium (local stack: backend :9101 build+start, storefront :8101 build+start, DB ใหม่ที่ db:migrate รัน return-reasons-th)
+  ✓   2 [chromium] › e2e/core-20-return-request.spec.ts:22:5 › AC-65: ลูกค้าขอคืนสินค้าจาก order ที่ส่งแล้ว → return requested ใช้ Standard return; order ที่ยังไม่ fulfill ไม่มีปุ่ม
+  ✓   1 [chromium] › e2e/core-20c-return-window.spec.ts:60:5 › AC-96: line qty 3 fulfilled 3 shipped 2 และขอคืนไปแล้ว 1 → เลือกคืนได้สูงสุด 1; ส่งแล้วหน้า order detail เห็นสถานะใหม่ทันที
+  ✓   5 [chromium] › e2e/core-20c-return-window.spec.ts:219:5 › AC-96: URL /th แต่ order อยู่ region อื่นที่ return_window_days=7 → ปุ่มคิดจาก region ของ order; admin แก้ค่าแล้วมีผลทันที
+  ✓   4 [chromium] › e2e/core-55-return-receive.spec.ts:102:5 › AC-154: ลูกค้าขอคืนจากหน้าเว็บ → แอดมินกด Receive items ในหน้า order ได้ → return received และ stock +1
+  ✓   6 [chromium] › e2e/core-71-return-contact-store.spec.ts:66:7 › AC-170: ขอคืนสินค้าเมื่อ location ไม่มีของ › error location ไม่มีของ → เห็น return-contact-store (ไทย + ลิงก์ /contact) ไม่เห็น ลองใหม่
+  ✓   7 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:145:7 › ฟอร์มคืนสินค้า › AC-34 (12c): ทุกแถว return-item-quantity/return-item-reason มี label ของตัวเองเหนือช่อง, labels[0] ชี้ถูกแถว, id ไม่ซ้ำ
+  ✓   8 [chromium] › e2e/core-71-return-contact-store.spec.ts:99:7 › AC-170: ขอคืนสินค้าเมื่อ location ไม่มีของ › error อื่น → ข้อความเดิม (return-error) ไม่มี return-contact-store
+  ✓   9 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:170:7 › ฟอร์มคืนสินค้า › AC-34 (12c, กฎ 31a): option ของ return-item-quantity/return-item-reason เท่าเดิม (option ว่างเดิม)
+  ✓   3 [chromium] › e2e/core-20d-return-window.spec.ts:144:5 › AC-102 (a): region ไม่ตั้ง return_window_days → ปุ่มขอคืน, หน้า /returns และ JSON-LD ใช้ค่าเริ่มต้นของ backend
+  ✓  10 [chromium] › e2e/sfui-16-select.spec.ts:44:7 › 16a: ฟอร์มคืนสินค้า (AC-43) › return-item-quantity: Enter เปิด, ArrowDown + Enter เปลี่ยนค่า, Escape ไม่เปลี่ยน; เลือกเหตุผลแล้วข้อความ trigger = ข้อความของ item; สูง 36px
+  ✓  11 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:222:7 › group buy join › AC-34 (12c): group-quantity/group-address-select/group-shipping-option มี label เหนือช่อง
+  ✓  13 [chromium] › e2e/sfui-16-select.spec.ts:96:7 › 16a: group buy join (AC-43) › selectOptions ของ group-shipping-option มี placeholder เลือกวิธีจัดส่ง และไม่มี item value ว่าง; ทั้งสามช่องสูง 36px
+  ✓  14 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:239:7 › group buy join › AC-34 (12c, กฎ 31a): option ของ select ใน group join เท่าเดิม — quantity/address ไม่มี option ว่าง, วิธีจัดส่งมีตัวเดียว
+  ✓  16 [chromium] › e2e/sfui-12c-feature-forms.spec.ts:270:5 › AC-34 (12c): affiliate login และสมัคร — label เหนือช่อง, * ทุกช่อง (บังคับ), ไม่มี placeholder, label รหัสแนะนำคงเดิม
+  ✓  12 [chromium] › e2e/core-20d-return-window.spec.ts:221:5 › AC-102 (b): line A ส่งเมื่อ window + 1 วันก่อน, line B ส่งเมื่อวาน → ฟอร์มเลือกได้เฉพาะ B และ backend ตอบ 200
+  ✓  15 [chromium] › e2e/sfui-16-select.spec.ts:129:7 › SFUI-16b ที่อยู่ที่บันทึกไว้ (เดิม: ประเทศ) › AC-49: 390×844 แตะ shipping-address-select → shipping-address-options อยู่ในจอ เลือกได้ และไม่ล้นแนวนอน
+  ✓  18 [chromium] › e2e/core-20d-return-window.spec.ts:286:5 › AC-102 (c, e): backend ตอบ 400 RETURN_WINDOW_EXPIRED → ข้อความไทยเฉพาะ code และฟอร์มคงจำนวน/เหตุผลที่เลือก
+  ✘  19 [chromium] › e2e/sfui-16-select.spec.ts:227:5 › AC-45: เลือก 2 ใน product-select-button → updateLineItem ถูกส่ง 1 ครั้ง, cart ใน backend จำนวน 2, ชื่อที่เข้าถึงได้ จำนวน
+  ✓  20 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:58:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยรหัสสงวน → error ใต้ช่องรหัสแนะนำ ไม่มี error ระดับฟอร์ม ค่าทุกช่องคงอยู่
+  ✓  17 [chromium] › e2e/sfui-25b-manual-findings.spec.ts:54:5 › AC-82, AC-83: หัว order details ไม่ตัดคำ, error ของฟอร์มขอคืนหายเมื่อเลือกจำนวน และหน้ารายละเอียดแสดงคำขอคืน
+  ✓  21 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:88:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › สมัครด้วยชื่อช่องว่างล้วน → affiliate-register-name-error ไม่ส่ง server action
+  ✓  22 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:107:7 › AC-268 (2) affiliate login/สมัคร (SFUI-26i) › login ช่องว่าง → error ใต้สองช่อง ไม่ส่ง server action; error ระดับฟอร์มยังขึ้นเมื่อรหัสผิด
+  ✓  23 [chromium] › e2e/sfui-16-select.spec.ts:262:7 › AC-49 (ตะกร้า): มือถือ 390×844 แตะ trigger แล้วกล่องรายการอยู่ในจอ › product-select-button-options อยู่ในจอทั้งกล่อง เลือกได้ และหน้าไม่ล้นแนวนอน
+  ✓  24 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:148:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS เปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS on)
+  ✓  25 [chromium] › e2e/sfui-16-select.spec.ts:325:9 › 16d: จำนวนบน PDP (AC-46) › ปิด JavaScript › ไม่มี select[name=quantity] ในหน้า และ product-quantity-select แสดง 1
+  ✓  27 [chromium] › e2e/sfui-16-select.spec.ts:334:7 › 16d: จำนวนบน PDP (AC-46) › เปิด JS: product-quantity-select เป็น button[role=combobox] ชื่อ จำนวน, label อยู่เหนือ trigger, เลือก 3 แล้วเพิ่ม → cart qty 3
+  ✓  26 [chromium] › e2e/sfui-26-feature-field-errors.spec.ts:148:11 › AC-268 (1) คืนสินค้า (SFUI-26h) › AC-268 (1) คืนสินค้า (JS ปิด) › AC-268 (1): ทุกแถวจำนวน 0 แล้วส่ง → return-error ข้อความเดิม (JS off)
+1 failed | 26 passed (2.5m)
+หมายเหตุ: ตัวที่ล้มคือ sfui-16-select.spec.ts:227 AC-45 (หน้า /cart — product-select-button ไม่ได้แตะในงานนี้) รันซ้ำ --repeat-each=2 → 2 passed (flaky)
+
+## pnpm lint && pnpm typecheck
+ผ่าน (0 errors)

@@ -24,6 +24,7 @@ import {
   promptPayFallbackAllowed,
   promptPayFallbackCanPoll,
   promptPayExpiryAction,
+  promptPayIntentReadDue,
   promptPayOldIntentAction,
   promptPayPollAction,
   promptPayRecheckCancelOutcome,
@@ -132,6 +133,8 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
   const recheckTick = useRef(0)
   const recheckBusy = useRef(false)
   const recheckFailures = useRef(0)
+  // PAY-N11 (กฎข้อ 50a): การอ่าน PI ของ tick ค้างอยู่ (single-flight)
+  const intentReading = useRef(false)
 
   const session = promptPaySession(cart.payment_collection?.payment_sessions)
   const clientSecret = session?.data?.client_secret as string | undefined
@@ -194,8 +197,8 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
     if (action.kind === "refunded") return stopRefunded(action)
     // PAY-29 (กฎข้อ 31c): finish เกิดเฉพาะเมื่อจ่ายแล้ว/รอ order → login พร้อม notice=payment_received
     if (action.kind === "unauthorized") return router.push(unauthorizedLoginPath(countryCode as string, true))
-    // เช่นรอ lock ของ completeCartWorkflow ไม่ทัน (CART_COMPLETION_IN_PROGRESS) — poll รอบถัดไปจะลองใหม่ (order มีอยู่แล้ว)
-    setError("ได้รับชำระเงินแล้ว ระบบกำลังสร้างคำสั่งซื้อของคุณ กรุณารอสักครู่…")
+    // เช่นรอ lock ของ completeCartWorkflow ไม่ทัน (CART_COMPLETION_IN_PROGRESS) / network — poll รอบถัดไปจะลองใหม่ (order มีอยู่แล้ว)
+    // PAY-N11 (qa #1071 D1): ไม่ใช่ error ของลูกค้า → ไม่ตั้ง error; สถานะรอ order แสดงข้อความเดียวตามกฎข้อ 50d
   }, [cart.id, countryCode, takeFallbackSlot, stopRefunded, router])
 
   // PAY-6b (spec 06 กฎข้อ 7A, AC-12b): ชำระแล้วแต่ยังไม่มี order → poll ต่อ และเรียก complete cart ของ Medusa เป็นทางสำรอง
@@ -299,6 +302,43 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
   const recheckRef = useRef(recheckStock)
   useEffect(() => {
     recheckRef.current = recheckStock
+  })
+  /**
+   * PAY-N11 (กฎข้อ 50a/b/e): tick ที่ไม่ใช่รอบตรวจซ้ำ อ่านสถานะ PI ด้วย Stripe.js (ไม่มี request ไป backend)
+   * succeeded/processing → ซ่อน QR แล้ว awaitOrder() (ทางเดียวกับ 38i(2)①); ล้ม/สถานะอื่น → QR อยู่ต่อ; ผลที่กลับมาหลังสถานะเปลี่ยนถูกทิ้ง
+   */
+  const readIntent = async () => {
+    const shown = latest.current.qr
+    const secret = clientSecret
+    if (!stripe || !secret || !shown) return
+    intentReading.current = true
+    try {
+      const status = await stripe.retrievePaymentIntent(secret).then(
+        (r) => r?.paymentIntent?.status,
+        () => undefined
+      )
+      if (
+        !mounted.current ||
+        latest.current.qr !== shown ||
+        latest.current.clientSecret !== secret ||
+        latest.current.awaitingOrder ||
+        finishing.current ||
+        completeFallback.current ||
+        sessionLost.current
+      ) {
+        return
+      }
+      if (promptPayRecheckIntentAction(status) === "await-order") {
+        setQr(null)
+        awaitOrder()
+      }
+    } finally {
+      intentReading.current = false
+    }
+  }
+  const readIntentRef = useRef(readIntent)
+  useEffect(() => {
+    readIntentRef.current = readIntent
   })
   // กฎข้อ 38i(1)/(6): นับ tick และ `failed` ติดกันใหม่ทุกครั้งที่ได้ QR ค่าใหม่
   useEffect(() => {
@@ -483,6 +523,9 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
       // PAY-17 (กฎข้อ 19b): finish() กำลังรอ placeOrder → refunded ของ poll ไม่ตัดสิน ให้ผลของ placeOrder ตัดสิน
       const action = promptPayPollWhileFinishing(promptPayPollAction(state, completeFallback.current), finishing.current)
       if (action === "complete") {
+        // PAY-N11 (กฎข้อ 50c): ไม่ค้าง QR ระหว่างรอ placeOrder
+        setQr(null)
+        setAwaitingOrder(true)
         finish()
       } else if (action === "refunded") {
         clearInterval(timer)
@@ -492,8 +535,8 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
         setQr(null)
         setAwaitingOrder(false)
         setError(PROMPTPAY_CONFIRM_FAILED)
-      } else if (
-        promptPayRecheckDue({
+      } else {
+        const gate = {
           tick,
           qrShown: !!latest.current.qr,
           poll: action,
@@ -504,9 +547,10 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
           submitting: latest.current.submitting,
           renewing: latest.current.renew,
           inFlight: recheckBusy.current,
-        })
-      ) {
-        recheckRef.current()
+        }
+        // PAY-N11 (กฎข้อ 50a): tick ตรวจซ้ำ → 38i อย่างเดียว (ขั้น ① อ่าน PI แล้ว); tick อื่น → อ่าน PI — ไม่เกิน 1 ครั้งต่อ tick
+        if (promptPayRecheckDue(gate)) recheckRef.current()
+        else if (promptPayIntentReadDue({ ...gate, reading: intentReading.current })) readIntentRef.current()
       }
     }, PROMPTPAY_POLL_MS)
     return () => clearInterval(timer)
@@ -520,7 +564,7 @@ const PromptPayCheckout = ({ cart, notReady, onRecalculate, "data-testid": dataT
     return (
       <div className="flex flex-col items-start gap-y-2" data-testid="promptpay-awaiting-order">
         <p className="text-sm leading-[1.4rem] font-medium text-foreground" aria-live="polite">
-          ได้รับชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…
+          ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…
         </p>
         <ErrorMessage error={error} data-testid="promptpay-payment-error-message" />
       </div>

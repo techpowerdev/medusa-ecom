@@ -9,10 +9,10 @@ import {
   ADD_TO_CART_RETRY,
 } from "@lib/util/add-to-cart-error"
 import { actionErrorMessage } from "@lib/util/action-result"
-import { isVariantInStock } from "@lib/util/inventory"
+import { isVariantInStock, stockCap } from "@lib/util/inventory"
 import {
-  PDP_QUANTITY_OPTIONS,
   clampLineItemQuantity,
+  pdpQuantityOptions,
 } from "@lib/util/pending-add-to-cart"
 import {
   forgetPdpQuantity,
@@ -71,7 +71,7 @@ export default function ProductActions({
   const [isAdding, setIsAdding] = useState(false)
   // CORE-24 (กฎข้อ 59): จำนวนที่เลือก — โหมด JS ส่งผ่าน addToCart; SFUI-16d (spec 09 กฎ 47): Select ไม่มี `name`
   // → ฟอร์ม no-JS ไม่ส่ง quantity และ route /<cc>/cart/add ได้จำนวน 1 (clampLineItemQuantity)
-  const [quantity, setQuantity] = useState(1)
+  const [pickedQuantity, setQuantity] = useState(1)
   const quantityId = useId()
   // qa #134 D-1: addToCart ล้ม (เช่นจำนวนเกิน stock) → แสดงข้อความไทย และปลด isAdding ให้ปุ่ม/ตัวเลือกใช้ต่อได้
   const [addError, setAddError] = useState<string | null>(null)
@@ -148,6 +148,13 @@ export default function ProductActions({
     () => isVariantInStock(selectedVariant),
     [selectedVariant]
   )
+
+  // CORE-N22 (spec 01 กฎข้อ 202b): ตัวเลือก 1..min(10, สต็อก) ของ variant ที่ managed/ไม่ backorder — เปลี่ยน variant (หรือจำนวนที่จำข้าม login)
+  // เกินเพดาน → จำนวนที่แสดง/ส่งคือเพดาน (คำนวณตอน render ไม่ setState ใน effect); สต็อก 0 → ไม่มีตัวเลือก (ปุ่มสินค้าหมดเดิม);
+  // backend ตรวจซ้ำตอน addToCart
+  const quantityOptions = pdpQuantityOptions(stockCap(selectedVariant))
+  const maxQuantity = quantityOptions.at(-1)
+  const quantity = maxQuantity !== undefined ? Math.min(pickedQuantity, maxQuantity) : pickedQuantity
 
   const flash = useFlashOffer(
     product,
@@ -309,7 +316,7 @@ export default function ProductActions({
                 <SelectValue>{quantity}</SelectValue>
               </SelectTrigger>
               <SelectContent data-testid="product-quantity-select-options">
-                {PDP_QUANTITY_OPTIONS.map((q) => (
+                {quantityOptions.map((q) => (
                   <SelectItem
                     key={q}
                     value={String(q)}

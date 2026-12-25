@@ -16,6 +16,10 @@ export const PDP_QUANTITY_OPTIONS = Array.from(
   (_, i) => i + 1
 )
 
+// CORE-N22 (spec 01 กฎข้อ 202b): ตัวเลือกบน PDP = 1..min(10, cap) — cap null (ไม่จำกัด) = PDP_QUANTITY_OPTIONS เดิม
+export const pdpQuantityOptions = (cap: number | null) =>
+  cap === null ? PDP_QUANTITY_OPTIONS : PDP_QUANTITY_OPTIONS.filter((q) => q <= cap)
+
 const COUNTRY_CODE_RE = /^[a-z]{2}$/
 
 export const clampLineItemQuantity = (raw: string | null | undefined) =>

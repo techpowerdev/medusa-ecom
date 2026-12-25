@@ -1,15 +1,17 @@
-import { Locator, Page } from "@playwright/test"
+import { APIRequestContext, Locator, Page } from "@playwright/test"
 
 import { SAVE_FAILED_MESSAGE } from "../src/lib/util/action-fallback"
 import { INSUFFICIENT_INVENTORY_MESSAGE } from "../src/lib/util/insufficient-inventory"
 import { deleteAllThenExpectOk } from "./support/cleanup"
-import { expect, test } from "./support/fixtures"
+import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { createFlashProduct } from "./support/flash-sale"
 import {
   STOREFRONT_COUNTRY as CC,
+  Headers,
   adminHeaders,
   cartReadyForPayment,
   createCustomer,
+  ok,
   publishableKey,
   signInAs,
 } from "./support/medusa"
@@ -204,7 +206,8 @@ test("AC-70 (3) 390: product-error-message (stock ไม่พอ) และ car
   await page.setViewportSize({ width: 390, height: 844 })
   const admin = await adminHeaders(request)
   const pk = await publishableKey(request, admin)
-  const { productId, variantId } = await createFlashProduct(request, admin, "SFUI21D-STOCK", 5)
+  // CORE-N22 (spec 01 กฎข้อ 202c): ตัวเลือกมีเพดานตามสต็อก → เปิด /cart ตอนสต็อก 10 แล้วลดเหลือ 5 ก่อนเลือก 10
+  const { productId, variantId } = await createFlashProduct(request, admin, "SFUI21D-STOCK", 10)
   try {
     const customer = await createCustomer(request, pk)
     await signInAs(context, baseURL!, customer)
@@ -216,6 +219,7 @@ test("AC-70 (3) 390: product-error-message (stock ไม่พอ) และ car
     let color = ""
 
     await step("เลือก 10 (stock 5) → product-error-message = INSUFFICIENT_INVENTORY_MESSAGE เป็น FieldError", async () => {
+      await setStocked(request, admin, productId, 5)
       const updated = page.waitForResponse((res) => isServerAction(res.request(), (b) => b.includes('"quantity":10')))
       await chooseOption(row.getByTestId("product-select-button"), "10", { waitValue: false })
       expect((await updated).status()).toBe(200)
@@ -247,3 +251,18 @@ test("AC-70 (3) 390: product-error-message (stock ไม่พอ) และ car
     await deleteAllThenExpectOk(request, admin, [`/admin/products/${productId}`])
   }
 })
+
+/** CORE-N22 (spec 01 กฎข้อ 202): ตั้ง `stocked_quantity` ของสินค้า variant เดียวที่ location แรก (admin API แบบ pay-38c) */
+async function setStocked(request: APIRequestContext, admin: Headers, productId: string, stocked: number) {
+  const get = async (path: string) => ok(await request.get(`${BACKEND_URL}${path}`, { headers: admin }), path)
+  const { product } = await get(`/admin/products/${productId}?fields=id,*variants.inventory_items`)
+  const { stock_locations } = await get("/admin/stock-locations?limit=1")
+  const item = product.variants[0].inventory_items[0].inventory_item_id
+  await ok(
+    await request.post(`${BACKEND_URL}/admin/inventory-items/${item}/location-levels/${stock_locations[0].id}`, {
+      headers: admin,
+      data: { stocked_quantity: stocked },
+    }),
+    "update stock level"
+  )
+}

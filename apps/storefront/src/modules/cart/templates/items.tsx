@@ -15,9 +15,11 @@ type ItemsTemplateProps = {
   cart?: HttpTypes.StoreCart
   /** FS-34 (spec 03 กฎข้อ 39): line id → หน่วยราคา flash */
   flashUnits?: Record<string, number>
+  /** CORE-N22 (spec 01 กฎข้อ 202c): variant id → เพดานตามสต็อก (`listVariantStockCaps`) */
+  stockCaps?: Record<string, number | null>
 }
 
-const ItemsTemplate = ({ cart, flashUnits }: ItemsTemplateProps) => {
+const ItemsTemplate = ({ cart, flashUnits, stockCaps }: ItemsTemplateProps) => {
   const items = cart?.items
   return (
     <div>
@@ -67,6 +69,7 @@ const ItemsTemplate = ({ cart, flashUnits }: ItemsTemplateProps) => {
                       currencyCode={cart?.currency_code}
                       promotions={cart?.promotions}
                       flashUnits={flashUnits?.[item.id]}
+                      stockCap={item.variant_id ? stockCaps?.[item.variant_id] ?? null : null}
                     />
                   )
                 })

@@ -102,6 +102,8 @@ test.describe("ปิด JavaScript", () => {
 
 // qa #134 D-1: เลือกจำนวนเกิน stock แล้ว addToCart ล้ม → ต้องเห็นข้อความไทยและปุ่ม/ตัวเลือกจำนวนกลับมาใช้ได้ (ไม่ค้าง isAdding)
 // ข้อสังเกตเพิ่ม: variant ที่หมด → ตัวเลือกจำนวน disable พร้อมปุ่ม
+// CORE-N22 (กฎข้อ 202b): ตัวเลือกมีเพดานตามสต็อกแล้ว → เปิด PDP ตอน S มี stock 5 (ตัวเลือก 1..5) เลือก 5 แล้วลด stock เหลือ 2
+// ก่อนกดเพิ่ม (หน้าที่เปิดอยู่ยังเห็นสต็อกเดิม — แบบสต็อกถูกซื้อตัดหน้า) ให้ backend ปฏิเสธเหมือนเดิม
 test("qa D-1: (JS) เลือกจำนวนเกิน stock → add-to-cart-error ภาษาไทย ปุ่มและตัวเลือกจำนวนใช้ต่อได้", async ({
   page,
   context,
@@ -116,8 +118,10 @@ test("qa D-1: (JS) เลือกจำนวนเกิน stock → add-to-c
   const customer = await createCustomer(request, pk)
   const handle = `e2e-core24-${Date.now()}`
   let inStockVariantId = ""
+  let inStockItemId = ""
+  let locationId = ""
 
-  await step("admin สร้างสินค้า: S มี stock 2, M stock 0", async () => {
+  await step("admin สร้างสินค้า: S มี stock 5, M stock 0", async () => {
     const get = async (path: string) => (await request.get(`${BACKEND_URL}${path}`, { headers: admin })).json()
     const { sales_channels } = await get("/admin/sales-channels?limit=1")
     const { shipping_profiles } = await get("/admin/shipping-profiles?type=default")
@@ -145,21 +149,30 @@ test("qa D-1: (JS) เลือกจำนวนเกิน stock → add-to-c
     for (const variant of product.variants as { title: string; id: string; inventory_items: { inventory_item_id: string }[] }[]) {
       const level = await request.post(
         `${BACKEND_URL}/admin/inventory-items/${variant.inventory_items[0].inventory_item_id}/location-levels`,
-        { headers: admin, data: { location_id: stock_locations[0].id, stocked_quantity: variant.title === "S" ? 2 : 0 } }
+        { headers: admin, data: { location_id: stock_locations[0].id, stocked_quantity: variant.title === "S" ? 5 : 0 } }
       )
       expect(level.status()).toBe(200)
-      if (variant.title === "S") inStockVariantId = variant.id
+      if (variant.title === "S") {
+        inStockVariantId = variant.id
+        inStockItemId = variant.inventory_items[0].inventory_item_id
+      }
     }
+    locationId = stock_locations[0].id
   })
 
   await signInAs(context, baseURL!, customer)
 
-  await step("เลือก 5 (เกิน stock 2) แล้วกดเพิ่ม → เห็น add-to-cart-error ภาษาไทย ปุ่มและตัวเลือกจำนวนใช้ได้", async () => {
+  await step("เลือก 5 แล้ว stock ลดเหลือ 2 ก่อนกดเพิ่ม → เห็น add-to-cart-error ภาษาไทย ปุ่มและตัวเลือกจำนวนใช้ได้", async () => {
     await expect(async () => {
       await page.goto(`/${CC}/products/${handle}`)
       await expect(page.getByTestId("add-product-button")).toBeEnabled({ timeout: 2_000 })
     }).toPass({ timeout: 15_000 })
     await chooseOption(page.getByTestId("product-quantity-select"), "5")
+    const level = await request.post(`${BACKEND_URL}/admin/inventory-items/${inStockItemId}/location-levels/${locationId}`, {
+      headers: admin,
+      data: { stocked_quantity: 2 },
+    })
+    expect(level.status()).toBe(200)
     await page.getByTestId("add-product-button").click()
     const error = page.getByTestId("add-to-cart-error")
     await expect(error).toBeVisible()
