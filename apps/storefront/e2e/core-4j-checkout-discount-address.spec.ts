@@ -1,6 +1,7 @@
 import type { APIRequestContext } from "@playwright/test"
 
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import {
   STOREFRONT_COUNTRY as CC,
   Headers,
@@ -76,7 +77,7 @@ test("AC-111: โค้ดมีช่องว่างหัวท้ายใ
     })
 
     await step("ใส่โค้ดที่มีช่องว่างหัวท้าย → cart มีโค้ดนั้น ไม่มี promotion-error", async () => {
-      await page.getByTestId("add-discount-button").click()
+      await openDiscountDialog(page)
       await page.getByTestId("discount-input").fill(`  ${promo.code}  `)
       await page.getByTestId("discount-apply-button").click()
       await expect.poll(() => backendCodes(request, cartId, headers), { timeout: 30_000 }).toEqual([promo.code])

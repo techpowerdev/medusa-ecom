@@ -10,6 +10,7 @@ import {
   publishableKey,
   signInAs,
 } from "./support/medusa"
+import { closeDiscountDialog, openDiscountDialog } from "./support/discount"
 import { createPromotion } from "./support/promotion"
 
 // CORE-40: spec 01 กฎข้อ 98, AC-134 (qa #264 O-1) — ระหว่างลบโค้ด A (action ค้าง) ใส่โค้ด B ไม่ได้
@@ -83,13 +84,17 @@ test("AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค�
 
     await page.goto(`/${CC}/checkout`)
     await expect(page.getByTestId("discount-row")).toHaveCount(1)
-    await page.getByTestId("add-discount-button").click()
+    // CORE-N35 (spec 01 กฎข้อ 217): ช่องใส่โค้ดอยู่ใน dialog แบบ modal — ตรวจว่าเปิดได้และปุ่มกดได้ แล้วปิดก่อนกดลบ (ปุ่มลบอยู่นอก dialog)
+    await openDiscountDialog(page)
     await expect(page.getByTestId("discount-apply-button")).toBeEnabled()
+    await closeDiscountDialog(page)
 
     const hold = await holdNextServerAction(page)
     await step("กดลบ A ขณะ server action ค้าง → discount-apply-button disabled", async () => {
       await page.getByTestId("remove-discount-button").click()
       await expect.poll(hold.held).toBe(1)
+      // ลบค้างอยู่ → เปิด dialog ได้ (ไม่ล็อก — กฎข้อ 217e) และปุ่มใส่โค้ด disabled
+      await openDiscountDialog(page)
       await expect(page.getByTestId("discount-apply-button")).toBeDisabled()
     })
 

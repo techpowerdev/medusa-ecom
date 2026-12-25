@@ -20,7 +20,7 @@ type Cards = { data: ActiveFlashSales | null; complete: boolean }
 const { cards, products, flashState } = vi.hoisted(() => ({
   cards: { value: null as Cards | null },
   products: { value: [] as unknown[] },
-  flashState: { value: { ready: true, prices: {} } as unknown },
+  flashState: { value: { ready: true, prices: {}, sales: {} } as unknown },
 }))
 
 vi.mock("server-only", () => ({}))
@@ -222,7 +222,7 @@ describe("(4) หน้า ดูทั้งหมด: FlashCampaignTemplate + 
   })
 
   it("แคมเปญ sold out → ไม่มี flash-campaign-page-sold-out; การ์ดจาง + ราคาแฟลช + สิทธิ์หมดแล้ว, ลิงก์ไม่ถูกปิด", async () => {
-    flashState.value = { ready: true, prices: cardFlashPrices(flashData(true), BY_PRODUCT, NOW) }
+    flashState.value = { ready: true, prices: cardFlashPrices(flashData(true), BY_PRODUCT, NOW), sales: {} }
     const { default: FlashCampaignTemplate } = await import("@modules/store/templates/flash-campaign")
     const host = await renderServer(
       createElement(FlashCampaignTemplate, { sale: sale(true), productIds: ["p1", "p2"], countryCode: "th", now: NOW })
@@ -236,7 +236,7 @@ describe("(4) หน้า ดูทั้งหมด: FlashCampaignTemplate + 
   })
 
   it("แคมเปญยังขาย → ราคาแฟลชสี primary ไม่มี data-quota-full", async () => {
-    flashState.value = { ready: true, prices: cardFlashPrices(flashData(false), BY_PRODUCT, NOW) }
+    flashState.value = { ready: true, prices: cardFlashPrices(flashData(false), BY_PRODUCT, NOW), sales: {} }
     const { default: FlashCampaignTemplate } = await import("@modules/store/templates/flash-campaign")
     const host = await renderServer(
       createElement(FlashCampaignTemplate, { sale: sale(false), productIds: ["p1", "p2"], countryCode: "th", now: NOW })

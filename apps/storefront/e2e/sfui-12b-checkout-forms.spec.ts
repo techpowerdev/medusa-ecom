@@ -1,6 +1,7 @@
 import type { BrowserContext, Locator, Page } from "@playwright/test"
 
 import { expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import { createVoucher } from "./support/evoucher"
 import {
   STOREFRONT_COUNTRY as CC,
@@ -267,7 +268,7 @@ test("AC-34: โค้ดส่วนลด — label เหนือช่อ�
   const input = page.getByTestId("discount-input")
 
   await step("เปิดช่องโค้ด → label เหนือช่อง ไม่มี aria-describedby", async () => {
-    await page.getByTestId("add-discount-button").click()
+    await openDiscountDialog(page)
     await expect(input).toBeVisible()
     await expectFields(page, DISCOUNT)
     await expect(input).toHaveAttribute("id", "promotion-input")

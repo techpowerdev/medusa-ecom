@@ -420,7 +420,8 @@ test("AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button �
   await step("cart: product-delete-button icon; add-discount-button link; cart dropdown: cart-item-remove-button ghost", async () => {
     await visit(page, `/${CC}/cart`, "product-delete-button")
     await expectButton(page, "product-delete-button", "ghost", "icon")
-    await expectButton(page, "add-discount-button", "link")
+    // CORE-N35 (spec 01 กฎข้อ 217a): ปุ่มเป็นลูกของ DialogTrigger asChild → data-slot ของ trigger (แบบ address-edit-button)
+    await expectButton(page, "add-discount-button", "link", "default", "dialog-trigger")
     await page.getByTestId("nav-cart-link").hover()
     await expect(page.getByTestId("nav-cart-dropdown")).toBeVisible()
     // cart-item-remove-button มีข้อความ "ลบ" → ghost size default (กฎ 60 / inventory 18: size="icon" เมื่อไม่มีข้อความ)

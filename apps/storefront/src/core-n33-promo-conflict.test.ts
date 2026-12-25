@@ -71,8 +71,15 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
     })
   }
   const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+  // CORE-N35 (spec 01 กฎข้อ 217): การ์ดอยู่ใน Dialog `discount-dialog` (portal) — เปิดก่อนกดการ์ด
+  const openDialog = async () => {
+    await act(async () => {
+      byTestId("add-discount-button")!.click()
+    })
+    expect(byTestId("discount-dialog")).not.toBeNull()
+  }
   const applyOf = (code: string) =>
-    container.querySelector<HTMLButtonElement>(`[data-testid="public-promo-card"][data-code="${code}"] [data-testid="public-promo-apply"]`)!
+    document.querySelector<HTMLButtonElement>(`[data-testid="public-promo-card"][data-code="${code}"] [data-testid="public-promo-apply"]`)!
   const click = async (el: HTMLElement | null) => {
     await act(async () => {
       el!.click()
@@ -81,6 +88,7 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
 
   beforeEach(() => {
     vi.clearAllMocks()
+    applyPromotions.mockReset()
     container = document.createElement("div")
     document.body.appendChild(container)
     root = createRoot(container)
@@ -97,7 +105,8 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
       publicCodes: [pub("PUB10"), pub("OTHER")],
       flashUnits: { l1: 2 },
     })
-    const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>('[data-testid="public-promo-apply"]'))
+    await openDialog()
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-testid="public-promo-apply"]'))
     expect(buttons).toHaveLength(2)
     expect(buttons.every((b) => b.disabled)).toBe(true)
     expect(byTestId("public-promo-conflict")!.textContent).toContain(PROMO_CONFLICT_GROUP_BUY)
@@ -110,6 +119,7 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
   it("ไม่มีความขัดแย้ง → ไม่มี conflict/dialog ใช้โค้ดทันที", async () => {
     applyPromotions.mockResolvedValueOnce({ ok: true, codes: ["PUB10"] })
     await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: {} })
+    await openDialog()
     expect(byTestId("public-promo-conflict")).toBeNull()
     await click(applyOf("PUB10"))
     expect(byTestId("public-promo-confirm")).toBeNull()
@@ -119,6 +129,7 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
   it("แฟลช: กดใช้โค้ด → dialog; ยกเลิก → ปิด ไม่มี request; ยืนยัน → ส่งชุดเดิม + code", async () => {
     applyPromotions.mockResolvedValueOnce({ ok: true, codes: ["PUB10"] })
     await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: { l1: 1 } })
+    await openDialog()
     expect(byTestId("public-promo-conflict")).toBeNull()
 
     await click(applyOf("PUB10"))
@@ -142,6 +153,7 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
 
   it("แฟลช: focus — เปิดแล้วอยู่ที่ปุ่มยกเลิกใน dialog; ยกเลิก/ESC ไม่ส่ง request และ focus คืนปุ่มการ์ด (review #1106)", async () => {
     await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: { l1: 1 } })
+    await openDialog()
 
     const open = async () => {
       applyOf("PUB10").focus()
