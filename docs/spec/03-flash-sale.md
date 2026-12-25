@@ -1342,7 +1342,7 @@ none (storefront เท่านั้น)
     (e) ป้ายซื้อแบบกลุ่มบนการ์ดของสินค้าที่สิทธิ์แฟลชหมด → spec 04 กฎ 65–68 (ผ่าน `flashPriceAbsent`) — FS-N4 ไม่เพิ่มป้ายกลุ่ม
 
 ### Acceptance criteria (r74 — FS-N4)
-- AC-602 (FS-N4, กฎ 56 a–c) unit Vitest ใหม่ `apps/storefront/src/fs-n4-card-sold-out-regular-price.test.tsx` — **ล้มบน develop (หลัง FS-N3)** ก่อน:
+- ☑ AC-602 (FS-N4, กฎ 56 a–c) unit Vitest ใหม่ `apps/storefront/src/fs-n4-card-sold-out-regular-price.test.tsx` — **ล้มบน develop (หลัง FS-N3)** ก่อน:
   (1) render `CardFlashView` ด้วย entry สิทธิ์หมดของ `cardFlashPrices` (สร้างจากข้อมูลแคมเปญ `sold_out: true`) → HTML เท่ากับ render `fallback` อย่างเดียว; ด้วยราคาแฟลช → `flash-price` เหมือนเดิม
   (2) render `CardFlashPricesProvider` + `ProductPreview` ทาง `liveFlash` ของจริง (action resolve ข้อมูลแคมเปญ sold out, `complete: true`) → HTML ของการ์ดมี `price`, ไม่มี attribute `data-testid` ที่ขึ้นต้น `flash-`
       และไม่มีข้อความ `FLASH_CARD_SOLD_OUT_TEXT`; render `StoreHits` (mock แบบ `fs-n1-store-hits-flash-keep.test.tsx`) ด้วยข้อมูลเดียวกัน → ผลเดียวกัน
@@ -1351,7 +1351,7 @@ none (storefront เท่านั้น)
       ไม่มีไฟล์ใน `e2e/` อ้างสตริงนี้ (test เดิมของ AC-5)
   (5) unit เดิมปรับแล้วผ่าน: `src/fs-33-pdp-regular-price.test.ts` (กรณี `CardFlashView` sold out → ได้ fallback ไม่มีป้าย); `src/fs-44-flash-campaign-card.test.ts`, `src/lib/util/flash-sale.test.ts`,
       `src/fs-n3-card-flash-ready.test.tsx`, `src/fs-37-flash-text-fixes.test.ts` ไม่แก้ (entry/helper ไม่เปลี่ยนใน FS-N4)
-- AC-603 (FS-N4, กฎ 56 a–b, d) e2e ใหม่ `apps/storefront/e2e/fs-n4-card-sold-out-regular-price.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N4" }`; สินค้า X (แฟลช `total_cap: 1`) และ A
+- ☑ AC-603 (FS-N4, กฎ 56 a–b, d) e2e ใหม่ `apps/storefront/e2e/fs-n4-card-sold-out-regular-price.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "FS-N4" }`; สินค้า X (แฟลช `total_cap: 1`) และ A
   ใน collection ใหม่ + product tag ใหม่ของ test ตัวเดียวกัน (เงื่อนไข `RelatedProducts` แบบ AC-591), helper `createFlashProduct`/`createFlashCampaign`/`endFlashCampaign` ของ `e2e/support/flash-sale.ts`, ลบใน `afterAll`
   ด้วย `deleteAllThenExpectOk`): **positive control** ก่อนขายครบ → การ์ด X ใน collection มี `flash-price`; `placeOrder` 1 ชิ้นจนครบ → ที่ **390×844 และ 1280×800**: การ์ด X ใน
   `/th/collections/<handle>`, `/th/search?q=<ชื่อร่วม>` และ `related-products` บน PDP ของ A (step แรกยืนยันว่ามีการ์ด X) มี `price` ที่ตัวเลข = ราคาปกติจาก API, `locator('[data-testid^="flash-"]')`
@@ -1375,7 +1375,7 @@ qa (ก่อน/หลัง — owner ขอ): ภาพก่อนจาก 
 ### Tasks (r74 — FS-N4)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N4 | ☐ เอาป้าย `flash-card-sold-out` ออกจากการ์ดสินค้า (ยกเว้นการ์ดแคมเปญ/หน้า "ดูทั้งหมด" → FS-N5) (กฎ 56) | `src/modules/products/components/flash-sale/index.tsx`, `product-preview/index.tsx` (comment), ใหม่ `src/fs-n4-card-sold-out-regular-price.test.tsx`, `src/fs-33-pdp-regular-price.test.ts`, `e2e/sfui-baseline.unit.spec.ts`, `e2e/sfui-21-consistency.unit.spec.ts`, e2e เดิมตามกฎ 56d (ลบ 2 ไฟล์), ใหม่ `e2e/fs-n4-card-sold-out-regular-price.spec.ts` | ~−12 โค้ด + ~270 test (+ ลบ ~170 บรรทัด e2e 2 ไฟล์) | AC-602–603 | **FS-N3** (ไฟล์ `flash-sale/index.tsx`, `flashPriceAbsent`, `fs-n3-*`) | ✓ ก่อน/หลัง |
+| FS-N4 | ☑ เอาป้าย `flash-card-sold-out` ออกจากการ์ดสินค้า (ยกเว้นการ์ดแคมเปญ/หน้า "ดูทั้งหมด" → FS-N5) (กฎ 56) | `src/modules/products/components/flash-sale/index.tsx`, `product-preview/index.tsx` (comment), ใหม่ `src/fs-n4-card-sold-out-regular-price.test.tsx`, `src/fs-33-pdp-regular-price.test.ts`, `e2e/sfui-baseline.unit.spec.ts`, `e2e/sfui-21-consistency.unit.spec.ts`, e2e เดิมตามกฎ 56d (ลบ 2 ไฟล์), ใหม่ `e2e/fs-n4-card-sold-out-regular-price.spec.ts` | ~−12 โค้ด + ~270 test (+ ลบ ~170 บรรทัด e2e 2 ไฟล์) | AC-602–603 | **FS-N3** (ไฟล์ `flash-sale/index.tsx`, `flashPriceAbsent`, `fs-n3-*`) | ✓ ก่อน/หลัง |
 
 ลำดับ: FS-N3 → FS-N4 → FS-N5 → GB-N12 · GB-N14 ขนานกับ FS-N4/FS-N5 ได้ (test ของ GB สร้างกรณีสิทธิ์หมดจากข้อมูลแคมเปญ ไม่ใช้ literal `{ sold_out: true }` — FS-N5 เพิ่ม `price` ใน entry) ·
 ไม่รวมกับ FS-N3: FS-N3 ~300 LOC อยู่แล้ว + FS-N4 ~270 test → เกิน ~400 และ PR #1086 ผ่าน qa แล้ว
