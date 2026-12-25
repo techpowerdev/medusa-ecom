@@ -462,6 +462,7 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
   - (spec 06) หน้าจ่าย order ซื้อกลุ่ม (`order-pay/pay-buttons.tsx`) ใช้กฎ 50 แบบ PAY-N11
   - (spec 06) PAY-N11: poll ได้ action=complete → `finish()` ไม่ผ่าน `awaitOrder()` ไม่นับเพดาน (network ล้มซ้ำ = รอตลอด ไม่ขึ้น delayed) — มีมาก่อน r73
   - (spec 06) PAY-N11: helper `stale` ซ้ำกับ `recheckStock` (ใช้ 2 ที่แล้ว — รวมได้)
+  - (spec 06) PAY-N11: comment ที่ `promptpay-payment/index.tsx:205` ล้าสมัยหลังกฎ 50(h) (review #1087)
   - (spec 01) CORE-N19: unit "ไม่มี JWT ไม่เรียก `retrieveCart`" + e2e ตรวจ `?step=payment` หลัง login
   - (spec 01) CORE-N23: `THAI_RETURN_REASONS` export ไม่มีผู้ใช้
   - (spec 01) CORE-N22: PDP cap ยังไม่หักจำนวนที่อยู่ในตะกร้า · รวม `setStocked` (4 สำเนา) + `createStockedProduct` ไป `e2e/support/`
