@@ -1,7 +1,7 @@
 # ADR-055 ส่วนแคมเปญหน้าแรกปัดด้านข้างด้วย shadcn `carousel` (Embla)
 
-สถานะ: **accepted** (owner ตอบ 2026-12-25 — Q-R75-2 = ก) · เกี่ยวข้อง: spec 04 กฎ 79 (GB-N25), ADR-030 (shadcn/ui), spec 09 กฎ 2–3
-เลข ADR: ADR-050–054 ใช้บน `feature/xendit-payout` → ฉบับนี้ใช้ **ADR-055** (session หลักยืนยันว่า feature ยังไม่ใช้เลขนี้ก่อน merge)
+สถานะ: **accepted** (owner 2026-12-25 เลือกทาง ก) · เกี่ยวข้อง: spec 04 กฎ 79 (GB-N25), ADR-030 (shadcn/ui), spec 09 กฎ 2–3
+เลข ADR: ADR-050–054 ใช้บน `feature/xendit-payout` → ฉบับนี้ใช้ **ADR-055**
 
 ## บริบท
 owner (r75): หลายแคมเปญพร้อมกัน มือถือปัดด้านข้าง เดสก์ท็อป 2 ใบต่อแถว · `src/components/ui/` ยังไม่มี carousel · กฎของโปรเจกต์: shadcn add ก่อนเขียนเอง
@@ -12,10 +12,11 @@ owner (r75): หลายแคมเปญพร้อมกัน มือถ
   option `breakpoints` ปิด Embla ที่ ≥ 1024px แล้วใช้ grid 2 คอลัมน์ใน DOM ชุดเดียว · ข้อเสีย: dependency + JS ฝั่ง client ของหน้าแรกเพิ่ม (builder วัด bundle ก่อน/หลังใน PR)
 - **ข. CSS scroll-snap** (`overflow-x-auto snap-x snap-mandatory` ที่ < 1024px, grid ที่ ≥ 1024px) — ไม่มี dependency/JS · ข้อเสีย: เขียนเองนอก shadcn, ไม่มี a11y ของ carousel (แค่ scroll container)
 
-## การตัดสินใจ (เสนอ)
+## การตัดสินใจ
 ก — ตามหลัก "shadcn add ก่อน" ของ owner; builder GB-N25: `npm view embla-carousel-react version time` เลือกเวอร์ชันล่าสุดที่ออก ≥ 24 ชม. (pnpm `minimumReleaseAge`),
 pin ตรงตัวใน `apps/storefront/package.json` แล้วบันทึกเวอร์ชันในภาคผนวกของ ADR นี้ใน PR เดียวกัน; ไฟล์ `ui/carousel.tsx` ตรงผลของ CLI (ปรับผ่าน wrapper ใน `src/components/`);
-import Embla ได้เฉพาะใน `src/components/**` (แบบ Radix — ADR-030 ข้อ 4); ถ้า CLI ขอ dependency อื่นเพิ่ม → หยุดแจ้ง planner
+import Embla ได้เฉพาะใน `src/components/**` (แบบ Radix — ADR-030 ข้อ 4); ถ้า CLI ขอ dependency อื่นเพิ่ม → หยุดแจ้ง planner;
+ห้าม overwrite `ui/button.tsx` เมื่อ CLI ถามว่าจะเขียนทับ และเพิ่ม sha256 ของ `carousel.tsx` ใน `e2e/support/shadcn-ui.json` (spec 09 AC-19)
 
 ## ผลที่ตามมา
 + ใช้ component มาตรฐานของ shadcn พร้อม a11y · DOM ชุดเดียวทั้งมือถือ/เดสก์ท็อป (testid ไม่ซ้ำ)

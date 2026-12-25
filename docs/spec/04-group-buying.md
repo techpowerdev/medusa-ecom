@@ -403,6 +403,7 @@ Links: `group_buy_group ↔ promotion`, `group_buy_campaign ↔ promotion_campai
       `operator = "in"`; ไม่มี rule แบบนี้ หรือมีมากกว่า 1 ค่า (ข้อมูลก่อนกฎข้อ 30) → `null` (หน้าไม่แสดงตัวเลือกสินค้า/ปุ่ม join) และ `campaigns/active` **ไม่คืน**แคมเปญนั้น; `currency_code` null เมื่อเป็น `percentage`
     (f) อ่านด้วย `query.graph` ครั้งเดียวต่อ request (รวม relation ที่ต้องใช้ ไม่ยิงต่อแถว) ผ่าน link เดิม (`group_buy_campaign ↔ promotion_campaign`, template, `group ↔ promotion`)
       — ไม่เพิ่ม link/model/index; แคมเปญ active พร้อมกันมีน้อย (≤ 50) จึงกรองช่วงเวลา/กลุ่มใน route ได้
+      **(แก้โดยกฎ r75 ข้อ 73b: + count แบบ GROUP BY 1 ครั้ง — query คงที่ ≤ 3)**
 29. (รอบ 14, owner ตอบ Q15–Q19 2026-11-03) storefront ของ group buy:
     (a) **ไม่มีหน้า `/group-buy` แยก** (Q15): แคมเปญ group buy ที่ active (`GET /store/group-buy/campaigns/active`) แสดงบน**หน้าแรก `/<cc>`** คู่กับแคมเปญ flash sale ที่ active —
       หน้าแรกปัจจุบัน (`app/[countryCode]/(main)/page.tsx`) มีแค่ Hero + rail สินค้า (ราคา flash บนการ์ดตาม spec 03 กฎข้อ 19) **ยังไม่มีส่วนแสดงแคมเปญ** จึงเพิ่มส่วน `home-campaigns`
@@ -410,7 +411,7 @@ Links: `group_buy_group ↔ promotion`, `group_buy_campaign ↔ promotion_campai
       แต่ `getActiveFlashSales` ใน `lib/data/flash-sales.ts` คืน `null` เมื่อ `variantIds` ว่าง จึง**เพิ่มฟังก์ชันใหม่** (เช่น `listActiveFlashCampaigns()`) ในไฟล์เดิมที่เรียก route นี้โดยไม่มี query —
       ไม่แก้พฤติกรรมของ `getActiveFlashSales`; (รอบ 56, owner 2026-12-02 — ADR-041) **+ แถวสินค้าของแคมเปญ ≤ 4 ชิ้น** (รูป, ชื่อ, ราคา flash + ราคาปกติขีดฆ่า) จาก route
       `GET /store/flash-sales/:campaign_id/products` ของ FS-42 และลิงก์ "ดูทั้งหมด" ไป `/<cc>/flash-sales/<campaign_id>` เมื่อมี > 4 ชิ้น — รายละเอียด/testid ตาม spec 03 กฎข้อ 49–52)
-      และ `group-campaign-card` (ชื่อ, ส่วนลด, นับถอยหลัง `ends_at`, ลิงก์ pool `group-pool-link` → `/<cc>/g/<token>`,
+      และ `group-campaign-card` (ชื่อ, ส่วนลด, นับถอยหลัง `ends_at`, ลิงก์ pool `group-pool-link` → `/<cc>/g/<token>` **(แก้โดยกฎ r75 ข้อ 78: pool ใกล้ครบ + ลิงก์หน้ารายการกลุ่ม)**,
       ปุ่ม `group-create-team-button` เมื่อ `group_mode ∈ {team, both}`); ส่วนนี้ใช้ cache ของหน้าแรกเดิม (`force-static` + `revalidate = 60`, ADR-017 — ข้อมูลใหม่ภายใน ≤ 90 วินาที เหมือน spec 03
       กฎข้อ 22) **รวม `sold_out`/`remaining_units` และแถวสินค้า (รอบ 56) ของการ์ด flash และ `progress_*` ของ pool ที่อาจค้าง ~90 วินาที — ยอมรับตาม ADR-017** (ราคา flash ของแถวสินค้าอ่านสดฝั่ง client — spec 03 กฎข้อ 49c) (เป็นข้อมูลแสดงผล; โควตา flash บังคับตอน complete cart
       ตาม spec 03 และข้อจำกัดของกลุ่มบังคับใน `joinGroupWorkflow` ส่วนหน้ากลุ่มอ่านสด — กฎข้อ 29b) — `sold_out`/`remaining_units` ของการ์ด flash และ `progress_*` ของ pool ไม่อ่านสดฝั่ง client (ต่างจากราคา flash ของแถวสินค้าข้างต้น — review #729); ไม่มีแคมเปญเลย → ไม่แสดงส่วนนี้ (GB-7c)
@@ -1508,7 +1509,7 @@ Admin: none · Storefront: การ์ด `ProductPreview` ของ หมว�
     (b) ลำดับการตัดสิน (ทุกหน้าใช้ helper นี้ — ห้ามเขียนเงื่อนไขซ้ำในหน้า):
         (1)–(2) `flashAbsent = false` → null — ครอบทั้งข้อมูลแฟลชยังไม่มา/ล้ม/บางชุดล้ม และสินค้า**มีราคาแฟลชที่ยังซื้อได้** (แฟลชชนะ — กติกา 2 ฉบับคำตัดสินที่สอง);
         สินค้าที่แคมเปญแฟลช sold out = `flashAbsent = true` (นิยามของ `flashPriceAbsent`) → ไปข้อ (3) ตามปกติ
-        · (3) ไล่ `campaigns` ตามลำดับ API แล้วใช้ **ตัวแรกที่ผ่านทุกข้อ**: `ends_at` มีค่าและ `Date.parse(ends_at) > now`; โหมดเข้าร่วมได้ — `team`/`both` ผ่านเสมอ, `pool` ผ่านเมื่อมี
+        · (3) **(แก้โดยกฎ r75 ข้อ 75: ข้ามแคมเปญ `sold_out`)** ไล่ `campaigns` ตามลำดับ API แล้วใช้ **ตัวแรกที่ผ่านทุกข้อ**: `ends_at` มีค่าและ `Date.parse(ends_at) > now`; โหมดเข้าร่วมได้ — `team`/`both` ผ่านเสมอ, `pool` ผ่านเมื่อมี
         `pool_groups` อย่างน้อย 1 กลุ่มที่ `groupJoinable(g, now)` (Q3: ไม่มีกลุ่มเปิด → ไม่ผ่าน), ค่าอื่น → ไม่ผ่าน; `after = groupDiscountedAmount(amount, currencyCode, discount)` ไม่ null และ
         `0 < after < amount` · ไม่มีตัวผ่าน → null (สินค้าไม่มีแคมเปญ/`campaigns` ว่าง → null)
         — **"ตัวแรก" ของกติกา 7 = ตัวแรกในลำดับ API (`ends_at` เร็วสุด) ที่ผ่านทุกเงื่อนไขของข้อ (3)**: แคมเปญก่อนหน้าที่ไม่ผ่าน (หมดเวลาตามนาฬิกา client, pool ไม่มีกลุ่มเปิด,
@@ -1559,7 +1560,7 @@ Admin: none · Storefront: การ์ด `ProductPreview` ของ หมว�
     (a) `HomeCampaigns` เพิ่ม variant ของสินค้าในการ์ดกลุ่มทุกใบลงใน `variantIdsByProduct` ของ `CardFlashPricesProvider` เดิม (ยัง request เดียว; การ์ดแฟลชไม่เปลี่ยนเพราะ `campaignCardPrice` กรองตามแคมเปญ)
     (b) การ์ดกลุ่ม render **เฉพาะเมื่อ** `flashPriceAbsent(state, product_id)` (spec 03 กฎ 55b) — ไม่ render เมื่อ: สินค้า**มีราคาแฟลชที่ยังซื้อได้** (ไม่ sold out — แฟลชชนะตามกติกา 2
         ฉบับคำตัดสินที่สอง), ข้อมูลแฟลชยังไม่ `ready` หรือล้ม (กันการ์ดกระพริบ/โผล่ผิด — ยังต้องรอ ready ก่อน render เหมือนเดิม); **สิทธิ์แฟลชหมด (แคมเปญ sold out) → การ์ดกลุ่ม render**
-        (คำตัดสินที่สองของ owner 2026-12-25 — แทนถ้อยคำเดิม "`{ sold_out: true }` ไม่ render"); แคมเปญที่ `product` เป็น null (ไม่ขายใน region) ไม่มีสินค้าให้ตรวจ → render ตามเดิม
+        (คำตัดสินที่สองของ owner 2026-12-25 — แทนถ้อยคำเดิม "`{ sold_out: true }` ไม่ render"); แคมเปญที่ `product` เป็น null (ไม่ขายใน region) ไม่มีสินค้าให้ตรวจ → render ตามเดิม **(แก้โดยกฎ r75 ข้อ 78d: ไม่ render)**
         — ตัดสินฝั่ง client (หน้าแรก static — กติกา 3) ผ่าน client wrapper ใหม่ใน `modules/home/components/campaigns/`; `GroupCampaignCard` เองไม่เปลี่ยน (เนื้อหา/testid เดิม รวม `group-campaign-price`)
     (c) แฟลชจบ (ไม่อยู่ใน `/store/flash-sales/active` แล้ว) **หรือ sold out** → เปิดหน้าครั้งถัดไปการ์ดกลับมาเอง (ข้อมูลแฟลชอ่านสด no-store — spec 03 กฎข้อ 4; ไม่ประเมินซ้ำขณะเปิดหน้าค้าง)
     (d) กลุ่มที่เปิดอยู่ยังเข้าร่วมได้ทางลิงก์กลุ่ม `/<cc>/g/<token>` และหน้าสินค้าเหมือนเดิม — กฎนี้ซ่อนแค่การ์ดบนหน้าแรก ไม่แตะ backend/หน้ากลุ่ม
@@ -1684,7 +1685,7 @@ test ของ GB ห้ามสร้าง literal `{ sold_out: true }` (FS-N
   (`max-[359px]:hidden` ที่ svg) · (ข) ลดตัวอักษรป้ายเหลือ 11px เฉพาะจอ < 360px — builder รายงานผลวัดใน PR แล้ว session หลักถาม owner ก่อน merge
 
 ## Follow-up r75 — UX ซื้อแบบกลุ่มตามแบบใหม่ + กันกรณีขอบของ backend (owner 2026-12-25)
-Status: approved (owner ตอบ 2026-12-25: Q-R75-1..6 = ก ทุกข้อ; ADR-055 และภาคผนวก ADR-009 r75 accepted) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 68 → กฎ 69–80 · AC-606–628 · task GB-N16..N26
+Status: approved (owner ตอบคำถามของรอบครบ 2026-12-25 — ก ทุกข้อ ดู "Open questions (r75)"; ADR-055 และภาคผนวก ADR-009 r75 accepted) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 68 → กฎ 69–80 · AC-606–628 · task GB-N16..N26
 Goal (owner's words): (ก) การ์ดหน้าแรกเลือกกลุ่ม pool ที่ใกล้ครบที่สุดและเข้าร่วมได้ (ข้ามกลุ่มเต็ม) + ลิงก์ "ดูอีก N กลุ่มที่เปิดอยู่" ราคากลุ่มและขีดฆ่าเหมือนเดิม ·
 (ข) หน้ารายการกลุ่มของแคมเปญให้ลูกค้าเลือกกลุ่ม แต่ละกลุ่มแสดงความคืบหน้าและนับถอยหลังของกลุ่มตัวเอง · (ค) หลายแคมเปญพร้อมกัน: มือถือปัดด้านข้าง เดสก์ท็อป 2 ใบต่อแถว ·
 แคมเปญรับครบ (`max_total_orders`) ห้ามสร้างกลุ่มใหม่ การ์ดหน้าแรกแสดงต่อแบบจาง "สิทธิ์หมดแล้ว" จนนับถอยหลังจบ ป้ายบนการ์ดสินค้าที่อื่นไม่แสดง ·
@@ -1720,7 +1721,7 @@ Out of scope: list กลุ่ม team (กฎ 28d คงเดิม) · ข�
 | error 409 พร้อม code | errorHandler override ของ PROMO-2 + `BUSINESS_CONFLICT_CODES` | use as-is — เพิ่ม code ใหม่ 1 ตัว |
 | ฟอร์ม admin | `Form`/`KeyboundForm` ของ `@medusajs/dashboard/components` + react-hook-form (ฟอร์มเดิม) | extend — `form.setError` ใต้ช่องเดิม |
 | ข้อมูลแคมเปญ/กลุ่มสาธารณะ | ของเรา: GB-11 | extend — `sold_out`, `closed_early` |
-| ปัดการ์ดด้านข้าง | ไม่มีใน Medusa/starter; shadcn registry 4.23.1 `carousel` (Embla) | add ผ่าน CLI (ADR-055 accepted — Q-R75-2 ก) |
+| ปัดการ์ดด้านข้าง | ไม่มีใน Medusa/starter; shadcn registry 4.23.1 `carousel` (Embla) | add ผ่าน CLI (ADR-055) |
 | นับถอยหลัง | `modules/common/components/countdown` (กฎ 32a) | use as-is (ต่อกลุ่ม) |
 | สินค้าของแคมเปญตาม region | `GET /store/products` (`listProducts`) | use as-is — แยก "ไม่มี" กับ "ล้ม" |
 | สถานะสมาชิกของลูกค้า | ของเรา: GB-8 memberships | use as-is |
@@ -1751,10 +1752,10 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
     (b) `kind = team`: ผู้สร้างมี membership ที่ไม่ใช่ `cancelled` ในแคมเปญนี้ (กลุ่มใดก็ได้) → `CONFLICT` code `GB_ALREADY_IN_OTHER_GROUP` → 409; membership ที่ `cancelled` ทั้งหมด → สร้างได้ (กฎ 3)
     (c) ลำดับ: (a) ก่อน (b); ตรวจแบบอ่านอย่างเดียวไม่ถือ lock — race ที่เหลือได้แค่กลุ่มว่าง (join ยังบังคับกฎ 4/3 ใต้ lock) ยอมรับ
     (d) storefront ไม่ต้องแก้ error map (สอง code มีข้อความไทยแล้ว — `group-create-team-error`); admin แสดงเป็น toast ตามเดิม
-70. (GB-N17 — owner ข้อ 5; ADR-009 ภาคผนวก r75 accepted — Q-R75-1 ก) `assertJoinAllowed` หลังการตรวจ `GB_ALREADY_IN_OTHER_GROUP` และก่อน `GB_GROUP_FULL`:
-    `isTargetReached({ target_type, target_value }, group)` (helper เดิม `utils/target`) เป็นจริง → `CONFLICT` code ใหม่ `GB_GROUP_TARGET_REACHED` → 409 **ทั้งลูกค้าใหม่และสมาชิกเดิม** (Q-R75-1 ก — default);
+70. (GB-N17 — owner ข้อ 5; ADR-009 ภาคผนวก r75) `assertJoinAllowed` หลังการตรวจ `GB_ALREADY_IN_OTHER_GROUP` และก่อน `GB_GROUP_FULL`:
+    `isTargetReached({ target_type, target_value }, group)` (helper เดิม `utils/target`) เป็นจริง → `CONFLICT` code ใหม่ `GB_GROUP_TARGET_REACHED` → 409 **ทั้งลูกค้าใหม่และสมาชิกเดิม**;
     ตรวจใต้ lock ของกลุ่มชุดเดิม (ค่าที่ `validateJoinStep` อ่านใต้ lock) · code ใหม่เพิ่มใน `GB_CONFLICT_CODES` (`modules/group_buy/errors.ts`) และ map storefront
-    `GB_GROUP_TARGET_REACHED: "กลุ่มนี้ครบเป้าหมายแล้ว"` ใน `lib/util/group-join-error.ts` ใน PR เดียวกัน (contract test) · ถ้า owner ตอบ Q-R75-1 = ข → ตรวจเฉพาะ `isNewPerson`
+    `GB_GROUP_TARGET_REACHED: "กลุ่มนี้ครบเป้าหมายแล้ว"` ใน `lib/util/group-join-error.ts` ใน PR เดียวกัน (contract test)
 71. (GB-N18 — owner ข้อ 4) ค่าคอนฟิกที่ไม่มีทางครบเป้า**บันทึกไม่ได้**:
     (a) pure helper ใหม่ `src/modules/group_buy/utils/target-reachable.ts` (**ไม่ import อะไรเลย** — admin import ได้) `targetReachConflicts(c) → { fields: string[] }[]` รับ `target_type`, `target_value`,
         `max_total_orders`, `max_units_per_person`, `max_people_per_group` (null = ไม่จำกัด) คืนรายการที่ขัด (ว่าง = ผ่าน) — ผลคูณคำนวณด้วย `BigInt` (int4 × int4 เกิน `MAX_SAFE_INTEGER`):
@@ -1777,15 +1778,21 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
     `FormError.field` ขยายเป็นหลายช่อง; 400 จาก backend (กรณีหลุด) แสดง toast ตามเดิม (spec 08 กฎ 36e)
 73. (GB-N20 — owner ข้อ 2) `Campaign` ของ route สาธารณะทั้งสองเพิ่ม `sold_out: boolean` = ตั้ง `max_total_orders` **และ** membership ที่ไม่ใช่ `cancelled` ทั้งแคมเปญ `>= max_total_orders`
     (ไม่ตั้ง → `false`) — **ไม่คืนจำนวน/ค่าที่เหลือ/`max_total_orders`** (เปิดเผยเท่าที่จำเป็น; planner ตัดสิน boolean ตามที่ owner มอบ):
-    (a) `campaigns/active`: นับเฉพาะแคมเปญที่ตั้ง `max_total_orders` ด้วย `listAndCountGroupBuyMemberships(..., { take: 1 })` แบบขนาน → query ต่อ request = 2 + k (k = จำนวนแคมเปญที่ตั้ง — แทน "2 ครั้งคงที่" ของกฎ 28f);
-        แคมเปญที่ `sold_out` **ยังอยู่ในรายการ** (ห้ามกรอง) และ `pool_groups` คงเดิม
-    (b) `groups/:token`: นับแคมเปญของกลุ่ม (+1 query เมื่อตั้ง) — สถานะกลุ่ม/ความคืบหน้าคงเดิม
+    (a) ค่าที่นับ = **ค่าเดียวกับที่ join ใช้ตัดสิน `GB_MAX_TOTAL_ORDERS_REACHED`** (`join-group.ts` `validateJoinStep` → `campaignMembershipCount`): จำนวนแถว `group_buy_membership`
+        ที่ `campaign_id` = แคมเปญ และ `status ∈ ACTIVE_MEMBERSHIP_STATUSES` (`joined`, `awaiting_payment`, `paid`), `deleted_at IS NULL` (1 membership = 1 draft order — ADR-009 ข้อ 5);
+        method ใหม่ **ตัวเดียว**ใน `GroupBuyModuleService` `countActiveMembershipsByCampaign(campaignIds: string[]): Promise<Record<string, number>>` (`@InjectManager`, query เดียว
+        `SELECT campaign_id, count(*) … WHERE campaign_id IN (…) AND status IN (…) AND deleted_at IS NULL GROUP BY campaign_id` ผ่าน manager ของ module; id ที่ไม่มีแถว → 0; array ว่าง → `{}` ไม่ยิง query)
+        — **ห้ามนับต่อแคมเปญ (N+1)**; กฎ 69a และ `validateJoinStep` ใช้ count เดิมได้ (แคมเปญเดียว)
+    (b) `campaigns/active`: เรียก (a) **ครั้งเดียว** ด้วย id ของแคมเปญที่ตั้ง `max_total_orders` (ไม่มี → ไม่เรียก) → query ต่อ request **คงที่ ≤ 3** ไม่ขึ้นกับจำนวนแคมเปญ
+        (แก้กฎ 28f: เดิม "อ่านด้วย `query.graph` ครั้งเดียวต่อ request … ไม่ยิงต่อแถว" — route ปัจจุบันใช้ `query.graph` 2 ครั้งคงที่ `route.ts:21-24`;
+        หลัง r75 = `query.graph` 2 ครั้ง + count แบบ GROUP BY 1 ครั้ง, ยังไม่ยิงต่อแถว); แคมเปญที่ `sold_out` **ยังอยู่ในรายการ** (ห้ามกรอง) และ `pool_groups` คงเดิม
+    (b2) `groups/:token`: เรียก (a) ครั้งเดียวด้วยแคมเปญของกลุ่มเมื่อตั้ง `max_total_orders` (query คงที่ +1) — สถานะกลุ่ม/ความคืบหน้าคงเดิม
     (c) มีคนยกเลิก/ออกจนต่ำกว่าเพดาน → `false` เอง (ไม่มี cache ฝั่ง backend; หน้าแรกค้างได้ ≤ ~90 วินาทีตาม ADR-017)
 74. (GB-N21 — owner ข้อ 6 "ร้านปิดก่อน") `failGroupWorkflow` ตั้ง `failed_at = now`; `Group` สาธารณะเพิ่ม `closed_early: boolean` = `status = failed` และ `failed_at` ไม่ null และ `failed_at < ends_at`
     (admin กด fail ก่อนหมดเวลา — job ตัดสินหลัง `ends_at` เสมอจึงได้ `false`); `failed_at` เองไม่อยู่ใน response; กลุ่มที่ fail ก่อน r75 (`failed_at` null) → `false`
 75. (GB-N22 — owner ข้อ 2, **แก้กฎ 65b (3)**) `cardGroupPrice` ข้ามแคมเปญที่ `sold_out = true` (ถือว่า "ไม่ผ่าน" ไปตัวถัดไปตามลำดับ API) → การ์ด PLP/search/related/`/store`/rail ไม่มีป้ายของแคมเปญนั้น;
     type `ActiveGroupBuyCampaign`/`PublicGroupBuyCampaign` เพิ่ม `sold_out: boolean` (ค่าที่ไม่มี — backend เก่า → ถือ `false`)
-76. (GB-N23 — owner (ข), Q-R75-5 ก) helper pure ใหม่ `src/lib/util/group-list.ts` (ผู้ใช้ 3 ที่: หน้ารายการ, การ์ด, `/g/`):
+76. (GB-N23 — owner (ข)) helper pure ใหม่ `src/lib/util/group-list.ts` (ผู้ใช้ 3 ที่: หน้ารายการ, การ์ด, `/g/`):
     (a) `poolJoinState(pool, campaign, { now, myGroupId, inOtherGroup }) →` ตามลำดับ: `"closed"` (ไม่ `groupJoinable`) → `"sold_out"` (`campaign.sold_out`) → `"other_group"` (`inOtherGroup` และ pool ≠ `myGroupId`)
         → `"target_reached"` (`groupProgress.current >= target`) → `"mine"` (pool = `myGroupId`) → `"full"` (ตั้ง `max_people_per_group` และ `progress_people >= ค่า`) → `"joinable"`
     (b) `rankPools(campaign, now)`: `joinable` (ไม่ระบุลูกค้า) ก่อน เรียง `current` มากไป (ใกล้ครบ — ทุก pool ใช้เป้าเดียวกัน) → `ends_at` เร็วไป → `join_token`; ที่เหลือตามลำดับเดียวกันต่อท้าย ·
@@ -1805,18 +1812,19 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
         และไม่ `sold_out` และไม่มีกลุ่มเดิม · สินค้าไม่ขายใน region → ตามกฎ 80e (ไม่มีลิงก์ join/ปุ่มสร้างทีม)
 78. (GB-N24 — owner (ก), ข้อ 2, 6; **แทนกฎ 29a ส่วน "ลิงก์ pool เดียว" และกฎ 67b ส่วน "product null → render ตามเดิม"**) การ์ด `group-campaign-card`:
     (a) pool ที่แสดง = `featuredPool` (กฎ 76b) แทน `firstPool`: ความคืบหน้า `group-campaign-progress` + ลิงก์ `group-pool-link` "เข้าร่วมกลุ่มเปิด" ไป `/g/<token>` ของกลุ่มนั้น;
-        `otherJoinableCount ≥ 1` → ลิงก์ `group-campaign-more-pools` "ดูอีก N กลุ่มที่เปิดอยู่" ไปหน้า `/<cc>/group-buy/<id>`; ชื่อแคมเปญเป็นลิงก์ `group-campaign-link` ไปหน้าเดียวกันเสมอ (Q-R75-6 ก);
+        `otherJoinableCount ≥ 1` → ลิงก์ `group-campaign-more-pools` "ดูอีก N กลุ่มที่เปิดอยู่" ไปหน้า `/<cc>/group-buy/<id>`; ชื่อแคมเปญเป็นลิงก์ `group-campaign-link` ไปหน้าเดียวกันเสมอ;
         ราคา `group-campaign-price` (ราคากลุ่ม + ขีดฆ่า) และนับถอยหลัง `group-campaign-countdown` (`campaign.ends_at`) คงเดิม
     (b) **`sold_out`**: การ์ดแสดงจนนับถอยหลังจบ (ห้ามกรอง) + จางแบบ spec 03 กฎ 57i: รูป (`group-campaign-thumbnail`) ใน wrapper `opacity-50`, ข้อความ (ชื่อ, `product-title`, ราคา, ส่วนลด) ใช้
         `text-muted-foreground` (ห้าม opacity บนข้อความ — contrast ≥ 4.5:1, ห้าม hex), บรรทัด `group-campaign-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` สี `text-foreground` บรรทัดเดียว;
         `li` มี `data-quota-full="true"`; **ไม่มี** `group-pool-link`, `group-campaign-more-pools`, `group-create-team-button`; `group-campaign-link` ยังคลิกได้ (ห้าม `disabled`/`aria-disabled`/`pointer-events-none`/`tabindex="-1"`)
     (c) แคมเปญ `pool` (ไม่ใช่ team/both) ที่ `featuredPool = null` (ไม่มีกลุ่มเปิด/เต็มทุกกลุ่ม/ครบเป้าทุกกลุ่ม) และไม่ `sold_out` → การ์ดแสดง + ข้อความ `group-campaign-no-pool`
-        "ยังไม่มีกลุ่มที่รับสมาชิกใหม่" (Q-R75-3 ก); กฎ 65 (ไม่มีป้ายบนการ์ดสินค้า — Q3) คงเดิม
-    (d) สินค้าไม่มีใน `products` ของหน้าแรก (ไม่ขายใน region หรือ `listProducts` ล้ม) → **ไม่ render การ์ด** (Q-R75-4 ก) — ตัดสินใน client wrapper ของ GB-N14 (กฎ 67) ที่นับการ์ดที่ render ได้
+        "ยังไม่มีกลุ่มที่รับสมาชิกใหม่"; กฎ 65 (ไม่มีป้ายบนการ์ดสินค้า — Q3) คงเดิม
+    (d) สินค้าไม่มีใน `products` ของหน้าแรก (ไม่ขายใน region หรือ `listProducts` ล้ม) → **ไม่ render การ์ด** — ตัดสินใน client wrapper ของ GB-N14 (กฎ 67) ที่นับการ์ดที่ render ได้
         สำหรับกฎ 67e ด้วย (ไม่มีหัวข้อเปล่า); แก้ AC-598 (4) ตาม
-79. (GB-N25 — owner (ค), ADR-055 accepted — Q-R75-2 ก) ส่วน `home-campaigns` (การ์ดแฟลช + กลุ่มรวมกัน ลำดับเดิม):
+79. (GB-N25 — owner (ค), ADR-055) ส่วน `home-campaigns` (การ์ดแฟลช + กลุ่มรวมกัน ลำดับเดิม):
     (a) `pnpm dlx shadcn@4.23.1 add carousel` (ไฟล์ `src/components/ui/carousel.tsx` ตรงตัว — spec 09 กฎ 2–3) + `embla-carousel-react` pin ตรงตัว (ADR-055); wrapper ใน `src/components/`
-        (Radix/Embla เข้าผ่าน `src/components/**` — ADR-030 ข้อ 4)
+        (Radix/Embla เข้าผ่าน `src/components/**` — ADR-030 ข้อ 4); CLI จะถามว่าจะเขียนทับ `ui/button.tsx` (registry dependency ของ carousel) → **ห้าม overwrite** (ตอบ no / ไม่ใช้ `--overwrite`
+        — `git diff` ของ `ui/button.tsx` ต้องว่าง); เพิ่ม `carousel.tsx` + sha256 ใน `e2e/support/shadcn-ui.json` ตาม AC-19 ของ spec 09
     (b) จอ < 1024px (`small`): แถวเดียวปัดด้านข้าง — `home-campaigns-list` มี `scrollWidth > clientWidth` หรือ transform ของ Embla, การ์ด `home-campaigns-item` กว้าง ~85% ของ viewport ให้เห็นขอบใบถัดไป,
         ทุกใบ `top` เท่ากัน; ไม่มีปุ่มลูกศร; หน้าไม่ล้นแนวนอน (`document.scrollingElement.scrollWidth ≤ innerWidth`)
     (c) จอ ≥ 1024px: Embla `active: false` (option `breakpoints`) + grid **2 คอลัมน์** (ใบ 1–2 `top` เท่ากัน, ใบ 3 อยู่แถวถัดไป) — DOM ชุดเดียว (ห้าม render สองชุดซ่อนด้วย CSS — testid ซ้ำ)
@@ -1827,6 +1835,7 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
         ข้อความตามกฎ 76c — `myGroupId`/`inOtherGroup` จาก GB-8 แบบกฎ 77a (ยังไม่ login → ไม่รู้ = ไม่ซ่อน); สมาชิกของกลุ่มนี้ (`mine`) เห็นฟอร์มตามเดิม ยกเว้น `sold_out`/`target_reached`
         (backend ปฏิเสธ — กฎ 4, 70); สถานะ/ความคืบหน้า/นับถอยหลังของกลุ่มแสดงปกติ
     (c) ทุกกรณีของ (a)(b) และกลุ่มหมดเวลา/ไม่ open → ลิงก์ `group-other-groups-link` "ดูกลุ่มอื่นของแคมเปญนี้" ไป `/<cc>/group-buy/<campaign_id>`
+        **เฉพาะเมื่อแคมเปญยัง live** (`campaign.ends_at > now` และ `starts_at` null หรือ ≤ now — เงื่อนไขเดียวกับ `campaigns/active`, กฎ 28c); แคมเปญจบแล้ว → ไม่แสดงลิงก์ (ไม่พาไปหน้า `notFound`)
     (d) error 409 `GB_GROUP_TARGET_REACHED` หลังกด → ข้อความใน `group-join-error` จาก map (กฎ 70)
     (e) สินค้า: `listProducts` สำเร็จแต่ไม่มีสินค้า → `group-product-unavailable` "สินค้านี้ยังไม่เปิดขายในประเทศที่คุณเลือก"; ล้ม → `group-product-load-error` "โหลดข้อมูลสินค้าไม่สำเร็จ กรุณาลองใหม่"
         (data function คืน `{ product } | { error }` แยกสองกรณี); ทั้งสองไม่มีฟอร์ม join · ใช้กับหน้ารายการ (กฎ 77c) ด้วย helper เดียวกัน
@@ -1835,7 +1844,8 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
 - AC-606 (GB-N16, กฎ 69) integration http ใหม่ `integration-tests/http/gb-n16-create-group-guards.spec.ts`: แคมเปญ `both` `max_total_orders: 1` + 1 join → `POST /store/group-buy/groups` ลูกค้าอื่น 409 `code` `GB_MAX_TOTAL_ORDERS_REACHED`
   และ `POST /admin/.../groups` 409 code เดียวกัน, จำนวนกลุ่มไม่เพิ่ม (query); member leave แล้ว → 201; ลูกค้าที่มี membership `joined` สร้างทีม → 409 `GB_ALREADY_IN_OTHER_GROUP`; membership `cancelled` อย่างเดียว → 201;
   ไม่ตั้ง `max_total_orders` → 201 — **ล้มบน develop** ก่อน
-- AC-607 (GB-N16, กฎ 69d) unit storefront `teamCreateFailure` กับ `{ status: 409, code }` ทั้งสอง code → ข้อความไทยตาม map (ค่าที่คาดจาก `groupJoinActionMessage`, ≠ ข้อความ fallback)
+- AC-607 (GB-N16, กฎ 69d) **regression test** (ผ่านบน develop อยู่แล้ว — ล็อกพฤติกรรมเดิมไม่ให้หลุด ไม่ต้องเริ่ม red) unit storefront `teamCreateFailure` กับ `{ status: 409, code }` ทั้งสอง code
+  → ข้อความไทยตาม map (ค่าที่คาดจาก `groupJoinActionMessage`, ≠ ข้อความ fallback)
 - AC-608 (GB-N17, กฎ 70) unit `assertJoinAllowed`: progress ถึงเป้า (people/orders/units) ลูกค้าใหม่ → 409 `GB_GROUP_TARGET_REACHED`; สมาชิกเดิม → code เดียวกัน (ก); ต่ำกว่าเป้า 1 → ผ่าน;
   ลูกค้าในกลุ่มอื่น + ครบเป้า → `GB_ALREADY_IN_OTHER_GROUP` (ลำดับ); ครบเป้า + `max_people` เต็ม → `GB_GROUP_TARGET_REACHED`
 - AC-609 (GB-N17) integration `gb-n17-join-target-reached.spec.ts`: กลุ่ม `open` ที่ตั้ง `progress_people = target_value` ผ่าน module service (ไม่ตั้ง `max_people_per_group`) → join 409 code ใหม่, ไม่มี draft order/membership ใหม่,
@@ -1846,9 +1856,11 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
 - AC-612 (GB-N18, กฎ 71d) integration/modules: ข้อมูลที่ขัด 2 แคมเปญ (draft, active) + ไม่ขัด 1 + ended ขัด 1 → script log warn ครบ 2 id พร้อม fields, ไม่มีของ ended, แถวไม่เปลี่ยน (`updated_at` เท่าเดิม), รันซ้ำได้ผลเดิม
 - AC-613 (GB-N19, กฎ 72) unit `toCampaignBody` คืน error หลายช่อง + e2e admin (`lng=en`) ฟอร์มสร้าง people 6 / max people 5 → `gb-target-value-error` และ `gb-max-people-per-group-error` มองเห็น, `page.route` นับ POST = 0;
   แก้เป็น 5 → สร้างสำเร็จ
-- AC-614 (GB-N20, กฎ 73a, c) integration `group-buy-public.spec.ts` (ขยาย): `max_total_orders: 1` + 1 join → `campaigns/active` แคมเปญนั้น `sold_out: true` และยังอยู่ในรายการพร้อม `pool_groups`; ไม่ตั้ง → `false`;
-  leave แล้ว → `false`; ชุด key ของ Campaign = allow-list เดิม + `sold_out` ตรงตัว (ไม่มี `max_total_orders`/count) — **ล้มบน develop**
-- AC-615 (GB-N20, กฎ 73b) `groups/:token` ของกลุ่มในแคมเปญเต็ม → `campaign.sold_out: true`, `group.status` = `open` เท่าเดิม
+- AC-614 (GB-N20, กฎ 73a–c) integration `group-buy-public.spec.ts` (ขยาย): `max_total_orders: 1` + 1 join → `campaigns/active` แคมเปญนั้น `sold_out: true` และยังอยู่ในรายการพร้อม `pool_groups`; ไม่ตั้ง → `false`;
+  leave แล้ว → `false`; membership `cancelled` ไม่นับ; ชุด key ของ Campaign = allow-list เดิม + `sold_out` ตรงตัว (ไม่มี `max_total_orders`/count) — **ล้มบน develop**;
+  **จำนวน query คงที่**: spy `countActiveMembershipsByCampaign` + `query.graph` ระหว่าง request — แคมเปญที่ตั้ง `max_total_orders` 1 ตัวกับ 3 ตัว ได้ count method **1 ครั้ง**
+  และ `query.graph` 2 ครั้งเท่ากัน (ไม่ตั้งเลย → count 0 ครั้ง); unit/modules ของ method: 2 แคมเปญ (2 กับ 0 membership ที่ active + 1 cancelled) → `{ A: 2, B: 0 }`, array ว่าง → `{}`
+- AC-615 (GB-N20, กฎ 73b2) `groups/:token` ของกลุ่มในแคมเปญเต็ม → `campaign.sold_out: true`, `group.status` = `open` เท่าเดิม; count method ถูกเรียก ≤ 1 ครั้ง
 - AC-616 (GB-N21, กฎ 74) integration: admin fail ก่อน `ends_at` → `group.closed_early: true` (route สาธารณะ), `failed_at` ใน DB ไม่ null และไม่อยู่ใน response; job fail หลัง `ends_at` → `false`;
   succeeded → `false`; compensation ของ fail ที่ล้ม (spy step ถัดไปให้ throw) → `failed_at` กลับเป็น null
 - AC-617 (GB-N22, กฎ 75) unit `gb-n12-card-group-price.test.ts` (ขยาย): [A sold_out, B ผ่าน] → B; [A sold_out] → null + e2e `gb-n12-card-group-price.spec.ts` เพิ่มสินค้า P7 แคมเปญ `max_total_orders: 1` ที่ join ครบ → หน้า category
@@ -1867,13 +1879,14 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
 - AC-625 (GB-N25, กฎ 79b–d) e2e ใหม่ `e2e/gb-n25-home-campaigns-layout.spec.ts` (แคมเปญ ≥ 3 ใบ): 390 → ทุก `home-campaigns-item` `top` เท่ากัน, ใบที่สองเริ่มก่อนขอบขวา (เห็นบางส่วน), ปัด (`mouse`/`touchscreen` drag หรือ `scrollBy`) แล้วใบที่สองเข้ามาในจอ,
   หน้าไม่ล้นแนวนอน; 1280 → ใบ 1–2 `top` เท่ากัน ใบ 3 `top` มากกว่า, ใบ 1–2 กว้างเท่ากัน; testid การ์ดไม่ซ้ำ (`count` = จำนวนแคมเปญ); e2e เดิมของหน้าแรกผ่าน (`fs-44-flash-campaign-card`, `fs-n5-campaign-quota-full`, AC-623)
 - AC-626 (GB-N26, กฎ 80a–c) unit render `GroupPage`: `closed_early` → ข้อความ + `data-closed-early`; `sold_out`/`full`/`target_reached`/`other_group` → `group-join-unavailable[data-reason]` ไม่มี `group-join-button`;
-  `mine` + full → มีฟอร์ม; ทุกกรณีมี `group-other-groups-link` href `/th/group-buy/<campaign_id>`
-- AC-627 (GB-N26) e2e ใหม่ `e2e/gb-n26-group-page-edge.spec.ts` ที่ 390 และ 1280: admin fail ก่อนหมดเวลา → ข้อความร้านปิดก่อน; แคมเปญเต็ม → `data-reason="sold_out"`; ลูกค้าที่อยู่กลุ่ม A เปิดลิงก์กลุ่ม B → `other_group`
+  `mine` + full → มีฟอร์ม; ทุกกรณีมี `group-other-groups-link` href `/th/group-buy/<campaign_id>` เมื่อแคมเปญยัง live; แคมเปญ `ends_at ≤ now` (กลุ่ม failed/succeeded/หมดเวลา) → **ไม่มี** `group-other-groups-link`
+- AC-627 (GB-N26) e2e ใหม่ `e2e/gb-n26-group-page-edge.spec.ts` ที่ 390 และ 1280: admin fail ก่อนหมดเวลา → ข้อความร้านปิดก่อน + `group-other-groups-link` คลิกแล้วได้หน้ารายการ (ไม่ใช่ 404);
+  แคมเปญเต็ม → `data-reason="sold_out"`; ลูกค้าที่อยู่กลุ่ม A เปิดลิงก์กลุ่ม B → `other_group`; แคมเปญที่ admin ตั้ง `ended` และ Medusa campaign `ends_at` ผ่านแล้ว → ไม่มี `group-other-groups-link`
 - AC-628 (GB-N26, กฎ 80e) unit: data function คืนสินค้าว่าง → `group-product-unavailable`; reject → `group-product-load-error`; ทั้งสองไม่มีฟอร์ม join; หน้ารายการใช้ผลเดียวกัน
 
 ### Non-functional (r75)
 - concurrency: กฎ 70 ใช้ lock เดิม (ไม่มี lock ใหม่); กฎ 69 อ่านอย่างเดียว (race เหลือแค่กลุ่มว่าง — ยอมรับ); กฎ 71c ตรวจก่อนเขียน (CLAUDE.md บทเรียน #813)
-- scale: `campaigns/active` +k count query (k ≤ 50, `take: 1` บน index `(campaign_id, customer_id)`); หน้ารายการ no-store 1 request ต่อการเปิด — ไม่เพิ่ม infra/cache
+- scale: `campaigns/active` query คงที่ ≤ 3 (`query.graph` 2 + count แบบ GROUP BY 1 ครั้งผ่าน `countActiveMembershipsByCampaign` บน index `(campaign_id, customer_id)` — ไม่ขึ้นกับจำนวนแคมเปญ); หน้ารายการ no-store 1 request ต่อการเปิด — ไม่เพิ่ม infra/cache
 - ข้อมูลหน้าแรก (featured pool, `sold_out`) ค้างได้ ≤ ~90 วินาที (ADR-017) — หน้ารายการ/`/g/` อ่านสด และ backend ตัดสินจริงตอน join/สร้าง
 - observability: migration script log warn; ไม่มี alert ใหม่
 - dependency ใหม่ 1 ตัว (`embla-carousel-react`) — ADR-055, `minimumReleaseAge` ≥ 24 ชม.
@@ -1901,16 +1914,16 @@ GB-N25 = ส่วนแคมเปญ (390 ก่อน/หลังปัด,
 | ID | Task | ไฟล์หลัก | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | GB-N16 | ☐ สร้างกลุ่ม: แคมเปญเต็ม / อยู่กลุ่มอื่น → 409 (กฎ 69) | `workflows/group-buy/create-group.ts`, test | ~50 + ~180 | AC-606–607 | PR เอกสาร r75 | — |
-| GB-N17 | ☐ join ปิดรับเมื่อครบเป้า ใต้ lock (กฎ 70) | `utils/join.ts`, `join-group.ts` (`validateJoinStep`), `errors.ts`, `error-handler` allow-list, storefront `group-join-error.ts`, test | ~40 + ~180 | AC-608–609 | PR เอกสาร + **Q-R75-1** | — |
+| GB-N17 | ☐ join ปิดรับเมื่อครบเป้า ใต้ lock (กฎ 70) | `utils/join.ts`, `join-group.ts` (`validateJoinStep`), `errors.ts`, `error-handler` allow-list, storefront `group-join-error.ts`, test | ~40 + ~180 | AC-608–609 | PR เอกสาร | — |
 | GB-N18 | ☐ ค่าที่ไม่มีทางครบเป้า → 400 (สร้าง/แก้) + migration script log (กฎ 71) | ใหม่ `utils/target-reachable.ts`, `validators.ts`, `campaign.ts`, ใหม่ `migration-scripts/group-buy-unreachable-target.ts`, `docs/ops/production.md`, test | ~110 + ~250 | AC-610–612 | PR เอกสาร | — |
 | GB-N19 | ☐ ฟอร์ม admin แสดง error ใต้ช่องที่ขัดกัน (กฎ 72) | `admin/lib/group-buy-form.ts`, `create-campaign.tsx`, `admin/i18n/json/{en,th}`, test | ~60 + ~150 | AC-613 | GB-N18 | ✓ admin 390+1280 |
-| GB-N20 | ☐ `sold_out` ใน Campaign สาธารณะ (กฎ 73) | `campaigns/active/route.ts`, `groups/[token]/route.ts`, `public-campaign.ts`, test | ~60 + ~170 | AC-614–615 | PR เอกสาร | — |
+| GB-N20 | ☐ `sold_out` ใน Campaign สาธารณะ (กฎ 73) | `modules/group_buy/service.ts` (`countActiveMembershipsByCampaign`), `campaigns/active/route.ts`, `groups/[token]/route.ts`, `public-campaign.ts`, test | ~70 + ~190 | AC-614–615 | PR เอกสาร | — |
 | GB-N21 | ☐ `failed_at` + `closed_early` (กฎ 74) | `models/group-buy-group.ts` + migration, `group-outcome.ts`, `public-campaign.ts`, test | ~50 + ~150 | AC-616 | PR เอกสาร | — |
 | GB-N22 | ☐ `cardGroupPrice` ข้ามแคมเปญ `sold_out` + type (กฎ 75) | `lib/util/card-group-price.ts`, type ใน `group-page.ts`/`home-campaigns.ts`, test เดิมของ GB-N12 | ~15 + ~90 | AC-617 | **GB-N12** (r74), GB-N20 | ✓ 390+1280 |
-| GB-N23 | ☐ หน้ารายการกลุ่ม `/<cc>/group-buy/<id>` + helper `group-list.ts` (กฎ 76–77) | ใหม่ `app/[countryCode]/(main)/group-buy/[campaignId]/page.tsx`, ใหม่ `modules/group-buy/components/group-list/*`, ใหม่ `lib/util/group-list.ts`, `lib/data/group-buy.ts`, test | ~170 + ~330 | AC-618–620 | GB-N22, **Q-R75-5** | ✓ 390+1280 |
-| GB-N24 | ☐ การ์ดหน้าแรก: กลุ่มใกล้ครบ + "ดูอีก N กลุ่ม" + สิทธิ์หมดจาง + ไม่มีกลุ่มรับ + ซ่อนเมื่อไม่มีสินค้า (กฎ 78) | `campaigns/group-campaign-card.tsx`, client wrapper ของ GB-N14, `lib/util/home-campaigns.ts` (ลบ `firstPool`), `src/gb-n14-*.test.tsx` (AC-598 (4)), test | ~110 + ~320 | AC-621–623 | **GB-N14** (r74), GB-N23, **Q-R75-3/4/6** | ✓ 390+1280 |
-| GB-N25 | ☐ ส่วน `home-campaigns` มือถือปัด / เดสก์ท็อป 2 ใบต่อแถว (กฎ 79) | `campaigns/index.tsx`, ใหม่ `src/components/ui/carousel.tsx` (CLI), wrapper ใน `src/components/`, `package.json`/lockfile, test | ~60 + ~220 | AC-624–625 | GB-N24, **FS-N5** (r74), **ADR-055 accepted (Q-R75-2)** | ✓ 390+1280 |
-| GB-N26 | ☐ `/g/`: ร้านปิดก่อน, เข้าร่วมไม่ได้ก่อนกด, ลิงก์ดูกลุ่มอื่น, สินค้าไม่ขายใน region (กฎ 80) | `g/[token]/page.tsx`, `group-buy/components/group-page/index.tsx`, `lib/util/group-page.ts`, `lib/data/products.ts` หรือ data function ใหม่, test | ~120 + ~330 | AC-626–628 | GB-N21, GB-N23 | ✓ 390+1280 |
+| GB-N23 | ☐ หน้ารายการกลุ่ม `/<cc>/group-buy/<id>` + helper `group-list.ts` (กฎ 76–77) | ใหม่ `app/[countryCode]/(main)/group-buy/[campaignId]/page.tsx`, ใหม่ `modules/group-buy/components/group-list/*`, ใหม่ `lib/util/group-list.ts`, `lib/data/group-buy.ts`, test | ~170 + ~330 (ถ้าวัด diff แล้วเกิน ~400 → แยก PR: helper `group-list.ts` + unit AC-618 ก่อน แล้วหน้า + AC-619–620 เป็น task ถัดไปตามเลข follow-up ว่าง แจ้ง planner) | AC-618–620 | GB-N22 | ✓ 390+1280 |
+| GB-N24 | ☐ การ์ดหน้าแรก: กลุ่มใกล้ครบ + "ดูอีก N กลุ่ม" + สิทธิ์หมดจาง + ไม่มีกลุ่มรับ + ซ่อนเมื่อไม่มีสินค้า (กฎ 78) | `campaigns/group-campaign-card.tsx`, client wrapper ของ GB-N14, `lib/util/home-campaigns.ts` (ลบ `firstPool`), `src/gb-n14-*.test.tsx` (AC-598 (4)), test | ~110 + ~320 (ถ้าเกิน ~400 → แยก PR: unit AC-621 + การ์ดก่อน, e2e AC-622–623 เป็น task ถัดไปตามเลข follow-up ว่าง แจ้ง planner) | AC-621–623 | **GB-N14** (r74), GB-N23 | ✓ 390+1280 |
+| GB-N25 | ☐ ส่วน `home-campaigns` มือถือปัด / เดสก์ท็อป 2 ใบต่อแถว (กฎ 79) | `campaigns/index.tsx`, ใหม่ `src/components/ui/carousel.tsx` (CLI — ไม่ overwrite `ui/button.tsx`), `e2e/support/shadcn-ui.json` (sha256 — spec 09 AC-19), wrapper ใน `src/components/`, `package.json`/lockfile, test | ~60 + ~220 | AC-624–625 | GB-N24, **FS-N5** (r74) | ✓ 390+1280 |
+| GB-N26 | ☐ `/g/`: ร้านปิดก่อน, เข้าร่วมไม่ได้ก่อนกด, ลิงก์ดูกลุ่มอื่น, สินค้าไม่ขายใน region (กฎ 80) | `g/[token]/page.tsx`, `group-buy/components/group-page/index.tsx`, `lib/util/group-page.ts`, `lib/data/products.ts` หรือ data function ใหม่, test | ~120 + ~330 (ถ้าเกิน ~400 → แยก PR: unit AC-626/628 + หน้าก่อน, e2e AC-627 เป็น task ถัดไปตามเลข follow-up ว่าง แจ้ง planner) | AC-626–628 | GB-N21, GB-N23 | ✓ 390+1280 |
 
 ลำดับ: backend GB-N16 ∥ GB-N17 ∥ GB-N18 ∥ GB-N20 ∥ GB-N21 (เริ่มได้หลัง PR เอกสารนี้ — ไม่ชน r74) → GB-N19 หลัง GB-N18 · storefront หลัง r74 merge ส่วนที่เกี่ยว:
 GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14 ∥ GB-N26 หลัง GB-N21) → GB-N25 (หลัง GB-N24 + FS-N5) ·
@@ -1926,7 +1939,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 - ☑ **Q-R75-4** (owner ตอบ ก 2026-12-25) (GB-N24, GB-N26) สินค้าไม่ขายใน region: (ก) **[แนะนำ]** ซ่อนการ์ดหน้าแรก (แก้กฎ 67b) + `/g/` และหน้ารายการมีข้อความ · (ข) แสดงการ์ดไม่มีรูป/ราคา + ข้อความ
 - ☑ **Q-R75-5** (owner ตอบ ก 2026-12-25) (GB-N23) ที่อยู่หน้ารายการกลุ่ม: (ก) **[แนะนำ]** หน้าใหม่ `/<cc>/group-buy/<campaign_id>` แบบ `/flash-sales/<id>` (แทน Q15 เฉพาะ "ไม่มีหน้าต่อแคมเปญ"; ยังไม่มีหน้ารวมทุกแคมเปญ) ·
   (ข) ขยาย `/g/<token>` ด้วยส่วน "กลุ่มอื่น" (ไม่มีทางเข้าจากการ์ดเมื่อไม่มี pool)
-- ☑ **Q-R75-6** (owner ตอบ ก 2026-12-25) (GB-N24, ไม่ block — default ก) คลิกชื่อการ์ด (รวมตอนสิทธิ์หมด) ไป: (ก) **[แนะนำ]** หน้ารายการกลุ่ม · (ข) PDP
+- ☑ **Q-R75-6** (owner ตอบ ก 2026-12-25) (GB-N24) คลิกชื่อการ์ด (รวมตอนสิทธิ์หมด) ไป: (ก) **[แนะนำ]** หน้ารายการกลุ่ม · (ข) PDP
 - planner ตัดสินแทน (แจ้ง owner): `sold_out` เป็น boolean ไม่ส่งยอด (กฎ 73) · "ร้านปิดก่อน" ใช้ field `failed_at` (กฎ 74) · การ์ดคงนับถอยหลังของแคมเปญ ส่วนนับถอยหลังของแต่ละกลุ่มอยู่หน้ารายการ ·
   error `GB_MAX_TOTAL_ORDERS_REACHED` คงข้อความเดิม "แคมเปญนี้ครบจำนวนออเดอร์แล้ว" · แก้คอนฟิกไม่มีฟอร์ม admin (API 400 อย่างเดียว)
 
