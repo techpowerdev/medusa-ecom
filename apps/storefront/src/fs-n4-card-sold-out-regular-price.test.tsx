@@ -32,8 +32,11 @@ vi.mock("@lib/data/products", () => ({
   listVariantIdsByProduct: deferredCall(listCalls),
 }))
 vi.mock("@lib/data/flash-sales", () => ({
-  getActiveFlashSalesForCards: () => Promise.resolve(cards.value),
-  getActiveFlashSales: deferredCall(flashCalls),
+  // GB-N15 (spec 03 กฎข้อ 55f): `StoreHits` เรียก `getActiveFlashSalesForCards` แล้ว — `cards.value = null` → คำตอบแบบ deferred ของ `flashCalls`
+  getActiveFlashSalesForCards: (...args: unknown[]) =>
+    cards.value
+      ? Promise.resolve(cards.value)
+      : deferredCall(flashCalls)(...args).then((data) => ({ data, complete: true })),
   getProductFlash: vi.fn(),
 }))
 vi.mock("react-instantsearch", () => ({
@@ -175,6 +178,7 @@ describe("(2) การ์ดจริง: ProductPreview (liveFlash) และ 
 
   it("StoreHits ด้วยข้อมูลเดียวกัน → ผลเดียวกัน", async () => {
     const { default: StoreHits } = await import("@modules/store/components/store-hits")
+    cards.value = null
     hits.value = [
       { objectID: "prod_x", title: "สินค้า X", handle: "x", thumbnail: null, min_price_thb: 1290, max_price_thb: 1290 } as never,
     ]

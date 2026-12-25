@@ -37,6 +37,8 @@ export type PublicGroupBuyCampaign = {
   pay_within_hours: number
   discount: GroupBuyDiscount | null
   product_id: string | null
+  /** GB-N20 กฎ 73: ยอดเข้าร่วมทั้งแคมเปญถึง `max_total_orders` แล้ว — backend เก่าไม่ส่ง → ถือ `false` (กฎ 75) */
+  sold_out: boolean
 }
 
 export type PublicGroupBuyGroupView = { group: PublicGroupBuyGroup; campaign: PublicGroupBuyCampaign }

@@ -1,4 +1,6 @@
 import { listProducts } from "@lib/data/products"
+import { groupCampaignsByProduct } from "@lib/util/card-group-price"
+import type { ActiveGroupBuyCampaign } from "@lib/util/home-campaigns"
 import { HttpTypes } from "@medusajs/types"
 
 import InteractiveLink from "@modules/common/components/interactive-link"
@@ -8,9 +10,12 @@ import ProductPreview from "@modules/products/components/product-preview"
 export default async function ProductRail({
   collection,
   region,
+  groupCampaigns,
 }: {
   collection: HttpTypes.StoreCollection
   region: HttpTypes.StoreRegion
+  /** GB-N13 (spec 04 กฎข้อ 66a): แคมเปญกลุ่มจากหน้าแรก (ไม่ดึงใหม่ — กติกา 8) */
+  groupCampaigns: ActiveGroupBuyCampaign[]
 }) {
   const {
     response: { products: pricedProducts },
@@ -25,6 +30,8 @@ export default async function ProductRail({
   if (!pricedProducts) {
     return null
   }
+
+  const groupByProduct = groupCampaignsByProduct(groupCampaigns)
 
   return (
     <div className="content-container py-12 small:py-24">
@@ -52,6 +59,7 @@ export default async function ProductRail({
                 region={region}
                 isFeatured
                 liveFlash
+                groupCampaigns={groupByProduct.get(product.id)}
               />
             </li>
           ))}
