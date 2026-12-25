@@ -56,6 +56,18 @@ describe("OrderItemsPreview (CORE-N27)", () => {
     expect(html).toMatch(/data-testid="item-quantity"[^>]*>2</)
   })
 
+  // sfui-19 (spec 09 กฎ 79) วัดทุก `[data-variant][data-size]` เป็นปุ่ม (Button ที่ถูก Slot ทับ data-slot) — แถว Item ไม่ใช่ปุ่ม
+  // จึงต้องไม่มีคู่ attribute นี้ (CI #1082: order-item สูง 66px ถูกนับเป็นปุ่มผิดขนาด)
+  it("order-item ไม่มีคู่ data-variant + data-size (ไม่ถูกนับเป็นปุ่มของกฎ 79)", () => {
+    const tags = [...preview([1, 2].map((n) => line(n))).matchAll(/<div[^>]*data-testid="order-item"[^>]*>/g)].map((m) => m[0])
+    expect(tags).toHaveLength(2)
+    for (const tag of tags) {
+      expect(tag).toContain('data-slot="item"')
+      expect(tag).not.toMatch(/data-variant=/)
+      expect(tag).not.toMatch(/data-size=/)
+    }
+  })
+
   it("line ไม่มี thumbnail → placeholder (ไม่มี img)", () => {
     const [t] = thumbnails(preview([line(1, null)]))
     expect(t).not.toContain("<img")

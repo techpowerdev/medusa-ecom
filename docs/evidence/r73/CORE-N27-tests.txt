@@ -35,3 +35,14 @@ sfui-5d-account-order, thai-ui-account
 - pnpm --filter storefront test:e2e:unit: 428 passed (รวม sfui-baseline AC-5, sfui-7-ui-pristine AC-19 — เพิ่ม hash ของ item.tsx, sfui-15 AC-42 — เพิ่ม order-items-preview ในรายการยกเว้น)
 - pnpm dlx shadcn@4.23.1 add item --dry-run --diff → item.tsx "No changes.", separator.tsx "No changes." (skip)
 - pnpm lint: 0 errors · pnpm typecheck: ผ่าน · pnpm --filter storefront build: ผ่าน
+
+## แก้ตาม CI #1082 (head 79aa3a8a — shard 5 sfui-19-button-size AC-56/AC-67 ล้มจริง) — 2026-12-25
+สาเหตุ: `Item` ของ shadcn ใส่ `data-variant`/`data-size` บน div ของแถว → ตรง selector `[data-variant][data-size]` ของ sfui-19 (กฎ 79 spec 09 —
+ใช้จับ Button ที่ถูก Slot ทับ data-slot) จึงนับ `order-item` (สูง 66px) เป็นปุ่มผิดขนาด 8 ตัวต่อหน้า /account/orders
+แก้: `OrderItemsPreview` ส่ง `data-variant={undefined}` + `data-size={undefined}` ให้ `Item` (props spread ทับหลัง — ไม่แก้ `src/components/ui/`, ไม่เพิ่มข้อยกเว้นใน sfui-19);
+ไม่มี CSS ใดอ่านสอง attribute นี้ (class ของ variant/size มาจาก cva)
+- Red: sfui-19-button-size.spec.ts (prod build ของ head 79aa3a8a) → 2 failed (1280/390 "/account/orders: ปุ่มที่ขนาดไม่ใช่มาตรฐานของ shadcn", `order-item` size "sm" สูง 66px), 1 passed, 2 skipped
+  unit ใหม่ "order-item ไม่มีคู่ data-variant + data-size" → FAIL
+- Green: vitest core-n27-order-items-preview.test.ts 9 passed · sfui-19-button-size.spec.ts 3 passed, 2 skipped (Stripe UI)
+- e2e ทุกไฟล์ที่ grep `account/orders`/testid ของการ์ด (49 ไฟล์, 191 test, 2 workers): 181 passed, 10 skipped (Stripe UI — รอ CI), 0 failed (6.2m)
+- test:unit 3445 passed · test:e2e:unit 429 passed · lint/typecheck ผ่าน

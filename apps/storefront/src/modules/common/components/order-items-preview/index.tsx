@@ -26,10 +26,14 @@ const OrderItemsPreview = ({ items }: OrderItemsPreviewProps) => {
         data-testid="order-items-preview"
       >
         {shown.map((i) => (
+          // `Item` ใส่ data-variant/data-size ไว้ก่อน `{...props}` — ล้างทั้งคู่: e2e กฎ 79 (sfui-19) นับทุก `[data-variant][data-size]` เป็นปุ่ม
+          // (Button ที่ถูก Slot ทับ data-slot) แต่แถวนี้ไม่ใช่ปุ่ม; ไม่มี CSS ใดอ่านสอง attribute นี้ (class ของ variant/size ยังมาจาก cva)
           <Item
             key={i.id}
             size="sm"
             className="p-0 gap-3 min-w-0 flex-nowrap"
+            data-variant={undefined}
+            data-size={undefined}
             data-testid="order-item"
           >
             <ItemMedia
