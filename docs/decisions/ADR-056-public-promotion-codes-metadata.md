@@ -25,11 +25,14 @@
 1. key `storefront_public` ค่า boolean `true` = แสดง; ค่าอื่น/ไม่มี key = ไม่แสดง (opt-in เท่านั้น)
 2. เงื่อนไขที่โค้ด "แสดงได้" เป็น helper pure ตัวเดียวฝั่ง backend (spec 01 กฎข้อ 209) ใช้ทั้ง guard ตอนเขียน (กฎข้อ 211) และ store route ตอนอ่าน (กฎข้อ 210)
    — เขียนผ่านไม่ได้ = 400; ข้อมูลที่เปลี่ยนภายหลัง (เช่นเพิ่ม rule ลูกค้าผ่าน `/admin/promotions/:id/rules/batch`) → route อ่านกรองทิ้งเอง (ไม่พึ่ง guard อย่างเดียว)
-3. store route `GET /store/promotion-codes` (สาธารณะ อ่านอย่างเดียว — CLAUDE.md ข้อ 5) query.graph ครั้งเดียว + query affiliate ครั้งเดียว, ส่งเฉพาะ field ที่การ์ดต้องใช้
+3. store route `GET /store/promotion-codes` (สาธารณะ อ่านอย่างเดียว — CLAUDE.md ข้อ 5) query.graph promotion ครั้งเดียว + query affiliate ไม่เกินครั้งเดียว, ส่งเฉพาะ field ที่การ์ดต้องใช้
    (ไม่ส่ง id/metadata/rule) — storefront cache ด้วย `revalidate` 60 วินาทีแบบ ADR-017 (ไม่เพิ่ม infra)
 4. admin ตั้งค่าได้ 2 ทาง: widget สวิตช์ใน `promotion.details.side` (spec 01 กฎข้อ 212) และ `MetadataSection` ของ Medusa — ทั้งสองผ่าน `POST /admin/promotions/:id` จึงผ่าน guard เดียวกัน
-5. การกรอง `metadata` ใน DB: builder ทดลอง filter JSON ของ query.graph ก่อน (integration ยืนยัน); ถ้า DAL ของ Medusa ไม่รองรับ ให้กรอง `status`/`is_automatic` ใน DB แล้วกรอง metadata ในหน่วยความจำ
-   (ระบุใน PR พร้อมจำนวนแถวที่อ่าน) — ห้ามสร้าง model/ตารางใหม่เพื่อหลบ (ต้องกลับมาที่ ADR นี้)
+5. (ปรับถ้อยคำตาม review #1097 ก่อน merge — การตัดสินใจ A ไม่เปลี่ยน) จำนวนแถวที่อ่านต้องมีเพดานเสมอ เพราะ `GB-<token>` สะสม 1 ตัวต่อกลุ่ม (active, `is_automatic=false`) ไม่มีวันลด
+   — **ห้ามอ่านทุก promotion ที่ active แล้วกรองในหน่วยความจำ** ลำดับที่ builder ต้องพิสูจน์ด้วย integration บน Medusa 2.23.1 (spec 01 กฎข้อ 210a):
+   (ก) filter ใน DB `metadata: { storefront_public: true }` (JSON ของ MikroORM ผ่าน query.graph) — ใช้ได้ = จบ;
+   (ข) ไม่ได้ → filter ใน DB ตัด `GB-`/`GBT-` ด้วย `code: { $not: { $ilike: … } }` (หรือรูปที่ DAL รองรับ ซึ่ง integration ยืนยัน) + `take` เพดาน `PUBLIC_PROMOTION_SCAN_LIMIT` แล้วกรอง metadata ในหน่วยความจำ;
+   (ค) ทั้งสองใช้ไม่ได้ → หยุดถาม planner/owner (ทางถัดไปคือทางเลือก B — ต้องกลับมาที่ ADR นี้) — ห้ามสร้าง model/ตารางใหม่เองเพื่อหลบ
 
 ## ผลที่ตามมา
 + ไม่มี model/migration/infra ใหม่; ใช้หน้า promotion และ metadata editor ของ Medusa ได้ตรง
