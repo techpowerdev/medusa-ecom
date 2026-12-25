@@ -131,7 +131,6 @@ test("AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + รา�
     // ลด 20% ของแคมเปญนี้เท่านั้น (ไม่มีแคมเปญอื่นของ test ซ้อน — F3 จำกัดสินค้าของตัวเอง)
     expect(await amount(flash)).toBe((await amount(original)) * 0.8)
   }
-  await expect(f1.getByTestId("flash-card-sold-out")).toHaveCount(0)
   const viewAll = f1.getByTestId("flash-campaign-view-all")
   await expect(viewAll).toHaveAttribute("href", new RegExp(`/${CC}/flash-sales/${ids.f1}$`))
   await expect(viewAll).toHaveText(THAI)
@@ -221,7 +220,6 @@ test("AC-221: แคมเปญ sold out → flash-campaign-sold-out สี mut
   // รอ request ราคา flash ฝั่ง client ตอบก่อนยืนยันว่าไม่มีราคา flash
   await page.waitForLoadState("networkidle")
   await expect(item.getByTestId("flash-price")).toHaveCount(0)
-  await expect(card.getByTestId("flash-card-sold-out")).toHaveCount(0)
   await card.scrollIntoViewIfNeeded()
   await evidence("03-home-flash-card-sold-out")
 })
