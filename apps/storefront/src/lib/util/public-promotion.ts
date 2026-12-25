@@ -1,5 +1,6 @@
 import { formatDateTime } from "./date"
 import { convertToLocale } from "./money"
+import { GROUP_BUY_CODE_PREFIX } from "./price-breakdown"
 
 /** CORE-N29 (spec 01 "API routes (r76)"): หนึ่งแถวของ `GET /store/promotion-codes` */
 export type PublicPromotionCode = {
@@ -46,4 +47,27 @@ export function publicCodeTerms(code: PublicPromotionCode): { headline: string; 
 export function publicCodesForCart(codes: PublicPromotionCode[], cartCurrency: string | undefined) {
   const currency = cartCurrency?.toLowerCase()
   return codes.filter((code) => code.type !== "fixed" || code.currency_code?.toLowerCase() === currency)
+}
+
+/** CORE-N33 (กฎข้อ 215b): ข้อความเมื่อ cart มีโค้ดซื้อกลุ่ม (spec 04 กฎข้อ 7a — Medusa ปฏิเสธอยู่แล้ว) */
+export const PROMO_CONFLICT_GROUP_BUY = "โค้ดส่วนลดใช้ร่วมกับราคาซื้อแบบกลุ่มไม่ได้"
+
+/**
+ * CORE-N33 (กฎข้อ 215a): ใส่โค้ดแล้วส่วนลดอื่นจะหลุดไหม — `GB-*` (ไม่สนตัวพิมพ์) → `"group_buy"`;
+ * มี line ที่ `flashUnits[line] > 0` → `"flash"`; นอกนั้น `null` (allocation อ่านล้ม = `flashUnits` ว่าง → `null` — degrade ที่ยอมรับ)
+ */
+export function promoConflict({
+  promotions,
+  flashUnits,
+}: {
+  promotions: { code?: string | null }[] | null | undefined
+  flashUnits: Record<string, number> | null | undefined
+}): "group_buy" | "flash" | null {
+  if ((promotions ?? []).some((p) => p.code?.toUpperCase().startsWith(GROUP_BUY_CODE_PREFIX))) {
+    return "group_buy"
+  }
+  if (Object.values(flashUnits ?? {}).some((units) => units > 0)) {
+    return "flash"
+  }
+  return null
 }
