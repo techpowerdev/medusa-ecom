@@ -170,6 +170,8 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - ห้ามเปิด/อ่าน/`cat`/`grep`/`head` ไฟล์ `.env*` จริงทุกรูปแบบ แม้กรองเหลือแค่ชื่อตัวแปร — ดูชื่อตัวแปรจาก `.env.template`/`medusa-config.ts` (รอบ 40 secret เคยหลุดเข้า log)
 - ห้าม `git stash` (stash ใช้ร่วมกันทุก worktree — เคยสลับงานระหว่าง builder สองตัว)
 - Playwright ระบุ path เต็มของไฟล์ test (`e2e/<file>.spec.ts`) — ชื่อสั้นเคยไป match ชื่อโฟลเดอร์ worktree แล้วรันทั้งชุด
+- ก่อน push งานที่แก้หน้าใด ให้ grep e2e ด้วย **path ของหน้า** (เช่น `account/orders`) ไม่ใช่แค่ testid ของ component — r73 #1082 CI แดงเพราะไม่ได้รัน `sfui-19-button-size` ที่อ้างแค่ path
+- local stack ที่ไม่มี Stripe key จริง: ตั้ง `STRIPE_API_KEY=sk_test_placeholder_<TASK>` (ค่าปลอม) ก่อน `db:migrate` ไม่งั้น `db:migrate:search` ล้มและหน้า `/store` ว่าง (r73)
 - builder push ครั้งเดียวเมื่อพร้อมเปิด PR (ไม่ push ระหว่างทาง) และแก้ตาม review ให้ครบแล้ว push ครั้งเดียว — ทุก push รัน CI
   ชุดเต็มและ cancel run ก่อนหน้า
 - `develop` แดง (ตามนิยามด้านบน) → สั่ง builder ทุกตัวหยุด push จน hotfix merge (PR ที่ push ช่วงนั้นแดงเพราะ develop ไม่ใช่เพราะตัวเอง)

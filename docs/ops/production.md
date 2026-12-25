@@ -323,6 +323,13 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
   (2) ล้าง layout ส่วนตัวทั้งหน้า (กลับไปใช้ default ของระบบ): ด้วย session ของแอดมินคนนั้นเรียก `DELETE /admin/layouts/order.details/configuration`
   (route ของ Medusa — `clearLayoutConfigurationWorkflow`; ลบเฉพาะของ user ที่เรียก ไม่แตะ default ของระบบ)
   แล้ว reload หน้า order ที่มี return/claim/exchange/edit ค้าง ว่า widget อยู่บนสุด
+- widget `promotion-tax-inclusive-note` (CORE-N26 — ข้อความ "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT") ขึ้นบนสุดของหน้า list และ detail ของ promotion ผ่าน
+  system default layout ของ zone `promotion.list` และ `promotion.details` (migration script `promotion-tax-inclusive-note-layout.ts` — CORE-N28, spec 01 กฎ 208)
+  — script เก็บ entry อื่นของ default layout ไว้ และข้าม zone ที่กำหนด widget นี้ไว้แล้ว (ไม่ทับค่าที่ตั้งเอง เช่น `hidden`); แอดมินที่บันทึก layout ส่วนตัว (Personal)
+  ของหน้า promotion ไว้ก่อน CORE-N28 จะเห็นตาม layout ของตัวเอง (widget อยู่ท้ายหน้า) → แก้แบบเดียวกับ PAY-10 ข้างบน: (1) "Customize layout" → "Personal" →
+  ลาก `promotion-tax-inclusive-note` ขึ้นบนสุด → Save หรือ (2) ด้วย session ของแอดมินคนนั้นเรียก `DELETE /admin/layouts/promotion.list/configuration`
+  และ/หรือ `DELETE /admin/layouts/promotion.details/configuration` แล้ว reload หน้า `/app/promotions` และหน้า detail ของ promotion แบบ fixed ว่าข้อความอยู่บนสุด
+  (หน้าอาจกระโดดเล็กน้อยตอนโหลด เพราะ layout configuration โหลดเป็น request แยก)
 
 ## ลำดับ release (backend ก่อน storefront)
 ใช้ทุก release และ**บังคับ**เมื่อ migration หรือ field ของ search index เปลี่ยน (เช่น `PRICE_CURRENCIES`, spec 01 กฎข้อ 15):
@@ -331,6 +338,18 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
 3. ตรวจว่า index มี field ใหม่แล้ว: `POST /store/search` (query ว่าง) คืน hit ที่มี field นั้น (เช่น `min_price_thb`)
 4. จึงปล่อย storefront (compose prod: storefront รอ server `service_healthy` — แต่ healthy ไม่ได้แปลว่า reindex เสร็จ จึงต้องทำข้อ 3)
 ปล่อย storefront ก่อนข้อ 3 → หน้า `/store` query field ที่ยังไม่มีใน index
+
+**migration script ของ release ถัดไป (follow-up r73)** — อยู่ใน `apps/backend/src/migration-scripts/` รันเองตอน `medusa db:migrate` (ข้อ 1) ครั้งเดียวต่อ DB
+(Medusa บันทึกใน `script_migrations`) และรันซ้ำได้ ไม่ต้องรันมือ; ตรวจหลัง migrate ด้วย
+`SELECT script_name, finished_at FROM script_migrations WHERE script_name LIKE '%return-reasons-th%' OR script_name LIKE '%promotion-%';`
+- `return-reasons-th.ts` (CORE-N23, spec 01 กฎ 203): สร้าง return reason ไทย 5 รายการ (`damaged`, `wrong_item`, `not_as_described`, `changed_mind`, `other`) —
+  `value` ที่มีอยู่แล้วข้าม (ไม่แก้ label ที่ร้านแก้เอง); log `info` รายการที่สร้าง · ฟอร์มขอคืนสินค้าบังคับเลือกเหตุผล (CORE-N24) จึงต้องมีรายการนี้ก่อนเปิด storefront ใหม่
+- `promotion-fixed-tax-inclusive.ts` (CORE-N18, spec 01 กฎ 198, ADR-011 ภาคผนวก r73): promotion fixed (items/order/buy-get) ของสกุลที่รวมภาษีที่ยังเป็น
+  `is_tax_inclusive: false` → `true` (ยกเว้นโค้ดกลุ่ม `GB-*` ที่ผูกกลุ่ม); log `info` จำนวนที่แก้ (ไม่ log code)
+- `promotion-fixed-shipping-report.ts` (CORE-N25, spec 01 กฎ 205): **อ่านอย่างเดียว ไม่แก้** — ถ้ามีส่วนลดค่าส่งแบบ fixed ของสกุลรวมภาษี (หัก VAT เกิน) จะ log `warn`
+  ขึ้นต้นด้วย `Found <n> fixed shipping promotion(s)` พร้อม id → ops เปิดแต่ละ promotion ใน admin แล้ว**ปิดใช้งาน** (status inactive) จากนั้นเปลี่ยนเป็น percentage
+  (จำเป็นก่อนเปิดใช้งานกลับ) หรือลบ ตาม `docs/guides/admin-promotions.md`; ไม่มี warn = ไม่มีรายการต้องแก้
+- `promotion-tax-inclusive-note-layout.ts` (CORE-N28, spec 01 กฎ 208): ตั้ง default layout ให้ widget VAT ขึ้นบนสุด — รายละเอียดและวิธีแก้ layout ส่วนตัวอยู่ในหัวข้อ "หลัง go-live"
 
 ## อัปเกรด/ย้อนกลับ Medusa
 ใช้ทุกครั้งที่ bump `@medusajs/*` (ADR-039 ข้อ 5, spec 07 กฎข้อ 29) ต่อจากหัวข้อ "ลำดับ release"
