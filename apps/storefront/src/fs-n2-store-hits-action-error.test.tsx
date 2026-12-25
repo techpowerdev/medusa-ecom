@@ -33,7 +33,9 @@ vi.mock("@lib/data/products", () => ({
   listVariantIdsByProduct: deferredCall(listCalls),
 }))
 vi.mock("@lib/data/flash-sales", () => ({
-  getActiveFlashSales: deferredCall(flashCalls),
+  // GB-N15 (spec 03 กฎข้อ 55f): `/store` เรียก `getActiveFlashSalesForCards` แล้ว — ปรับเฉพาะชื่อ mock (assertion เดิม)
+  getActiveFlashSalesForCards: (...args: unknown[]) =>
+    deferredCall(flashCalls)(...args).then((data) => ({ data, complete: true })),
   getProductFlash: vi.fn(),
 }))
 vi.mock("react-instantsearch", () => ({

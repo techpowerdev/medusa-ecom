@@ -1,0 +1,46 @@
+GB-N15 — ผล test (spec 04 กฎข้อ 68 + spec 03 กฎข้อ 55f, AC-600–601) · 2026-12-26 · ฐาน origin/develop c61b9700 (หลัง GB-N12 #1105)
+stack ในเครื่อง: backend medusa develop :9215 (DB medusa_gbn15, Redis db 3) + storefront next build/start :8215 (Stripe key ปลอม — spec ที่ต้องใช้ Stripe จริงรอ CI)
+
+## Red
+npx vitest run src/gb-n15-store-hits-group-price.test.tsx (StoreHits ของ develop — ยังเรียก getActiveFlashSales, ไม่มีป้ายกลุ่ม)
+  Tests  6 failed (6)  — ไม่มี request ของ getActiveFlashSalesForCards / ไม่มี group-price-badge
+หลังแก้ StoreHits (ใช้ getActiveFlashSalesForCards ตามกฎ 55f) แต่ยังไม่แก้ mock ของ test เดิม — ยืนยันว่า mock เดิมทำให้ล้มตามที่คาด:
+npx vitest run src/fs-n1-store-hits-flash-keep.test.tsx src/fs-n2-store-hits-action-error.test.tsx
+     × (1) listVariantIdsByProduct ของชุดใหม่ reject → ไม่มี unhandled rejection, ทุกการ์ดราคาปกติ, ไม่ยิงข้อมูล flash ของชุดใหม่ 244ms
+     × (2) listVariantIdsByProduct resolve แล้ว getActiveFlashSales reject → ผลเดียวกัน 6ms
+     × (3) ชุด A ค้าง → ชุด B → A reject → ไม่มี unhandled rejection และ state ของ B ไม่เปลี่ยน 7ms
+     × สลับลำดับ/เปลี่ยนชุด → สินค้าที่ยังอยู่คงราคา, ใหม่ราคาปกติ, ข้อมูลชุดใหม่แทนทั้งหมด, ชุดว่างไม่มีราคา flash 173ms
+     × ลำดับเร็ว A[X,Z] → B[X,Y] → C[X,Z]: ระหว่างรอ C การ์ด Z ไม่ได้ราคาของ A, X คงราคา 8ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  5 failed (5)
+npx vitest run src/lib/data/variant-ids-by-product.test.ts → "request ล้ม → คืน {}" ล้ม (expected null to deeply equal {}) — ปรับตามกฎ 55f
+
+## Green (branch feat/GB-N15-store-group-price)
+npx vitest run src/gb-n15-store-hits-group-price.test.tsx src/fs-n1-store-hits-flash-keep.test.tsx src/fs-n2-store-hits-action-error.test.tsx src/lib/data/variant-ids-by-product.test.ts
+  Test Files  4 passed (4) · Tests  15 passed (15)  (AC-600 6 ข้อ; fs-n1/fs-n2/fs-n4 ปรับเฉพาะ mock — assertion เดิม)
+npx vitest run (storefront ทั้งชุด)
+  Test Files  253 passed (253) · Tests  3543 passed (3543)
+playwright --project=unit (static ทั้งชุด รวม search-word, sfui-baseline, sfui-21-consistency, evidence-budget)
+  430 passed
+pnpm lint (0 errors) && pnpm typecheck (backend + storefront ผ่าน)
+pnpm --filter storefront build ผ่าน
+
+e2e/gb-n15-store-card-group-price.spec.ts (AC-601, 390×844 + 1280×800 + 320×640)
+  ✓ AC-601 390px: ป้าย/ราคากลุ่มบนการ์ด /store; แฟลชที่ยังซื้อได้ชนะ; สิทธิ์แฟลชหมด → ป้ายกลุ่มได้; ค้นใหม่ป้าย P1 ไม่หาย
+  ✓ AC-601 1280px: (เหมือนข้างบน)
+  ✓ AC-601 320px: ป้ายของ P1, P2 บรรทัดเดียวและอยู่ในกรอบรูป (/store)
+  3 passed (1.5m)
+
+e2e เดิมที่เปิดหน้า /store (grep `/store` + `store-search-input` ใน e2e/) — 32 ไฟล์, --workers=2:
+  core-108-pagination-chip, core-15-store-search-error, core-4e-checkout-polish, core-70-unified-search, core-72-cart-count-no-flash,
+  core-75-thai-substring-search, core-87-facet-heading, core-92-overview-pagination, core-93-label-chip, core-98-search-pagination-focus,
+  flash-sale-fs14, fs-34-split-rows, fs-37-flash-text-fixes, fs-n2-store-action-error, sfui-19-button-size, sfui-19c-search-pagination,
+  sfui-19d-refinements, sfui-21-heading, sfui-23-followups, sfui-24b-manual-findings, sfui-24c-line-rows, sfui-25a-manual-findings,
+  sfui-4-store, sfui-5b-catalog, sfui-6-parity, sfui-9a-font, sfui-9b-font, sfui-mobile-390, sfui-n9-search-pending, store-content,
+  store-thb-price, thai-ui-pages
+  86 passed · 3 skipped (ต้องใช้ Stripe จริง — sfui-24c ฯลฯ รอ CI)
+  (line-6a-login ไม่ได้รันในเครื่อง — ต้องใช้ LINE mock; ไม่ได้อ่านการ์ด)
+
+ภาพ (docs/evidence/r74/GB-N15/): before-store-390/1280 (storefront build จาก develop c61b9700 ด้วยข้อมูลชุดเดียวกัน),
+after-store-390/1280 (P5 สิทธิ์แฟลชหมด + กลุ่ม → ราคากลุ่ม, P6 สิทธิ์หมดไม่มีกลุ่ม → ราคาปกติ), after-store-badge-320

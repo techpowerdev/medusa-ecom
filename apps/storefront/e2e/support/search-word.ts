@@ -5,6 +5,7 @@
 export const SEARCH_WORD_SCHEMES = {
   core75: { prefix: "ภม", digits: "กขคงจฉชซญด" },
   fs14: { prefix: "ยร", digits: "ตถทธนบปผพฟ" },
+  gbn15: { prefix: "ลว", digits: "ศษสหฬอฮฝณฐ" },
 } as const
 
 /** คำไทยล้วนจาก `run` (ตัวเลข) = คำนำหน้าของ scheme + ตัวเลขแต่ละหลักแทนด้วยอักษรของ scheme */
