@@ -258,13 +258,17 @@ for (const viewport of VIEWPORTS) {
           await page.waitForTimeout(50)
         }
       })()
-      await page.getByTestId("store-search-input").fill(onlyP1)
-      // ชุดใหม่ = P1 อย่างเดียว (คำไทยเฉพาะ run อยู่ในชื่อ P1 เท่านั้น) แล้วรอข้อมูลแฟลชของชุดใหม่ตอบ
-      await expect(cardIn(page, "p2")).toHaveCount(0, { timeout: 15_000 })
-      await expect(cardIn(page, "p1")).toHaveCount(1)
-      await page.waitForTimeout(2_000)
-      done = true
-      await sampling
+      try {
+        await page.getByTestId("store-search-input").fill(onlyP1)
+        // ชุดใหม่ = P1 อย่างเดียว (คำไทยเฉพาะ run อยู่ในชื่อ P1 เท่านั้น) แล้วรอข้อมูลแฟลชของชุดใหม่ตอบ
+        await expect(cardIn(page, "p2")).toHaveCount(0, { timeout: 15_000 })
+        await expect(cardIn(page, "p1")).toHaveCount(1)
+        await page.waitForTimeout(2_000)
+      } finally {
+        // หยุดลูปนับเสมอ แม้ขั้นตอนข้างบนล้ม (ไม่ค้างนับต่อหลัง test จบ)
+        done = true
+        await sampling
+      }
       expect(samples.length, "จำนวนครั้งที่นับระหว่างรอ").toBeGreaterThan(10)
       expect(Math.min(...samples), "ป้ายของ P1 อยู่ตลอดช่วงเปลี่ยนชุด").toBeGreaterThanOrEqual(1)
       await expectGroupCard(cardIn(page, "p1"), /ซื้อแบบกลุ่ม -10%/, "฿531", "เมื่อครบ 5 คน")

@@ -32,7 +32,12 @@ test("AC-15: หน้าแรก, store, PDP และหน้าค้นห
 
   await step("store: ชื่อและราคาบนการ์ด 14px/22.4px, มุม thumbnail 10px, ช่องค้นหา 14px/20px และ icon ค้นหาของ lucide 16px", async () => {
     await page.goto(`/${CC}/store`)
-    const card = page.getByTestId("products-list").getByTestId("product-wrapper").first()
+    // GB-N15 (spec 04 กฎข้อ 65j): การ์ดที่มีแคมเปญกลุ่มแสดง `group-price` แทน `price` และห่อรูปด้วย `relative` → วัดการ์ดที่ไม่มีป้ายกลุ่ม
+    const card = page
+      .getByTestId("products-list")
+      .getByTestId("product-wrapper")
+      .filter({ hasNot: page.getByTestId("group-price-badge") })
+      .first()
     await expect(card).toBeVisible()
     expect(await font(card.getByTestId("product-title"))).toEqual({ size: "14px", lineHeight: "22.4px", weight: "400" })
     expect(await font(card.getByTestId("price").first())).toEqual({ size: "14px", lineHeight: "22.4px", weight: "400" })

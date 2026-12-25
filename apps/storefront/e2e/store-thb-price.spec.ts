@@ -22,9 +22,11 @@ test("AC-28: การ์ดสินค้าทุกใบบน /th/store �
     const count = await cards.count()
     expect(count).toBeGreaterThan(0)
     // การ์ดที่ไม่มีราคาใน index (เช่นสกุลเงินไม่ตรง) จะไม่ render data-testid="price" เลย
-    await expect(cards.getByTestId("price")).toHaveCount(count)
+    // GB-N15 (spec 04 กฎข้อ 65j, 68b): การ์ดที่มีแคมเปญกลุ่ม (เช่น `t-shirt` ที่ suite อื่นใส่ไว้) แสดงราคาที่ index ให้ใน `group-original-price` แทน `price`
+    const prices = cards.locator('[data-testid="price"], [data-testid="group-original-price"]')
+    await expect(prices).toHaveCount(count)
 
-    for (const text of await cards.getByTestId("price").allInnerTexts()) {
+    for (const text of await prices.allInnerTexts()) {
       expect(text.trim()).toMatch(THB_PRICE)
     }
     await evidence("01-store-thb-prices")

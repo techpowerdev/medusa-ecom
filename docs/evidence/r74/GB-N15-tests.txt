@@ -44,3 +44,13 @@ e2e เดิมที่เปิดหน้า /store (grep `/store` + `store
 
 ภาพ (docs/evidence/r74/GB-N15/): before-store-390/1280 (storefront build จาก develop c61b9700 ด้วยข้อมูลชุดเดียวกัน),
 after-store-390/1280 (P5 สิทธิ์แฟลชหมด + กลุ่ม → ราคากลุ่ม, P6 สิทธิ์หมดไม่มีกลุ่ม → ราคาปกติ), after-store-badge-320
+
+## รอบแก้ตาม review #1110 (REQUEST CHANGES — กฎ 65j) · 2026-12-26
+CI run 51837076694 shard 6: store-thb-price AC-28 ล้ม (price Expected 5 Received 4) ทั้งรอบแรกและ retry — การ์ด t-shirt ของ seed ที่ suite อื่นใส่แคมเปญกลุ่ม
+แสดง group-original-price แทน price (ไม่ใช่ flaky) → แก้ที่ test: store-thb-price นับ price รวม group-original-price; sfui-5b-catalog, sfui-6-parity
+เลือกการ์ดที่ไม่มี group-price-badge (การ์ดกลุ่มห่อรูปด้วย relative — div แรกไม่ใช่กรอบ thumbnail); e2e GB-N15 ห่อลูปนับป้ายด้วย try/finally (nit)
+stack ในเครื่องเดิม (:9215/:8215, DB medusa_gbn15, Redis db 3) + สร้างแคมเปญกลุ่ม team -10% บน t-shirt ค้างไว้ (scratch spec ไม่ commit) แล้วรอจนการ์ด t-shirt บน /store มีป้าย
+Red: store-thb-price ฉบับเดิม + รอป้ายของ t-shirt ก่อนนับ → ล้ม (price Expected 2 Received 1); ฉบับใหม่เงื่อนไขเดียวกัน → ผ่าน
+  (ฉบับเดิมโดยไม่รอป้ายผ่านในเครื่อง เพราะนับก่อนข้อมูลแฟลชของชุด hit ตอบ — ใน CI ล้มเพราะจังหวะช้ากว่า)
+store-thb-price + sfui-5b-catalog + sfui-6-parity (--repeat-each=3, retries 0, มีแคมเปญกลุ่มบน t-shirt) → 15 passed
+gb-n15-store-card-group-price + flash-sale-fs14 + fs-n2-store-action-error + core-15-store-search-error + sfui-9b-font → 14 passed
