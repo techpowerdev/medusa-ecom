@@ -1684,7 +1684,7 @@ test ของ GB ห้ามสร้าง literal `{ sold_out: true }` (FS-N
   (`max-[359px]:hidden` ที่ svg) · (ข) ลดตัวอักษรป้ายเหลือ 11px เฉพาะจอ < 360px — builder รายงานผลวัดใน PR แล้ว session หลักถาม owner ก่อน merge
 
 ## Follow-up r75 — UX ซื้อแบบกลุ่มตามแบบใหม่ + กันกรณีขอบของ backend (owner 2026-12-25)
-Status: draft (รอ owner ตอบ Q-R75-1..6 + อนุมัติ ADR-055 และภาคผนวก ADR-009 r75) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 68 → กฎ 69–80 · AC-606–628 · task GB-N16..N26
+Status: approved (owner ตอบ 2026-12-25: Q-R75-1..6 = ก ทุกข้อ; ADR-055 และภาคผนวก ADR-009 r75 accepted) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 68 → กฎ 69–80 · AC-606–628 · task GB-N16..N26
 Goal (owner's words): (ก) การ์ดหน้าแรกเลือกกลุ่ม pool ที่ใกล้ครบที่สุดและเข้าร่วมได้ (ข้ามกลุ่มเต็ม) + ลิงก์ "ดูอีก N กลุ่มที่เปิดอยู่" ราคากลุ่มและขีดฆ่าเหมือนเดิม ·
 (ข) หน้ารายการกลุ่มของแคมเปญให้ลูกค้าเลือกกลุ่ม แต่ละกลุ่มแสดงความคืบหน้าและนับถอยหลังของกลุ่มตัวเอง · (ค) หลายแคมเปญพร้อมกัน: มือถือปัดด้านข้าง เดสก์ท็อป 2 ใบต่อแถว ·
 แคมเปญรับครบ (`max_total_orders`) ห้ามสร้างกลุ่มใหม่ การ์ดหน้าแรกแสดงต่อแบบจาง "สิทธิ์หมดแล้ว" จนนับถอยหลังจบ ป้ายบนการ์ดสินค้าที่อื่นไม่แสดง ·
@@ -1720,7 +1720,7 @@ Out of scope: list กลุ่ม team (กฎ 28d คงเดิม) · ข�
 | error 409 พร้อม code | errorHandler override ของ PROMO-2 + `BUSINESS_CONFLICT_CODES` | use as-is — เพิ่ม code ใหม่ 1 ตัว |
 | ฟอร์ม admin | `Form`/`KeyboundForm` ของ `@medusajs/dashboard/components` + react-hook-form (ฟอร์มเดิม) | extend — `form.setError` ใต้ช่องเดิม |
 | ข้อมูลแคมเปญ/กลุ่มสาธารณะ | ของเรา: GB-11 | extend — `sold_out`, `closed_early` |
-| ปัดการ์ดด้านข้าง | ไม่มีใน Medusa/starter; shadcn registry 4.23.1 `carousel` (Embla) | add ผ่าน CLI (ADR-055 proposed — Q-R75-2) |
+| ปัดการ์ดด้านข้าง | ไม่มีใน Medusa/starter; shadcn registry 4.23.1 `carousel` (Embla) | add ผ่าน CLI (ADR-055 accepted — Q-R75-2 ก) |
 | นับถอยหลัง | `modules/common/components/countdown` (กฎ 32a) | use as-is (ต่อกลุ่ม) |
 | สินค้าของแคมเปญตาม region | `GET /store/products` (`listProducts`) | use as-is — แยก "ไม่มี" กับ "ล้ม" |
 | สถานะสมาชิกของลูกค้า | ของเรา: GB-8 memberships | use as-is |
@@ -1751,7 +1751,7 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
     (b) `kind = team`: ผู้สร้างมี membership ที่ไม่ใช่ `cancelled` ในแคมเปญนี้ (กลุ่มใดก็ได้) → `CONFLICT` code `GB_ALREADY_IN_OTHER_GROUP` → 409; membership ที่ `cancelled` ทั้งหมด → สร้างได้ (กฎ 3)
     (c) ลำดับ: (a) ก่อน (b); ตรวจแบบอ่านอย่างเดียวไม่ถือ lock — race ที่เหลือได้แค่กลุ่มว่าง (join ยังบังคับกฎ 4/3 ใต้ lock) ยอมรับ
     (d) storefront ไม่ต้องแก้ error map (สอง code มีข้อความไทยแล้ว — `group-create-team-error`); admin แสดงเป็น toast ตามเดิม
-70. (GB-N17 — owner ข้อ 5; ADR-009 ภาคผนวก r75 proposed — Q-R75-1) `assertJoinAllowed` หลังการตรวจ `GB_ALREADY_IN_OTHER_GROUP` และก่อน `GB_GROUP_FULL`:
+70. (GB-N17 — owner ข้อ 5; ADR-009 ภาคผนวก r75 accepted — Q-R75-1 ก) `assertJoinAllowed` หลังการตรวจ `GB_ALREADY_IN_OTHER_GROUP` และก่อน `GB_GROUP_FULL`:
     `isTargetReached({ target_type, target_value }, group)` (helper เดิม `utils/target`) เป็นจริง → `CONFLICT` code ใหม่ `GB_GROUP_TARGET_REACHED` → 409 **ทั้งลูกค้าใหม่และสมาชิกเดิม** (Q-R75-1 ก — default);
     ตรวจใต้ lock ของกลุ่มชุดเดิม (ค่าที่ `validateJoinStep` อ่านใต้ lock) · code ใหม่เพิ่มใน `GB_CONFLICT_CODES` (`modules/group_buy/errors.ts`) และ map storefront
     `GB_GROUP_TARGET_REACHED: "กลุ่มนี้ครบเป้าหมายแล้ว"` ใน `lib/util/group-join-error.ts` ใน PR เดียวกัน (contract test) · ถ้า owner ตอบ Q-R75-1 = ข → ตรวจเฉพาะ `isNewPerson`
@@ -1814,7 +1814,7 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
         "ยังไม่มีกลุ่มที่รับสมาชิกใหม่" (Q-R75-3 ก); กฎ 65 (ไม่มีป้ายบนการ์ดสินค้า — Q3) คงเดิม
     (d) สินค้าไม่มีใน `products` ของหน้าแรก (ไม่ขายใน region หรือ `listProducts` ล้ม) → **ไม่ render การ์ด** (Q-R75-4 ก) — ตัดสินใน client wrapper ของ GB-N14 (กฎ 67) ที่นับการ์ดที่ render ได้
         สำหรับกฎ 67e ด้วย (ไม่มีหัวข้อเปล่า); แก้ AC-598 (4) ตาม
-79. (GB-N25 — owner (ค), ADR-055 proposed — Q-R75-2) ส่วน `home-campaigns` (การ์ดแฟลช + กลุ่มรวมกัน ลำดับเดิม):
+79. (GB-N25 — owner (ค), ADR-055 accepted — Q-R75-2 ก) ส่วน `home-campaigns` (การ์ดแฟลช + กลุ่มรวมกัน ลำดับเดิม):
     (a) `pnpm dlx shadcn@4.23.1 add carousel` (ไฟล์ `src/components/ui/carousel.tsx` ตรงตัว — spec 09 กฎ 2–3) + `embla-carousel-react` pin ตรงตัว (ADR-055); wrapper ใน `src/components/`
         (Radix/Embla เข้าผ่าน `src/components/**` — ADR-030 ข้อ 4)
     (b) จอ < 1024px (`small`): แถวเดียวปัดด้านข้าง — `home-campaigns-list` มี `scrollWidth > clientWidth` หรือ transform ของ Embla, การ์ด `home-campaigns-item` กว้าง ~85% ของ viewport ให้เห็นขอบใบถัดไป,
@@ -1919,14 +1919,14 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 ก่อน push รัน e2e ทุก spec ที่อ้างหน้าที่แตะ (grep path + testid — `/g/`, หน้าแรก, category) · closure: GB-N16..N21 backend-tests (GB-N17 แตะ storefront ด้วย); GB-N22..N26 storefront · × feature: ไม่แตะ
 
 ### Open questions (r75)
-- **Q-R75-1** (GB-N17, ADR-009 ภาคผนวก r75) กลุ่มครบเป้าแล้ว (ยังไม่เปลี่ยนเป็น succeeded) ใครยังสั่งเพิ่มได้: (ก) **[แนะนำ]** ปิดรับทุกคนรวมสมาชิกเดิม — ตรงกับ "ครบเป้า = สำเร็จทันที",
+- ☑ **Q-R75-1** (owner ตอบ ก 2026-12-25) (GB-N17, ADR-009 ภาคผนวก r75) กลุ่มครบเป้าแล้ว (ยังไม่เปลี่ยนเป็น succeeded) ใครยังสั่งเพิ่มได้: (ก) **[แนะนำ]** ปิดรับทุกคนรวมสมาชิกเดิม — ตรงกับ "ครบเป้า = สำเร็จทันที",
   หลัง succeeded สมาชิกเดิมก็สั่งเพิ่มไม่ได้อยู่แล้ว ผลไม่ขึ้นกับจังหวะ subscriber · (ข) ปิดเฉพาะคนใหม่ สมาชิกเดิมสั่งเพิ่มได้จนสถานะเปลี่ยน (ผลขึ้นกับจังหวะ ms–วินาที)
-- **Q-R75-2** (GB-N25, ADR-055) ปัดด้านข้าง: (ก) **[แนะนำ]** shadcn `carousel` + dependency `embla-carousel-react` (ตามหลัก shadcn add ก่อน, a11y/keyboard มาให้) · (ข) CSS `overflow-x-auto snap-x` ไม่มี dependency (เขียนเอง ไม่มีตัวช่วย a11y)
-- **Q-R75-3** (GB-N24) แคมเปญ pool ที่ไม่มีกลุ่มรับสมาชิกใหม่: (ก) **[แนะนำ]** แสดงการ์ด + "ยังไม่มีกลุ่มที่รับสมาชิกใหม่" (แบบเดียวกับสิทธิ์หมด — คนมาจากประกาศ) · (ข) ซ่อนการ์ด (แบบกฎ 65 Q3)
-- **Q-R75-4** (GB-N24, GB-N26) สินค้าไม่ขายใน region: (ก) **[แนะนำ]** ซ่อนการ์ดหน้าแรก (แก้กฎ 67b) + `/g/` และหน้ารายการมีข้อความ · (ข) แสดงการ์ดไม่มีรูป/ราคา + ข้อความ
-- **Q-R75-5** (GB-N23) ที่อยู่หน้ารายการกลุ่ม: (ก) **[แนะนำ]** หน้าใหม่ `/<cc>/group-buy/<campaign_id>` แบบ `/flash-sales/<id>` (แทน Q15 เฉพาะ "ไม่มีหน้าต่อแคมเปญ"; ยังไม่มีหน้ารวมทุกแคมเปญ) ·
+- ☑ **Q-R75-2** (owner ตอบ ก 2026-12-25) (GB-N25, ADR-055) ปัดด้านข้าง: (ก) **[แนะนำ]** shadcn `carousel` + dependency `embla-carousel-react` (ตามหลัก shadcn add ก่อน, a11y/keyboard มาให้) · (ข) CSS `overflow-x-auto snap-x` ไม่มี dependency (เขียนเอง ไม่มีตัวช่วย a11y)
+- ☑ **Q-R75-3** (owner ตอบ ก 2026-12-25) (GB-N24) แคมเปญ pool ที่ไม่มีกลุ่มรับสมาชิกใหม่: (ก) **[แนะนำ]** แสดงการ์ด + "ยังไม่มีกลุ่มที่รับสมาชิกใหม่" (แบบเดียวกับสิทธิ์หมด — คนมาจากประกาศ) · (ข) ซ่อนการ์ด (แบบกฎ 65 Q3)
+- ☑ **Q-R75-4** (owner ตอบ ก 2026-12-25) (GB-N24, GB-N26) สินค้าไม่ขายใน region: (ก) **[แนะนำ]** ซ่อนการ์ดหน้าแรก (แก้กฎ 67b) + `/g/` และหน้ารายการมีข้อความ · (ข) แสดงการ์ดไม่มีรูป/ราคา + ข้อความ
+- ☑ **Q-R75-5** (owner ตอบ ก 2026-12-25) (GB-N23) ที่อยู่หน้ารายการกลุ่ม: (ก) **[แนะนำ]** หน้าใหม่ `/<cc>/group-buy/<campaign_id>` แบบ `/flash-sales/<id>` (แทน Q15 เฉพาะ "ไม่มีหน้าต่อแคมเปญ"; ยังไม่มีหน้ารวมทุกแคมเปญ) ·
   (ข) ขยาย `/g/<token>` ด้วยส่วน "กลุ่มอื่น" (ไม่มีทางเข้าจากการ์ดเมื่อไม่มี pool)
-- **Q-R75-6** (GB-N24, ไม่ block — default ก) คลิกชื่อการ์ด (รวมตอนสิทธิ์หมด) ไป: (ก) **[แนะนำ]** หน้ารายการกลุ่ม · (ข) PDP
+- ☑ **Q-R75-6** (owner ตอบ ก 2026-12-25) (GB-N24, ไม่ block — default ก) คลิกชื่อการ์ด (รวมตอนสิทธิ์หมด) ไป: (ก) **[แนะนำ]** หน้ารายการกลุ่ม · (ข) PDP
 - planner ตัดสินแทน (แจ้ง owner): `sold_out` เป็น boolean ไม่ส่งยอด (กฎ 73) · "ร้านปิดก่อน" ใช้ field `failed_at` (กฎ 74) · การ์ดคงนับถอยหลังของแคมเปญ ส่วนนับถอยหลังของแต่ละกลุ่มอยู่หน้ารายการ ·
   error `GB_MAX_TOTAL_ORDERS_REACHED` คงข้อความเดิม "แคมเปญนี้ครบจำนวนออเดอร์แล้ว" · แก้คอนฟิกไม่มีฟอร์ม admin (API 400 อย่างเดียว)
 

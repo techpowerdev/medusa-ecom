@@ -144,7 +144,7 @@ CI #688 `group-buy-join.spec.ts` AC-14) และ `computeAdjustmentsForPreviewW
 − เช็กลิสต์ bump (spec 07) ต้องตรวจพฤติกรรม prefilter ของ Promotion module ทุกครั้ง
 
 ## ภาคผนวก r75 (2026-12-25) — กลุ่มครบเป้าแล้วปิดรับ join ใต้ lock
-สถานะ: **proposed** (รอ owner — Q-R75-1) · spec 04 กฎ 70, GB-N17
+สถานะ: **accepted** (owner ตอบ 2026-12-25 — Q-R75-1 = ก) · spec 04 กฎ 70, GB-N17
 
 **บริบท** — กลุ่มเปลี่ยนเป็น `succeeded` ผ่าน subscriber ของ `group_buy.group.succeeded` หลัง `joinGroupWorkflow` ปล่อย lock; `assertJoinAllowed` ไม่ตรวจครบเป้า
 → ระหว่างนั้น join ผ่านได้และคนเข้าเกินเป้า (เมื่อไม่ตั้ง `max_people_per_group` หรือตั้งเกินเป้า) owner สั่งตรวจครบเป้าใต้ lock และให้ตรวจว่าขัดข้อ 5 เรื่องที่ 1 ไหม

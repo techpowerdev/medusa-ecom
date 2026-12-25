@@ -1,6 +1,6 @@
 # ADR-055 ส่วนแคมเปญหน้าแรกปัดด้านข้างด้วย shadcn `carousel` (Embla)
 
-สถานะ: **proposed** (รอ owner — Q-R75-2) · เกี่ยวข้อง: spec 04 กฎ 79 (GB-N25), ADR-030 (shadcn/ui), spec 09 กฎ 2–3
+สถานะ: **accepted** (owner ตอบ 2026-12-25 — Q-R75-2 = ก) · เกี่ยวข้อง: spec 04 กฎ 79 (GB-N25), ADR-030 (shadcn/ui), spec 09 กฎ 2–3
 เลข ADR: ADR-050–054 ใช้บน `feature/xendit-payout` → ฉบับนี้ใช้ **ADR-055** (session หลักยืนยันว่า feature ยังไม่ใช้เลขนี้ก่อน merge)
 
 ## บริบท
