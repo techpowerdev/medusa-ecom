@@ -14,6 +14,7 @@ import {
   publishableKey,
   variantOf,
 } from "./support/medusa"
+import { isServerAction } from "./support/server-action"
 import { THAI } from "./support/thai-text"
 
 // FS-N6 (spec 03 กฎข้อ 58 e–g, AC-663/664): "เหลือ N ชิ้น" ของการ์ดแคมเปญแฟลชหน้าแรก (ISR + Data Cache ≤ ~90 วินาที — ADR-017)
@@ -237,18 +238,33 @@ test("AC-663 (5) server action ข้อมูลแฟลชต่อการ�
   const card = cardOf(page)
   await openUntil(page, `/${CC}`, () => expect(card.getByTestId("flash-campaign-product")).toHaveCount(COUNT, { timeout: 2_000 }), createdAt)
 
-  const actions: Request[] = []
-  const spy = (req: Request) => {
-    if (req.method() === "POST" && req.headers()["next-action"]) actions.push(req)
+  // Next ส่ง server action ทีละตัวตามคิว → นับ request ที่ส่ง variant ของ F และรอจนทุก action ที่ยิงแล้วตอบครบ (ไม่ใช้ networkidle — กฎ 119 spec 09)
+  const isFlash = (req: Request) => isServerAction(req, (body) => variants.some((id) => body.includes(id)))
+  const flash: Request[] = []
+  let started = 0
+  let answered = 0
+  const onRequest = (req: Request) => {
+    if (!isServerAction(req)) return
+    started++
+    if (isFlash(req)) flash.push(req)
   }
-  page.on("request", spy)
+  const onDone = (req: Request) => {
+    if (isServerAction(req)) answered++
+  }
+  page.on("request", onRequest)
+  page.on("requestfinished", onDone)
+  page.on("requestfailed", onDone)
   await page.goto(`/${CC}`)
-  await expect(card.locator('[data-testid="flash-campaign-product"] [data-testid="flash-price"]')).toHaveCount(COUNT, { timeout: 15_000 })
-  await page.waitForLoadState("networkidle")
-  page.off("request", spy)
-
+  // rail เป็น server component — อยู่ใน HTML ของการโหลดนี้ตั้งแต่แรก
   const rails = await page.locator(`[data-testid="product-rail-view-all"][href$="/collections/e2e-fsn6-${run}"]`).count()
-  const flash = actions.filter((req) => variants.some((id) => (req.postData() ?? "").includes(id)))
+  await expect(card.locator('[data-testid="flash-campaign-product"] [data-testid="flash-price"]')).toHaveCount(COUNT, { timeout: 15_000 })
+  await expect
+    .poll(() => ({ flash: flash.length >= 1 + rails, drained: started === answered }), { timeout: 15_000 })
+    .toEqual({ flash: true, drained: true })
+  page.off("request", onRequest)
+  page.off("requestfinished", onDone)
+  page.off("requestfailed", onDone)
+
   expect(rails, "rail ของ collection ใหม่ขึ้นได้ไม่เกิน 1").toBeLessThanOrEqual(1)
   expect(flash.length, `action ที่ส่ง variant ของ F = แคมเปญ 1 + rail ${rails}`).toBe(1 + rails)
   expect(new Set(flash.map((req) => req.headers()["next-action"])).size, "เป็น action id เดียวกัน (ข้อมูลแฟลชของการ์ด)").toBe(1)
