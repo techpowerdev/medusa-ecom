@@ -14,9 +14,13 @@ type HitPriceProps = {
 
 const amount = (value: unknown) => (typeof value === "number" ? value : null)
 
+/** ราคาที่การ์ดแสดง (`min_price` ของสกุลที่ index) — GB-N15 ใช้เป็นราคาฐานของราคากลุ่ม (spec 04 กฎข้อ 68b) */
+export const hitMinPrice = (hit: HitPricing, currencyCode: string) =>
+  amount(hit[priceAttribute("min_price", currencyCode)])
+
 const HitPrice = ({ hit, currencyCode }: HitPriceProps) => {
   const currency_code = indexedCurrency(currencyCode)
-  const min_price = amount(hit[priceAttribute("min_price", currencyCode)])
+  const min_price = hitMinPrice(hit, currencyCode)
   const max_price = amount(hit[priceAttribute("max_price", currencyCode)])
   const original_price = amount(
     hit[priceAttribute("original_price", currencyCode)]

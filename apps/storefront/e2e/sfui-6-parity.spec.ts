@@ -28,7 +28,12 @@ const style = (el: Locator) =>
 test("AC-16 (กฎ 19): thumbnail และ image gallery พื้นขาว padding 16px เท่า develop", async ({ page, step, evidence }) => {
   await step("store: กรอบ thumbnail ของการ์ดสินค้า", async () => {
     await page.goto(`/${CC}/store`)
-    const card = page.getByTestId("products-list").getByTestId("product-wrapper").first()
+    // GB-N15 (spec 04 กฎข้อ 65j): การ์ดที่มีแคมเปญกลุ่มห่อรูปด้วย `relative` (div แรกไม่ใช่กรอบ thumbnail) → วัดการ์ดที่ไม่มีป้ายกลุ่ม
+    const card = page
+      .getByTestId("products-list")
+      .getByTestId("product-wrapper")
+      .filter({ hasNot: page.getByTestId("group-price-badge") })
+      .first()
     await expect(card).toBeVisible()
     const thumb = await style(card.locator("div").first())
     expect.soft(thumb.background).toMatch(WHITE)
