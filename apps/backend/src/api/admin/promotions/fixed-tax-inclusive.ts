@@ -14,6 +14,7 @@ import {
 import { promotionLinks } from "./group-buy-lock"
 
 type PromotionBody = {
+  status?: string
   is_tax_inclusive?: boolean
   application_method?: Parameters<typeof fixedMethodCurrency>[0]
 }
@@ -45,13 +46,18 @@ export const FIXED_SHIPPING_DISCOUNT_MESSAGE =
 // CORE-N25 (กฎข้อ 205b): Medusa 2.23.1 คิดส่วนลดค่าส่งจาก subtotal ก่อนภาษีและไม่อ่าน is_tax_inclusive
 // (integration `core-n25-fixed-shipping-discount.spec.ts`: fixed ฿5 ของค่าส่ง ฿10 รวม VAT หัก 5.35 ทั้ง true/false)
 // → ปฏิเสธ fixed + shipping_methods ของสกุลรวมภาษี (ค่าผล field ต่อ field); percentage ผ่านตามเดิม
+// กฎข้อ 205e (owner 2026-12-25 ทาง ก): update ที่ status ผลลัพธ์ (body ก่อน ค่าเดิมรอง) ไม่ใช่ active ผ่าน — ปิดใช้งาน/แก้ตอนปิดได้,
+// เปิดใช้งานกลับไม่ได้จนกว่าจะเปลี่ยนเป็น percentage; create ปฏิเสธเสมอ (205b)
 export async function rejectFixedShippingDiscount(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
   const body = req.validatedBody as PromotionBody | undefined
   if (!body) {
     return next()
   }
-  const existing = req.params?.id ? (await promotionLinks(req))?.application_method : undefined
-  const currency = fixedShippingCurrency(body.application_method, existing)
+  const promotion = req.params?.id ? await promotionLinks(req) : undefined
+  if (promotion && (body.status ?? promotion.status) !== "active") {
+    return next()
+  }
+  const currency = fixedShippingCurrency(body.application_method, promotion?.application_method)
   if (currency) {
     const query = req.scope.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
     if ((await taxInclusiveCurrencies(query, [currency])).has(currency)) {

@@ -4504,6 +4504,10 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
      (c) promotion ค่าส่งแบบ fixed ที่มีอยู่แล้ว: migration script `src/migration-scripts/promotion-fixed-shipping-report.ts` **ไม่แก้อัตโนมัติ** (เปลี่ยน fixed → percentage เปลี่ยนความหมายของส่วนลด) — `logger.warn` จำนวนและ `id`
          ของ promotion ที่เข้าเงื่อนไข (ไม่ log code) ให้ ops ตัดสิน; ไม่มี → ไม่ log
      (d) **ไม่หักเกิน** (ค่าใดค่าหนึ่งเท่า 5): ไม่แก้โค้ด — ถ้า `true` ให้ยอดตรง ให้ขยายกฎ 198 ครอบ `shipping_methods` ด้วย (หยุดถาม planner ก่อน) มิฉะนั้นปิด ✕ พร้อม evidence `docs/evidence/r73/CORE-N25-tests.txt`
+     (e) (owner 2026-12-25 เลือกทาง ก — review #1078) update ที่ผลลัพธ์ไม่ใช่ active ผ่านได้ (ปิดใช้งาน/แก้ตอนปิด) เปิดใช้งานกลับไม่ได้จนกว่าจะเปลี่ยนเป็น percentage:
+         `POST /admin/promotions/:id` ที่ค่าผลเป็นตาม (b) ผ่านเมื่อ `status` ผลลัพธ์ (body ก่อน ค่าเดิมรอง — `promotionLinks` เดิม) ≠ `"active"`
+         (เช่น `{ status: "inactive" }` ของตัวที่ active อยู่, แก้ชื่อ/วันที่/campaign/metadata หรือฟอร์ม Edit details ตอนปิด); ผลลัพธ์ `"active"` → 400 ข้อความเดิม;
+         `POST /admin/promotions` (create) ปฏิเสธเสมอตาม (b); log ของ script (c) แนะนำ "ปิดใช้งาน แล้วเปลี่ยนเป็น percentage หรือลบ"
 206. (CORE-N26 — owner Q-R73-1 = ก "ข้อความใน UI ว่ายอดส่วนลดเป็นยอดรวม VAT") widget admin `src/admin/widgets/promotion-tax-inclusive-note.tsx` zone `promotion.list.before` และ `promotion.details.before`
      (zone ที่ 2.23.1 มี — ไม่มี zone ในฟอร์มสร้าง/แก้):
      (a) `Alert` ของ `@medusajs/ui` (variant `info`) testid `promotion-tax-inclusive-note` ข้อความผ่าน i18n ของ admin (ADR-031 — `en` = "Fixed-amount discounts are VAT-inclusive. Tax inclusive is set automatically when you save.",
@@ -4547,6 +4551,8 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
 - ☑ AC-581 (CORE-N25, กฎ 205) integration `integration-tests/http/core-n25-fixed-shipping-discount.spec.ts` (seed + cart ที่มี Standard ฿10): (1) **probe ก่อนแก้**: promotion fixed ฿5 `shipping_methods` สร้างด้วย workflow ตรง
   ทั้ง `is_tax_inclusive` true และ false → บันทึกส่วนลดค่าส่งที่ได้จริงลง evidence; ถ้าไม่เท่า 5 ทั้งคู่ (หักเกิน) → (2) `POST /admin/promotions` fixed `shipping_methods` THB → 400 + `FIXED_SHIPPING_DISCOUNT_MESSAGE`
   (มีอักษรไทย), percentage 100% `shipping_methods` → 200 และค่าส่ง = 0; `POST /admin/promotions/:id` ของ fixed ค่าส่งเดิม (สร้างด้วย workflow) ด้วย body รูปฟอร์มแก้ (ไม่มี `target_type`) → 400; fixed items เดิม → ผ่าน (กฎ 198);
+  (กฎ 205e) fixed ค่าส่งเดิมที่ active → `{ status: "inactive" }` → 200 และใน DB เป็น inactive; inactive → แก้ code → 200; inactive → `{ status: "active" }` → 400 ข้อความเดิม;
+  ฟอร์ม Edit details (มี `application_method`) ตอน inactive → 200 และในฟอร์มส่ง `status: "active"` → 400; create fixed ค่าส่งที่ status inactive/draft → 400;
   ถ้า probe เท่า 5 → task ปิดตามกฎ 205d (ไม่มี (2)–(3))
 - ☑ AC-582 (CORE-N25, กฎ 205 c) integration ไฟล์เดียวกัน: รัน `promotion-fixed-shipping-report.ts` กับ fixed ค่าส่ง 1 ตัว + percentage ค่าส่ง 1 ตัว → ทั้งสองไม่เปลี่ยน และ log (ดักที่ `Transport.prototype.log` ของ winston แบบ
   `line-email-request.spec.ts` — CLAUDE.md) มี `id` ของตัว fixed และไม่มี code; ไม่มี fixed ค่าส่ง → ไม่มี log warn; unit คู่มือ (AC-163 c) ตรวจว่ามีหัวข้อส่วนลดค่าส่ง

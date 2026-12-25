@@ -109,7 +109,7 @@ medusaIntegrationTestRunner({
         .resolve(ContainerRegistrationKeys.QUERY)
         .graph({
           entity: "promotion",
-          fields: ["id", "updated_at", "application_method.type", "application_method.value"],
+          fields: ["id", "updated_at", "status", "application_method.type", "application_method.value"],
           filters: { id },
         })
       return data[0]
@@ -120,7 +120,8 @@ medusaIntegrationTestRunner({
       code: string,
       type: "fixed" | "percentage",
       value: number,
-      is_tax_inclusive: boolean
+      is_tax_inclusive: boolean,
+      status: "active" | "inactive" = "active"
     ) => {
       const { result } = await createPromotionsWorkflow(getContainer()).run({
         input: {
@@ -128,7 +129,7 @@ medusaIntegrationTestRunner({
             {
               code,
               type: "standard",
-              status: "active",
+              status,
               is_automatic: false,
               is_tax_inclusive,
               application_method: {
@@ -236,6 +237,58 @@ medusaIntegrationTestRunner({
         expect(Number(after.application_method!.value)).toEqual(Number(before.application_method!.value))
       })
 
+      // กฎข้อ 205e (owner 2026-12-25 ทาง ก): update ที่ status ผลลัพธ์ไม่ใช่ active ผ่าน — ปิดใช้งาน/แก้ตอนปิด; เปิดกลับ = 400
+      describe("กฎข้อ 205e: fixed ค่าส่งเดิมปิดใช้งานได้ เปิดกลับไม่ได้", () => {
+        const editDetails = (code: string, status: string) => ({
+          code,
+          status,
+          is_automatic: false,
+          is_tax_inclusive: false,
+          application_method: { value: 5, type: "fixed", allocation: "each", max_quantity: 1 },
+        })
+
+        it("active → { status: inactive } ผ่าน และใน DB เป็น inactive", async () => {
+          const id = await createShippingPromotion("CN25-OFF", "fixed", 5, false)
+          const res = await settle(api.post(`/admin/promotions/${id}`, { status: "inactive" }, adminHeaders))
+          expect(res.status).toEqual(200)
+          expect((await graphMethod(id)).status).toEqual("inactive")
+        })
+
+        it("inactive → แก้ code (ไม่ส่ง status) ผ่าน", async () => {
+          const id = await createShippingPromotion("CN25-OFF-RENAME", "fixed", 5, false, "inactive")
+          const res = await settle(api.post(`/admin/promotions/${id}`, { code: "CN25-OFF-RENAMED" }, adminHeaders))
+          expect(res.status).toEqual(200)
+          expect(res.data.promotion.code).toEqual("CN25-OFF-RENAMED")
+          expect((await graphMethod(id)).status).toEqual("inactive")
+        })
+
+        it("inactive → { status: active } → 400 ข้อความเดิม และคง inactive", async () => {
+          const id = await createShippingPromotion("CN25-OFF-ON", "fixed", 5, false, "inactive")
+          const res = await settle(api.post(`/admin/promotions/${id}`, { status: "active" }, adminHeaders))
+          expect(res.status).toEqual(400)
+          expect(res.data.message).toEqual(FIXED_SHIPPING_DISCOUNT_MESSAGE)
+          expect((await graphMethod(id)).status).toEqual("inactive")
+        })
+
+        it("ฟอร์ม Edit details (มี application_method) ตอน inactive ผ่าน; ส่ง status active ในฟอร์ม → 400", async () => {
+          const id = await createShippingPromotion("CN25-OFF-EDIT", "fixed", 5, false, "inactive")
+          const ok = await settle(api.post(`/admin/promotions/${id}`, editDetails("CN25-OFF-EDIT", "inactive"), adminHeaders))
+          expect(ok.status).toEqual(200)
+          const on = await settle(api.post(`/admin/promotions/${id}`, editDetails("CN25-OFF-EDIT", "active"), adminHeaders))
+          expect(on.status).toEqual(400)
+          expect(on.data.message).toEqual(FIXED_SHIPPING_DISCOUNT_MESSAGE)
+        })
+
+        it("create fixed ค่าส่งที่ status inactive/draft ยังถูกปฏิเสธ (กฎข้อ 205b)", async () => {
+          for (const status of ["inactive", "draft"]) {
+            const body = { ...createBody(`CN25-NEW-${status.toUpperCase()}`, "fixed", 5), status }
+            const res = await settle(api.post("/admin/promotions", body, adminHeaders))
+            expect(res.status).toEqual(400)
+            expect(res.data.message).toEqual(FIXED_SHIPPING_DISCOUNT_MESSAGE)
+          }
+        })
+      })
+
       it("fixed items ของ THB ยังสร้างผ่าน route ได้ (กฎข้อ 198 — ตั้ง is_tax_inclusive: true)", async () => {
         const res = await settle(api.post("/admin/promotions", createBody("CN25-ITEMS", "fixed", 100, "items"), adminHeaders))
         expect(res.status).toEqual(200)
@@ -276,6 +329,8 @@ medusaIntegrationTestRunner({
         expect(warn).toHaveLength(1)
         expect(warn[0]).toMatch(/warn/i)
         expect(warn[0]).toContain("1 ")
+        // คำแนะนำตรงกับพฤติกรรมของกฎข้อ 205e (ปิดใช้งานได้ เปิดกลับต้องเป็น percentage)
+        expect(warn[0]).toContain("deactivate them, then change to percentage")
         expect(logged.join("\n")).not.toContain(percentId)
         expect(logged.join("\n")).not.toContain("CN25-RPT")
       })
