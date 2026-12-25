@@ -4846,15 +4846,15 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
      (f) middleware ของ storefront ไม่แก้ (`/<cc>/promo/...` มี country code แล้ว); ไม่ใช้ query `?code=` (ชน LIFF — "สิ่งที่พบจากโค้ด")
 
 ### Acceptance criteria (r76 — spec 01)
-- ☐ AC-640 (CORE-N29, กฎ 209) unit `src/lib/__tests__/public-promotion.unit.spec.ts`: ตารางเคส (a)–(h) ได้เหตุผลตรงตัวตามลำดับ (เคสที่ผิดหลายข้อได้ข้อแรก); `storefront_public: "true"` (string) → `not_flagged`;
+- ☑ AC-640 (CORE-N29, กฎ 209) unit `src/lib/__tests__/public-promotion.unit.spec.ts`: ตารางเคส (a)–(h) ได้เหตุผลตรงตัวตามลำดับ (เคสที่ผิดหลายข้อได้ข้อแรก); `storefront_public: "true"` (string) → `not_flagged`;
   `GBT-abc`/`gb-x` → `group_buy`; affiliate `MyShop` กับ code `myshop` → `affiliate`; promotion ปกติ percentage items มีธง → `null`; code `SAVE 10` → `code_format`
-- ☐ AC-641 (CORE-N29, กฎ 210) integration `integration-tests/http/core-n29-public-promotion-codes.spec.ts` (ไม่ส่ง JWT, ส่ง publishable key): สร้าง (1) `PUB10` percentage 10% items มีธง active,
+- ☑ AC-641 (CORE-N29, กฎ 210) integration `integration-tests/http/core-n29-public-promotion-codes.spec.ts` (ไม่ส่ง JWT, ส่ง publishable key): สร้าง (1) `PUB10` percentage 10% items มีธง active,
   (2) `PUBFIX` fixed ฿100 order มีธง, (3) `NOFLAG` ไม่มีธง, (4) `DRAFTPUB` มีธง status draft, (5) `AUTOPUB` automatic มีธง, (6) `CUSTPUB` มีธง + rule `customer.groups.id`, (7) `AFFPUB` มีธง + affiliate code `affpub`,
   (8) `ENDEDPUB` มีธง campaign `ends_at` อดีต, (9) `FUTUREPUB` campaign `starts_at` อนาคต, (10) `BUDGETPUB` campaign budget usage limit 1 used 1, (11) `LIMITPUB` `limit` 1 `used` 1,
   (12) `PERCUST` มีธง budget `use_by_attribute` (attribute `customer_id`) → response 200 มี code **เฉพาะ** `PUB10`, `PUBFIX`, `PERCUST`; object ของ `PUBFIX` = `{ code, type: "fixed", value: 100, currency_code: "thb", target: "order",
   allocation: "across", max_quantity: null, limited_items: false, ends_at: null }`; key ของทุก object = ชุดในหัวข้อ "API routes (r76)" พอดี (ไม่มี `id`/`metadata`); `GB-*` ของกลุ่มที่ฟิกซ์เจอร์ GB สร้างไม่อยู่ในผล;
   `POST` ไป route เดียวกัน → 404 (ไม่มี handler เขียน)
-- ☐ AC-642 (CORE-N29, กฎ 210a/d) (1) unit ของ handler ด้วย `query` จำลอง: promotion 300 แถว (มี `GB-*` 250 แถว) → `query.graph` ถูกเรียก ≤ 2 ครั้ง และผลมีไม่เกิน 20 ตัวเรียงตาม `ends_at` (null ท้าย) แล้ว `code`;
+- ☑ AC-642 (CORE-N29, กฎ 210a/d) (1) unit ของ handler ด้วย `query` จำลอง: promotion 300 แถว (มี `GB-*` 250 แถว) → `query.graph` ถูกเรียก ≤ 2 ครั้ง และผลมีไม่เกิน 20 ตัวเรียงตาม `ends_at` (null ท้าย) แล้ว `code`;
   ไม่มีผลผ่าน (a) → ไม่ query affiliate (เรียก 1 ครั้ง); argument ของ `query.graph` promotion มี `pagination.take` ≤ 200 และ filter = `PUBLIC_PROMOTION_FILTERS`;
   (2) **จำนวนแถวที่อ่าน** — integration ไฟล์เดียวกัน: ฟิกซ์เจอร์ข้อ AC-641 + promotion `GB-*` active `is_automatic=false` 250 ตัว (สร้างด้วย workflow ของ Medusa ตรง เร็วกว่าผ่านกลุ่ม) + `GBT-*` 5 ตัว →
   เรียก `query.graph({ entity: "promotion", fields: ["code"], filters: PUBLIC_PROMOTION_FILTERS, pagination: { take: 1000 } })` ตรงจาก container: ทาง ① ได้ `data` เฉพาะ promotion ที่มีธง (ไม่มี `GB-`/`GBT-`/`NOFLAG`)

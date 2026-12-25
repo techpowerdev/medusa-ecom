@@ -1,0 +1,69 @@
+# CORE-N29 — ผลทดสอบ (spec 01 กฎ 209–210, AC-640–642, ADR-056) — Medusa 2.23.1, ทาง ① (metadata filter ใน DB)
+
+## unit: TEST_TYPE=unit jest src/lib/__tests__/public-promotion.unit.spec.ts src/api/store/promotion-codes/__tests__/route.unit.spec.ts
+PASS src/lib/__tests__/public-promotion.unit.spec.ts
+  publicPromotionIneligibility (กฎข้อ 209)
+    ✓ ปกติ percentage items มีธง
+    ✓ (a) ไม่มี metadata
+    ✓ (a) ธงเป็น string "true"
+    ✓ (a) ธง false
+    ✓ (b) automatic
+    ✓ (c) buy-get
+    ✓ (d) link group_buy_group
+    ✓ (d) link group_buy_campaign
+    ✓ (d) GBT-abc
+    ✓ (d) gb-x ตัวพิมพ์เล็ก
+    ✓ (e) rule customer.groups.id
+    ✓ (f) affiliate ไม่สนตัวพิมพ์
+    ✓ (g) fixed ค่าส่ง
+    ✓ (h) code มีช่องว่าง
+    ✓ (h) code ยาวเกิน 64
+    ✓ (a)+(b) → not_flagged
+    ✓ (b)+(c) → automatic
+    ✓ (c)+(d) → buyget
+    ✓ (d)+(e) → group_buy
+    ✓ (e)+(f) → customer_specific
+    ✓ (f)+(g) → affiliate
+    ✓ (g)+(h) → fixed_shipping
+    ✓ rule ที่ไม่ใช่ customer.* และ fixed ที่ไม่ใช่ค่าส่ง แสดงได้
+    ✓ PROMO_LINK_CODE ตรงตามกฎข้อ 209h
+  isPromotionUsableNow (กฎข้อ 210b)
+    ✓ ไม่มี campaign ไม่มี limit
+    ✓ starts_at อดีต ends_at อนาคต
+    ✓ starts_at = now
+    ✓ starts_at อนาคต
+    ✓ ends_at อดีต
+    ✓ ends_at = now
+    ✓ limit 1 used 1
+    ✓ limit 2 used 1
+    ✓ budget usage หมด
+    ✓ budget spend เหลือ (ทศนิยม)
+    ✓ budget spend หมด (ทศนิยม)
+    ✓ budget limit null
+    ✓ budget use_by_attribute แสดงเสมอ
+    ✓ budget spend_by_attribute แสดงเสมอ
+PASS src/api/store/promotion-codes/__tests__/route.unit.spec.ts
+  GET /store/promotion-codes — queries
+    ✓ 300 แถว (GB-* 250) → ≤ 2 query, ≤ 20 ตัว เรียง ends_at (null ท้าย) แล้ว code
+    ✓ ไม่มีผลผ่าน (a) → ไม่ query affiliate, รายการว่าง, ไม่ warn
+    ✓ map เป็นรูปสาธารณะ: value จาก raw_value, currency เฉพาะ fixed, limited_items จาก target_rules
+    ✓ อ่านน้อยกว่าเพดาน → ไม่ warn
+Test Suites: 2 passed, 2 total
+Tests:       42 passed, 42 total
+
+## integration: TEST_TYPE=integration:http jest integration-tests/http/core-n29-public-promotion-codes.spec.ts
+PASS integration-tests/http/core-n29-public-promotion-codes.spec.ts (8.614 s)
+    AC-641 — เฉพาะโค้ดที่มีธงและใช้ได้ตอนนี้
+      ✓ ไม่ login → 200 มีเฉพาะ PUB10, PUBFIX, PERCUST ในรูปสาธารณะ; POST → 404
+      ✓ ไม่มีโค้ดสาธารณะ → 200 รายการว่าง
+    AC-642 (2) — filter ตัดใน DB ไม่โตตามจำนวน GB-*
+      ✓ ทาง ①: PUBLIC_PROMOTION_FILTERS ได้เฉพาะ promotion ที่มีธง active ไม่ automatic
+      ✓ โค้ดมีธง 201 ตัว → อ่านไม่เกิน 200 แถว, logger.warn 1 ครั้ง (ไม่มี code ใน log), ส่ง 20 ตัว
+Test Suites: 1 passed, 1 total
+Tests:       4 passed, 4 total
+
+## backend test:unit ทั้งชุด
+Test Suites: 167 passed, 167 total
+Tests:       3260 passed, 3260 total
+
+## pnpm lint && pnpm typecheck: ผ่าน (0 error) · pnpm --filter backend build: ผ่าน
