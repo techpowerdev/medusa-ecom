@@ -72,6 +72,7 @@ const group = (id: string, product_id: string | null): ActiveGroupBuyCampaign =>
   pay_within_hours: 24,
   discount: { type: "percentage", value: 10, currency_code: null },
   product_id,
+  sold_out: false,
   pool_groups: [],
 })
 const G1 = group("gbc_1", "p")

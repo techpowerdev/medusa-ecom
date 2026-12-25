@@ -79,15 +79,35 @@ export function cardFlashOffer(
  */
 export type CardFlash = FlashVariantPrice | { sold_out: true; price: FlashVariantPrice }
 
-/** FS-N3 (spec 03 กฎข้อ 55b): ราคา flash ของการ์ด + `ready` = ข้อมูล flash ของทุกสินค้าในรายการมาครบ (ยังไม่ตอบ/ล้ม/ล้มบางชุด → false) */
-export type CardFlashState = { ready: boolean; prices: Record<string, CardFlash> }
+/**
+ * FS-N3 (spec 03 กฎข้อ 55b): ราคา flash ของการ์ด + `ready` = ข้อมูล flash ของทุกสินค้าในรายการมาครบ (ยังไม่ตอบ/ล้ม/ล้มบางชุด → false)
+ * FS-N6 (กฎข้อ 58a): `sales` = `flash_sales` ของ response เดียวกัน (key = campaign id; ยังไม่ตอบ/ล้ม → {})
+ */
+export type CardFlashState = {
+  ready: boolean
+  prices: Record<string, CardFlash>
+  sales: Record<string, FlashSale>
+}
+
+/** FS-N6 (กฎข้อ 58a): `flash_sales` ของ response → `CardFlashState.sales` */
+export const flashSalesById = (data: ActiveFlashSales | null): Record<string, FlashSale> =>
+  Object.fromEntries((data?.flash_sales ?? []).map((s) => [s.id, s]))
+
+/** FS-N6 (กฎข้อ 58c): "เหลือ N ชิ้น" ของการ์ด/หน้าแคมเปญแฟลช — sold out/ไม่แสดงจำนวน/ไม่มีจำนวน → null */
+export const flashRemainingText = (sale: FlashSale): string | null =>
+  !sale.sold_out && sale.show_remaining && sale.remaining_units != null
+    ? `เหลือ ${sale.remaining_units} ชิ้น`
+    : null
 
 /**
  * FS-N3 (กฎข้อ 55b): "ไม่มีราคาแฟลชให้ซื้อ" — ข้อมูลพร้อม และสินค้าไม่มี entry หรือ entry เป็น `{ sold_out: true }`
  * (สิทธิ์หมดนับว่าไม่มีราคาแฟลช — แฟลชชนะเฉพาะตอนที่ยังมีราคาแฟลชให้ซื้อ) ใช้ตัดสินที่นี่ที่เดียว (ยกเว้น `/store` — กฎข้อ 55f)
  * entry สิทธิ์หมดยังอยู่ใน `prices` จึงห้ามแทนด้วย `!(productId in prices)`
  */
-export const flashPriceAbsent = (state: CardFlashState, productId: string): boolean => {
+export const flashPriceAbsent = (
+  state: Pick<CardFlashState, "ready" | "prices">,
+  productId: string
+): boolean => {
   const entry = state.prices[productId]
   return state.ready && (entry === undefined || "sold_out" in entry)
 }
