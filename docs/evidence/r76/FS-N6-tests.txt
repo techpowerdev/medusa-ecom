@@ -21,9 +21,11 @@ TypeError: flashRemainingText is not a function
 - AC-663/664: ล้มที่ positive control หน้า "ดูทั้งหมด" — ไม่มี flash-campaign-page-remaining (บรรทัดอยู่ในหัวหน้า ไม่มี testid)
 - ภาพก่อนแก้ (qa): หน้าแรกหลังขายครบภายในช่วง cache = "เหลือ 1 ชิ้น" คู่ "สิทธิ์หมดแล้ว" ทั้ง 2 ชิ้น
 
-## AC-663 (5) กฎ 58f — server action (header next-action) ต่อการโหลดหน้าแรก
-- develop f2542722 (ก่อนแก้): total = 4, ที่ส่ง variant ของ F = 2 (ส่วนแคมเปญ + rail ของ collection ใหม่)
-- branch นี้ (หลังแก้): total = 4, ที่ส่ง variant ของ F = 2 → เท่าเดิม (test assert ค่าคงที่ ACTIONS_PER_HOME_LOAD)
+## AC-663 (5) กฎ 58f — server action ข้อมูลแฟลชต่อการโหลดหน้าแรก (แก้ตาม review #1117)
+- นับเฉพาะ action (header next-action) ที่ส่ง variant ของ F: ต้อง = 1 (ส่วนแคมเปญ — หัวการ์ดอ่านจาก response นี้) + จำนวน rail ของ collection ใหม่
+  ที่ขึ้นใน DOM ของการโหลดเดียวกัน (0 หรือ 1 — rail มาจาก cache listCollections แยก) และทุกครั้งเป็น next-action id เดียวกัน
+- ไม่นับ action อื่นของหน้า (เดิม assert total = 4 ซึ่งขึ้นกับ collection/rail ทั้งร้าน → ตัดทิ้ง)
+- build ของ develop f2542722 (ก่อนแก้): test (5) ผ่าน (1 passed) · branch นี้: ผ่าน (ดู repeat-each ด้านล่าง)
 
 ## unit storefront (Vitest) — ไฟล์ใหม่ + unit เดิมตาม AC-662
  ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > ราคา flash ของแคมเปญนี้ → คืนราคา quotaFull false
@@ -235,4 +237,6 @@ pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน
   group-buy-home-campaigns, gb-n14-group-card-flash, fs-43-flash-campaign-page, gb-n12-card-group-price, gb-n13-static-card-group-price
   → 30 passed, 1 failed + 1 did not run (gb-n12 1280px category: รูป lazy ไม่ complete ภายใน 5 วิ ในเครื่อง — หน้า category ไม่ผ่านโค้ดของ FS-N6
   เพราะไม่มี flashCampaignId) → รัน gb-n12 ซ้ำทั้งไฟล์: 3 passed
-- AC-663 (5) หลัง merge: total = 4, ที่ส่ง variant ของ F = 2 (เท่ากับ develop ก่อนแก้)
+
+## หลังแก้ตาม review #1117 (count test + ถ้อยคำกฎ 58g)
+- e2e fs-n6-campaign-remaining-live.spec.ts --repeat-each=3 (workers=1, prod build): 6 passed (3.6m)

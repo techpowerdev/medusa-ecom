@@ -25,11 +25,6 @@ test.describe.configure({ mode: "serial" })
 const PRICE = 1000
 const COUNT = 2
 const FRESH_WITHIN_MS = 90_000
-/**
- * กฎ 58f: server action (`next-action`) ต่อการโหลดหน้าแรก — วัดบน develop f2542722 (ก่อนแก้) ด้วย test (5) ของไฟล์นี้:
- * ทั้งหมด 4, ที่ส่ง variant ของ F 2 (ส่วนแคมเปญ + rail สินค้าของ collection ใหม่ — `CardFlashPricesProvider` คนละรายการ)
- */
-const ACTIONS_PER_HOME_LOAD = { total: 4, cards: 2 }
 const REMAINING_ONE = "เหลือ 1 ชิ้น"
 /** "เหลือ N ชิ้น" (ไม่ใช่ "เหลือเวลา" ของนับถอยหลัง) */
 const REMAINING_ANY = /เหลือ \d+ ชิ้น/
@@ -231,7 +226,13 @@ test("AC-663/664 ขายครบภายในช่วง cache → หั�
   }
 })
 
-test("AC-663 (5) server action ต่อการโหลดหน้าแรกเท่ากับก่อนแก้ (กฎ 58f)", async ({ page }) => {
+/**
+ * AC-663 (5) กฎ 58f: ไม่เพิ่ม request — server action ข้อมูลแฟลช (`getActiveFlashSalesForCards`) ที่ส่ง variant ของ F ต่อการโหลดหน้าแรก =
+ * 1 ครั้งจากส่วนแคมเปญ (`CardFlashPricesProvider` เดียว — หัวการ์ดอ่านจาก response นี้) + 1 ครั้งต่อ rail ของ collection ใหม่ถ้า rail นั้นขึ้นในหน้านี้
+ * (rail มาจาก cache `listCollections` แยก — นับจาก DOM ของการโหลดเดียวกัน) และทุกครั้งเป็น action id เดียวกัน; ไม่นับ action อื่นของหน้า
+ * (จำนวนขึ้นกับ collection/rail ทั้งร้าน) — test เดียวกันผ่านบน build ของ develop f2542722 (ก่อนแก้) = จำนวนเท่าเดิม
+ */
+test("AC-663 (5) server action ข้อมูลแฟลชต่อการโหลดหน้าแรกไม่เพิ่ม (กฎ 58f)", async ({ page }) => {
   test.setTimeout(FRESH_WITHIN_MS + 60_000)
   const card = cardOf(page)
   await openUntil(page, `/${CC}`, () => expect(card.getByTestId("flash-campaign-product")).toHaveCount(COUNT, { timeout: 2_000 }), createdAt)
@@ -246,6 +247,9 @@ test("AC-663 (5) server action ต่อการโหลดหน้าแร�
   await page.waitForLoadState("networkidle")
   page.off("request", spy)
 
-  const cards = actions.filter((req) => variants.some((id) => (req.postData() ?? "").includes(id)))
-  expect({ total: actions.length, cards: cards.length }, "จำนวน server action ต่อการโหลดหน้าแรก").toEqual(ACTIONS_PER_HOME_LOAD)
+  const rails = await page.locator(`[data-testid="product-rail-view-all"][href$="/collections/e2e-fsn6-${run}"]`).count()
+  const flash = actions.filter((req) => variants.some((id) => (req.postData() ?? "").includes(id)))
+  expect(rails, "rail ของ collection ใหม่ขึ้นได้ไม่เกิน 1").toBeLessThanOrEqual(1)
+  expect(flash.length, `action ที่ส่ง variant ของ F = แคมเปญ 1 + rail ${rails}`).toBe(1 + rails)
+  expect(new Set(flash.map((req) => req.headers()["next-action"])).size, "เป็น action id เดียวกัน (ข้อมูลแฟลชของการ์ด)").toBe(1)
 })

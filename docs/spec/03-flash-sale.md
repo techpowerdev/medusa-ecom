@@ -1546,7 +1546,7 @@ none (storefront เท่านั้น)
     (f) ไม่เพิ่ม request: จำนวน server action `getActiveFlashSalesForCards` ต่อการโหลดหน้าแรกเท่าเดิม (1 ครั้งต่อชุด ≤ 24 variant); ไม่แตะ `listActiveFlashCampaigns`/cache ของหน้าแรก
     (g) หน้า "ดูทั้งหมด" (Q-R76B-6 = ข): ลบบรรทัด "เหลือ N ชิ้น" ออกจากหัวหน้าของ `FlashCampaignTemplate` (`store/templates/flash-campaign.tsx:54-56`); `FlashCampaignTemplate` ส่ง
         `flashCampaignSale={sale}` (prop ใหม่ คู่กับ `flashCampaignId` เดิม) ให้ `PaginatedProducts` → เมื่อมี `flashCampaignId` render `<p>` testid `flash-campaign-page-remaining`
-        (class เดิม `text-sm leading-6 font-normal`) **เหนือ grid** ด้วย `flashRemainingText(state.sales[flashCampaignId] ?? flashCampaignSale)` จาก `getCardFlashPrices` ตัวเดิมของหน้านั้น
+        (class เดิม `text-sm leading-6 font-normal` + `mb-4` เว้นระยะจาก grid หลังย้ายออกจากหัวหน้า — FS-N6 review) **เหนือ grid** ด้วย `flashRemainingText(state.sales[flashCampaignId] ?? flashCampaignSale)` จาก `getCardFlashPrices` ตัวเดิมของหน้านั้น
         (response เดียวกับการ์ด — ไม่เพิ่ม request); `null` → ไม่ render; ระหว่าง `Suspense` skeleton ไม่มีบรรทัดนี้ (ยอมรับ); `PaginatedProducts` ที่ไม่มี `flashCampaignId` → markup เท่าเดิม
 
 ### Acceptance criteria (r76b — FS-N6)
