@@ -16,7 +16,8 @@ export const testProvidersGuarded = (env: Env) => isProduction(env) && !testProv
 export const missingEnvError = (names: string[], why: string) =>
   new MedusaError(MedusaError.Types.INVALID_DATA, `ต้องตั้ง ${names.join(", ")} ใน production — ${why}`)
 
-const isHttpUrl = (value: string | undefined) => {
+/** URL ที่ protocol เป็น http(s) — ใช้ซ้ำใน `GET /admin/storefront-url` (CORE-N31 กฎ 212d) */
+export const isHttpUrl = (value: string | undefined) => {
   try {
     return ["http:", "https:"].includes(new URL(value ?? "").protocol)
   } catch {

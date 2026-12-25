@@ -1,0 +1,81 @@
+import { t } from "../i18n/t"
+
+/**
+ * code ที่ใช้ในลิงก์ `/<cc>/promo/<code>` ได้ (spec 01 กฎข้อ 209h, 216) — สำเนาของ `PROMO_LINK_CODE` ใน `src/lib/public-promotion.ts`
+ * (ไฟล์นั้น import `@medusajs/framework/utils` ซึ่งไม่ควรเข้า admin bundle) — unit ตรวจว่าตรงกัน
+ */
+export const PROMO_LINK_CODE = /^[A-Za-z0-9_-]{1,64}$/
+
+/** เหตุผลของ hint (กฎข้อ 212c): ห้าตัวแรกปิดสวิตช์ ตามลำดับของกฎ 209; `inactive`/`expired` บอกอย่างเดียว */
+export const STOREFRONT_PUBLIC_HINTS = [
+  "automatic",
+  "buyget",
+  "group_buy",
+  "fixed_shipping",
+  "code_format",
+  "inactive",
+  "expired",
+] as const
+export type StorefrontPublicHintReason = (typeof STOREFRONT_PUBLIC_HINTS)[number]
+
+type PromotionLike = {
+  code?: string | null
+  type?: string | null
+  status?: string | null
+  is_automatic?: boolean | null
+  metadata?: Record<string, unknown> | null
+  application_method?: { type?: string | null; target_type?: string | null } | null
+  campaign?: { ends_at?: string | Date | null } | null
+}
+
+const GROUP_BUY_CODE = /^GBT?-/i
+
+/** กฎข้อ 212a: สถานะสวิตช์ = boolean `true` เท่านั้น (แบบกฎ 209a) */
+export const isStorefrontPublic = (promotion: PromotionLike | undefined) =>
+  promotion?.metadata?.storefront_public === true
+
+/**
+ * กฎข้อ 212c: ตรวจจาก `data` ของ widget เท่านั้น (ไม่มี request เพิ่ม) — rule ลูกค้า/affiliate ตรวจที่ backend (กฎ 211b → toast)
+ * `blocked` = สวิตช์ disabled; `null` = ไม่มี hint
+ */
+export const storefrontPublicHint = (
+  promotion: PromotionLike,
+  now: Date = new Date()
+): { hint: StorefrontPublicHintReason; blocked: boolean } | null => {
+  const code = promotion.code ?? ""
+  const method = promotion.application_method
+  const blocking: StorefrontPublicHintReason | null =
+    promotion.is_automatic === true
+      ? "automatic"
+      : promotion.type !== "standard"
+        ? "buyget"
+        : GROUP_BUY_CODE.test(code)
+          ? "group_buy"
+          : method?.type === "fixed" && method.target_type === "shipping_methods"
+            ? "fixed_shipping"
+            : !PROMO_LINK_CODE.test(code)
+              ? "code_format"
+              : null
+  if (blocking) {
+    return { hint: blocking, blocked: true }
+  }
+  if (promotion.status !== "active") {
+    return { hint: "inactive", blocked: false }
+  }
+  const endsAt = promotion.campaign?.ends_at
+  if (endsAt && new Date(endsAt).getTime() <= now.getTime()) {
+    return { hint: "expired", blocked: false }
+  }
+  return null
+}
+
+/** spec 10 กฎ 4d: แปลตอนเรียก (ห้ามเรียกตอนโหลด module) */
+export const storefrontPublicHintMessage = (hint: StorefrontPublicHintReason) =>
+  t("ecom-common", `storefrontPublic.hint.${hint}`)
+
+/**
+ * กฎข้อ 212d: ลิงก์แชร์ `<storefront_url>/th/promo/<code>` — แสดงเมื่อ code ผ่าน `PROMO_LINK_CODE` เท่านั้น (ไม่ขึ้นกับสวิตช์)
+ * `storefront_url` null (dev ไม่ได้ตั้ง `STOREFRONT_URL`) → path
+ */
+export const storefrontPromoLink = (storefrontUrl: string | null | undefined, code: string | null | undefined) =>
+  code && PROMO_LINK_CODE.test(code) ? `${storefrontUrl ?? ""}/th/promo/${encodeURIComponent(code)}` : null

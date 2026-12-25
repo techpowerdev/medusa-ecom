@@ -4865,7 +4865,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   (4) `GBT-*` ของแคมเปญ → 400 `group_buy`; (5) `GB-*` ของกลุ่ม → ข้อความ locked เดิม (กฎ 48 spec 04 — guard เดิมมาก่อน); (6) automatic → 400 `automatic`; (7) `{ storefront_public: false }` ของทุกเคสข้างบน → 200;
   (8) `POST /admin/promotions` สร้างพร้อมธง + rule `customer.groups.id` ใน body → 400 และไม่มี promotion ถูกสร้าง; (9) promotion ที่เปิดธงแล้ว แก้ `code` เป็นค่าที่ตรง affiliate → 400;
   (10) unit: `STOREFRONT_PUBLIC_MESSAGES` มีข้อความทุกเหตุผลของกฎ 209 และทุกข้อความมีอักษรไทยและละติน
-- ☐ AC-644 (CORE-N31, กฎ 212) admin e2e `e2e/core-n31-promotion-storefront-public.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า detail ของ promotion percentage ปกติ (สร้างผ่าน API ใน test) →
+- ☑ AC-644 (CORE-N31, กฎ 212) admin e2e `e2e/core-n31-promotion-storefront-public.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า detail ของ promotion percentage ปกติ (สร้างผ่าน API ใน test) →
   `promotion-storefront-public-switch` ไม่ checked และ `promotion-storefront-link` visible แล้ว (ไม่ขึ้นกับสวิตช์) ข้อความ = `<STOREFRONT_URL ของ CI ตัด / ท้าย>/th/promo/<code>` ตรงตัว (CI ตั้ง `http://localhost:8000` — `ci.yml:186,299`)
   → คลิก → `expect.poll` `GET /admin/promotions/:id` ได้ `metadata.storefront_public === true`; promotion code `SAVE 10` → ไม่มี `promotion-storefront-link`;
   integration ของ route `GET /admin/storefront-url` (ไฟล์ `integration-tests/http/core-n31-storefront-url.spec.ts`): ไม่มี token admin → 401; มี → `{ storefront_url: <ค่า env ตัด / ท้าย> }`; env ไม่ใช่ http(s) → `null`;
