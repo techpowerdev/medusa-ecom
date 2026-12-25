@@ -16,5 +16,9 @@
     "selectedTitle": "Selected products",
     "remove": "Remove {{title}}",
     "deleted": "Deleted product"
+  },
+  "promotionTaxNote": {
+    "fixed": "Fixed-amount discounts are VAT-inclusive. Tax inclusive is set automatically when you save.",
+    "fixedShipping": "Fixed-amount shipping discounts over-deduct VAT; use a percentage instead (100% = free shipping). You can deactivate this promotion, but it can't be set to Active again until its value type is changed to Percentage."
   }
 }
