@@ -30,3 +30,13 @@ test("AC-567: คู่มือบอกว่ายอดส่วนลดแ
   expect(guide).not.toContain("ต้องเปิดเองทุกครั้ง")
   expect(guide).not.toContain("**เปิดสวิตช์")
 })
+
+// CORE-N25 (spec 01 กฎข้อ 205b, AC-582): หัวข้อส่วนลดค่าส่ง — fixed ถูกปฏิเสธ ให้ใช้ percentage (100% = ส่งฟรี)
+test("AC-582: คู่มือมีหัวข้อส่วนลดค่าส่งที่ให้ใช้แบบเปอร์เซ็นต์ และอ้างเวอร์ชัน dashboard ที่ pin", () => {
+  const guide = fs.readFileSync(GUIDE, "utf8")
+  expect(guide).toContain("## ส่วนลดค่าส่ง: ใช้แบบเปอร์เซ็นต์เท่านั้น")
+  expect(guide).toContain("100% = ส่งฟรี")
+  expect(guide).toContain("promotion-fixed-shipping-report")
+  expect(guide).toContain("`@medusajs/dashboard` 2.23.1")
+  expect(guide).not.toContain("2.22.1")
+})

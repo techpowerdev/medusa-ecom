@@ -1,0 +1,84 @@
+# CORE-N25 — ผล test (spec 01 กฎข้อ 205, AC-581–582) บน origin/develop 6eb9820b
+# รันในเครื่องของ builder ทีละไฟล์ (TEST_TYPE=integration:http, Redis db 2)
+
+## (1) Probe ก่อนแก้ — AC-581 (1): ค่าส่ง Standard ฿10 รวม VAT (seed) + promotion fixed ฿5 shipping_methods สร้างด้วย createPromotionsWorkflow ตรง
+# test แรกเขียนให้คาด 5 (±0.01) — ล้มทั้งสองค่า:
+CORE-N25 probe is_tax_inclusive=true: {"shipping_discount_total":5.35,"shipping_total":4.65}
+CORE-N25 probe is_tax_inclusive=false: {"shipping_discount_total":5.35,"shipping_total":4.65}
+✕ is_tax_inclusive = true → บันทึกส่วนลดค่าส่งที่ได้จริง (3583 ms)
+✕ is_tax_inclusive = false → บันทึกส่วนลดค่าส่งที่ได้จริง (3515 ms)
+Received: 5.35
+Received: 5.35
+Tests:       2 failed, 2 total
+- ผล: is_tax_inclusive = true และ false ได้ shipping_discount_total = 5.35 (= 5 × 1.07) ค่าส่งเหลือ 4.65 — **หักเกินจริงทั้งสองค่า** → ทำกฎ 205b/c
+  (สอดคล้องกับ `@medusajs/promotion` 2.23.1 `compute-actions/shipping-methods.js` ที่คิดจาก method.subtotal ก่อนภาษีและไม่อ่าน is_tax_inclusive)
+- probe คงไว้ใน test โดย assert 5.35 (ถ้า bump Medusa แล้วล้ม = upstream แก้แล้ว → ทบทวนกฎ 205)
+
+## (2) Red ของ middleware — ถอด rejectFixedShippingDiscount ออกจาก matcher ชั่วคราว (โค้ดอื่นครบ)
+✓ is_tax_inclusive = true → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (2423 ms)
+✓ is_tax_inclusive = false → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (3109 ms)
+✕ POST /admin/promotions fixed shipping_methods THB → 400 NOT_ALLOWED + ข้อความไทย/อังกฤษ และไม่สร้าง (425 ms)
+✓ percentage 100% shipping_methods → 200 และค่าส่ง = 0 (1419 ms)
+✕ POST /admin/promotions/:id ของ fixed ค่าส่งเดิม ด้วย body รูปฟอร์มแก้ (ไม่มี target_type) → 400 (511 ms)
+✓ fixed items ของ THB ยังสร้างผ่าน route ได้ (กฎข้อ 198 — ตั้ง is_tax_inclusive: true) (547 ms)
+✓ fixed ค่าส่ง 1 + percentage ค่าส่ง 1 → ไม่เปลี่ยนทั้งคู่ และ warn มี id ของ fixed ไม่มี code (408 ms)
+✓ ไม่มี fixed ค่าส่ง → ไม่มี log warn (358 ms)
+Tests:       2 failed, 6 passed, 8 total
+
+## Green — integration-tests/http/core-n25-fixed-shipping-discount.spec.ts
+✓ is_tax_inclusive = true → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (1313 ms)
+✓ is_tax_inclusive = false → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (1285 ms)
+✓ POST /admin/promotions fixed shipping_methods THB → 400 NOT_ALLOWED + ข้อความไทย/อังกฤษ และไม่สร้าง (528 ms)
+✓ percentage 100% shipping_methods → 200 และค่าส่ง = 0 (1638 ms)
+✓ POST /admin/promotions/:id ของ fixed ค่าส่งเดิม ด้วย body รูปฟอร์มแก้ (ไม่มี target_type) → 400 (415 ms)
+✓ fixed items ของ THB ยังสร้างผ่าน route ได้ (กฎข้อ 198 — ตั้ง is_tax_inclusive: true) (433 ms)
+✓ fixed ค่าส่ง 1 + percentage ค่าส่ง 1 → ไม่เปลี่ยนทั้งคู่ และ warn มี id ของ fixed ไม่มี code (370 ms)
+✓ ไม่มี fixed ค่าส่ง → ไม่มี log warn (342 ms)
+Tests:       8 passed, 8 total
+- log warn ของ script (AC-582) มี id ของ promotion fixed ค่าส่ง ไม่มี code (ตรวจใน test)
+
+## Regression — integration-tests/http/core-n18-promotion-fixed-tax-inclusive.spec.ts (middleware ร่วม)
+Tests:       10 passed, 10 total
+
+## Unit
+- apps/backend src/lib/__tests__/promotion-fixed-tax-inclusive.unit.spec.ts: red 3 failed (fixedShippingCurrency ยังไม่มี) → green 7 passed
+- apps/storefront e2e/core-64-admin-promotions-guide.unit.spec.ts (project unit): red 1 failed (หัวข้อค่าส่ง + 2.23.1) → green 3 passed
+- pnpm --filter backend test:unit: Test Suites 163 passed, Tests 3196 passed
+- pnpm lint (0 errors) · pnpm typecheck ผ่าน · pnpm --filter backend build ผ่าน
+
+## แก้ตาม review #1078 + owner ทาง ก (กฎข้อ 205e) — head ก่อน sync 8959c80e
+### Red (test ใหม่ของ 205e ก่อนแก้ middleware)
+✓ is_tax_inclusive = true → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (1613 ms)
+✓ is_tax_inclusive = false → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (1239 ms)
+✓ POST /admin/promotions fixed shipping_methods THB → 400 NOT_ALLOWED + ข้อความไทย/อังกฤษ และไม่สร้าง (471 ms)
+✓ percentage 100% shipping_methods → 200 และค่าส่ง = 0 (1114 ms)
+✓ POST /admin/promotions/:id ของ fixed ค่าส่งเดิม ด้วย body รูปฟอร์มแก้ (ไม่มี target_type) → 400 (365 ms)
+✓ fixed items ของ THB ยังสร้างผ่าน route ได้ (กฎข้อ 198 — ตั้ง is_tax_inclusive: true) (330 ms)
+✕ active → { status: inactive } ผ่าน และใน DB เป็น inactive (446 ms)
+✕ inactive → แก้ code (ไม่ส่ง status) ผ่าน (312 ms)
+✓ inactive → { status: active } → 400 ข้อความเดิม และคง inactive (330 ms)
+✕ ฟอร์ม Edit details (มี application_method) ตอน inactive ผ่าน; ส่ง status active ในฟอร์ม → 400 (390 ms)
+✓ create fixed ค่าส่งที่ status inactive/draft ยังถูกปฏิเสธ (กฎข้อ 205b) (227 ms)
+✓ fixed ค่าส่ง 1 + percentage ค่าส่ง 1 → ไม่เปลี่ยนทั้งคู่ และ warn มี id ของ fixed ไม่มี code (320 ms)
+✓ ไม่มี fixed ค่าส่ง → ไม่มี log warn (229 ms)
+Tests:       3 failed, 10 passed, 13 total
+- 3 เคสที่ต้องผ่าน (ปิดใช้งาน, แก้ตอนปิด, ฟอร์ม Edit ตอนปิด) ได้ 400 ก่อนแก้ — ล้มด้วยสาเหตุที่ถูกต้อง
+
+### Green หลัง sync origin/develop 2854491f
+✓ is_tax_inclusive = true → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (1145 ms)
+✓ is_tax_inclusive = false → หักเกิน: ส่วนลดค่าส่ง 5.35 ไม่ใช่ 5 (1023 ms)
+✓ POST /admin/promotions fixed shipping_methods THB → 400 NOT_ALLOWED + ข้อความไทย/อังกฤษ และไม่สร้าง (239 ms)
+✓ percentage 100% shipping_methods → 200 และค่าส่ง = 0 (813 ms)
+✓ POST /admin/promotions/:id ของ fixed ค่าส่งเดิม ด้วย body รูปฟอร์มแก้ (ไม่มี target_type) → 400 (289 ms)
+✓ fixed items ของ THB ยังสร้างผ่าน route ได้ (กฎข้อ 198 — ตั้ง is_tax_inclusive: true) (269 ms)
+✓ active → { status: inactive } ผ่าน และใน DB เป็น inactive (344 ms)
+✓ inactive → แก้ code (ไม่ส่ง status) ผ่าน (320 ms)
+✓ inactive → { status: active } → 400 ข้อความเดิม และคง inactive (414 ms)
+✓ ฟอร์ม Edit details (มี application_method) ตอน inactive ผ่าน; ส่ง status active ในฟอร์ม → 400 (383 ms)
+✓ create fixed ค่าส่งที่ status inactive/draft ยังถูกปฏิเสธ (กฎข้อ 205b) (200 ms)
+✓ fixed ค่าส่ง 1 + percentage ค่าส่ง 1 → ไม่เปลี่ยนทั้งคู่ และ warn มี id ของ fixed ไม่มี code (308 ms)
+✓ ไม่มี fixed ค่าส่ง → ไม่มี log warn (279 ms)
+Tests:       13 passed, 13 total
+- core-n18-promotion-fixed-tax-inclusive: Tests:       10 passed, 10 total
+- pnpm --filter backend test:unit: Test Suites 163 passed, Tests 3196 passed · storefront unit (core-64 guide + evidence-budget) 4 passed
+- pnpm lint (0 errors) · pnpm typecheck ผ่าน · pnpm --filter backend build ผ่าน

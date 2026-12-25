@@ -4505,6 +4505,10 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
      (c) promotion ค่าส่งแบบ fixed ที่มีอยู่แล้ว: migration script `src/migration-scripts/promotion-fixed-shipping-report.ts` **ไม่แก้อัตโนมัติ** (เปลี่ยน fixed → percentage เปลี่ยนความหมายของส่วนลด) — `logger.warn` จำนวนและ `id`
          ของ promotion ที่เข้าเงื่อนไข (ไม่ log code) ให้ ops ตัดสิน; ไม่มี → ไม่ log
      (d) **ไม่หักเกิน** (ค่าใดค่าหนึ่งเท่า 5): ไม่แก้โค้ด — ถ้า `true` ให้ยอดตรง ให้ขยายกฎ 198 ครอบ `shipping_methods` ด้วย (หยุดถาม planner ก่อน) มิฉะนั้นปิด ✕ พร้อม evidence `docs/evidence/r73/CORE-N25-tests.txt`
+     (e) (owner 2026-12-25 เลือกทาง ก — review #1078) update ที่ผลลัพธ์ไม่ใช่ active ผ่านได้ (ปิดใช้งาน/แก้ตอนปิด) เปิดใช้งานกลับไม่ได้จนกว่าจะเปลี่ยนเป็น percentage:
+         `POST /admin/promotions/:id` ที่ค่าผลเป็นตาม (b) ผ่านเมื่อ `status` ผลลัพธ์ (body ก่อน ค่าเดิมรอง — `promotionLinks` เดิม) ≠ `"active"`
+         (เช่น `{ status: "inactive" }` ของตัวที่ active อยู่, แก้ชื่อ/วันที่/campaign/metadata หรือฟอร์ม Edit details ตอนปิด); ผลลัพธ์ `"active"` → 400 ข้อความเดิม;
+         `POST /admin/promotions` (create) ปฏิเสธเสมอตาม (b); log ของ script (c) แนะนำ "ปิดใช้งาน แล้วเปลี่ยนเป็น percentage หรือลบ"
 206. (CORE-N26 — owner Q-R73-1 = ก "ข้อความใน UI ว่ายอดส่วนลดเป็นยอดรวม VAT") widget admin `src/admin/widgets/promotion-tax-inclusive-note.tsx` zone `promotion.list.before` และ `promotion.details.before`
      (zone ที่ 2.23.1 มี — ไม่มี zone ในฟอร์มสร้าง/แก้):
      (a) `Alert` ของ `@medusajs/ui` (variant `info`) testid `promotion-tax-inclusive-note` ข้อความผ่าน i18n ของ admin (ADR-031 — `en` = "Fixed-amount discounts are VAT-inclusive. Tax inclusive is set automatically when you save.",
@@ -4546,11 +4550,13 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
   render ฟอร์มของจริง: ส่งโดยเลือกจำนวนไม่เลือกเหตุผล → `return-item-reason-error` + `aria-invalid="true"` (ล้มบน develop); e2e `e2e/sfui-25b-manual-findings.spec.ts` (AC-83) ปรับให้เลือก `return-item-reason-option` ก่อนส่ง +
   ขั้นใหม่ "ไม่เลือกเหตุผล → `return-item-reason-error`"; e2e อื่นที่กด `return-submit-button` (grep) เลือกเหตุผลก่อนส่งและผ่าน;
   unit เดิมที่ใช้ schema (`lib/forms/return-request.test.ts`, `src/sfui-26h-return-form.test.tsx`, `src/sfui-25b-returns.test.ts`) ปรับเป็นเรียก factory (ค่าที่คาดเดิมเมื่อ `reasonIds=[]`) และผ่าน
-- AC-581 (CORE-N25, กฎ 205) integration `integration-tests/http/core-n25-fixed-shipping-discount.spec.ts` (seed + cart ที่มี Standard ฿10): (1) **probe ก่อนแก้**: promotion fixed ฿5 `shipping_methods` สร้างด้วย workflow ตรง
+- ☑ AC-581 (CORE-N25, กฎ 205) integration `integration-tests/http/core-n25-fixed-shipping-discount.spec.ts` (seed + cart ที่มี Standard ฿10): (1) **probe ก่อนแก้**: promotion fixed ฿5 `shipping_methods` สร้างด้วย workflow ตรง
   ทั้ง `is_tax_inclusive` true และ false → บันทึกส่วนลดค่าส่งที่ได้จริงลง evidence; ถ้าไม่เท่า 5 ทั้งคู่ (หักเกิน) → (2) `POST /admin/promotions` fixed `shipping_methods` THB → 400 + `FIXED_SHIPPING_DISCOUNT_MESSAGE`
   (มีอักษรไทย), percentage 100% `shipping_methods` → 200 และค่าส่ง = 0; `POST /admin/promotions/:id` ของ fixed ค่าส่งเดิม (สร้างด้วย workflow) ด้วย body รูปฟอร์มแก้ (ไม่มี `target_type`) → 400; fixed items เดิม → ผ่าน (กฎ 198);
+  (กฎ 205e) fixed ค่าส่งเดิมที่ active → `{ status: "inactive" }` → 200 และใน DB เป็น inactive; inactive → แก้ code → 200; inactive → `{ status: "active" }` → 400 ข้อความเดิม;
+  ฟอร์ม Edit details (มี `application_method`) ตอน inactive → 200 และในฟอร์มส่ง `status: "active"` → 400; create fixed ค่าส่งที่ status inactive/draft → 400;
   ถ้า probe เท่า 5 → task ปิดตามกฎ 205d (ไม่มี (2)–(3))
-- AC-582 (CORE-N25, กฎ 205 c) integration ไฟล์เดียวกัน: รัน `promotion-fixed-shipping-report.ts` กับ fixed ค่าส่ง 1 ตัว + percentage ค่าส่ง 1 ตัว → ทั้งสองไม่เปลี่ยน และ log (ดักที่ `Transport.prototype.log` ของ winston แบบ
+- ☑ AC-582 (CORE-N25, กฎ 205 c) integration ไฟล์เดียวกัน: รัน `promotion-fixed-shipping-report.ts` กับ fixed ค่าส่ง 1 ตัว + percentage ค่าส่ง 1 ตัว → ทั้งสองไม่เปลี่ยน และ log (ดักที่ `Transport.prototype.log` ของ winston แบบ
   `line-email-request.spec.ts` — CLAUDE.md) มี `id` ของตัว fixed และไม่มี code; ไม่มี fixed ค่าส่ง → ไม่มี log warn; unit คู่มือ (AC-163 c) ตรวจว่ามีหัวข้อส่วนลดค่าส่ง
 - AC-583 (CORE-N26, กฎ 206) admin e2e `e2e/core-n26-promotion-tax-note.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า `/app/promotions` มี `promotion-tax-inclusive-note` ข้อความ `en` ตามกฎ 206a;
   หน้า detail ของ fixed items → มี; ของ percentage → ไม่มี (`toHaveCount(0)`); unit i18n: key ของ widget มีทั้ง `en`/`th` และ `th` มีอักษรไทย (ตามรูปแบบ unit i18n เดิมของ ADR-031)
@@ -4568,7 +4574,7 @@ qa: CORE-N19 (redirect + login), CORE-N20 (badge 390/1280), CORE-N21 (notice), C
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
 | CORE-N18 | ☑ promotion fixed (items/order/buy-get) ของสกุลรวมภาษีบันทึก `is_tax_inclusive: true` เสมอ (ค่าผล field ต่อ field) + migration script แก้ของเดิม (กฎ 198) | `src/api/admin/promotions/` (middleware ใหม่), `src/api/middlewares.ts`, ใหม่ `src/migration-scripts/promotion-fixed-tax-inclusive.ts`, integration ใหม่ + `core-64-promotion-tax-inclusive.spec.ts`, `docs/guides/admin-promotions.md`, e2e/integration ที่สร้าง fixed ผ่าน route (198f) | ~100 + ~230 test | AC-566–567 | PR เอกสาร r73 | — (backend) |
-| CORE-N25 | ☐ (test-first) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 + ข้อความให้ใช้ percentage + script log ของเดิม / ไม่หักเกิน = ✕ evidence (กฎ 205) | middleware ของ CORE-N18, ใหม่ `src/migration-scripts/promotion-fixed-shipping-report.ts`, integration ใหม่, `docs/guides/admin-promotions.md` | ~60 + ~150 test | AC-581–582 | PR เอกสาร r73, **CORE-N18** (ไฟล์ middleware + คู่มือร่วม) | — |
+| CORE-N25 | ☑ (test-first; probe หักเกิน 5.35 ทั้ง true/false → 205b/c) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 + ข้อความให้ใช้ percentage + script log ของเดิม / ไม่หักเกิน = ✕ evidence (กฎ 205) | middleware ของ CORE-N18, ใหม่ `src/migration-scripts/promotion-fixed-shipping-report.ts`, integration ใหม่, `docs/guides/admin-promotions.md` | ~60 + ~150 test | AC-581–582 | PR เอกสาร r73, **CORE-N18** (ไฟล์ middleware + คู่มือร่วม) | — |
 | CORE-N26 | ☐ widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" ที่ list + detail ของ promotion (กฎ 206) | ใหม่ `src/admin/widgets/promotion-tax-inclusive-note.tsx`, `src/admin/i18n/json/{en,th}`, e2e admin ใหม่ | ~50 + ~80 test | AC-583 | PR เอกสาร r73, **CORE-N18** (ข้อความอ้างพฤติกรรมของ N18), CORE-N25 ถ้าเพิ่มข้อความค่าส่ง (206b) | ✓ (admin) |
 | CORE-N19 | ☑ `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | `app/[countryCode]/(checkout)/checkout/page.tsx`, e2e ใหม่ | ~10 + ~60 test | AC-568 | PR เอกสาร r73 | ✓ |
 | CORE-N20 | ☑ สถานะ "ยกเลิกแล้ว" หน้า detail + badge สถานะในรายการ (กฎ 200) | ใหม่ `lib/util/order-status.ts`, `order/components/order-details/index.tsx`, `account/components/order-card/index.tsx`, `lib/data/orders.ts`, unit + e2e ใหม่ | ~50 + ~120 test | AC-569–570 | PR เอกสาร r73 | ✓ |

@@ -24,6 +24,18 @@ export function fixedMethodCurrency(body?: MethodFields | null, existing?: Metho
   return currency.toLowerCase()
 }
 
+/**
+ * CORE-N25 (กฎข้อ 205b): สกุลของส่วนลดค่าส่ง fixed — ค่าผล field ต่อ field แบบเดียวกับ `fixedMethodCurrency`
+ * (Medusa 2.23.1 คิดส่วนลดค่าส่งจาก subtotal ก่อนภาษีโดยไม่อ่าน is_tax_inclusive → fixed หักเกิน 7% ในสกุลรวมภาษี)
+ */
+export function fixedShippingCurrency(body?: MethodFields | null, existing?: MethodFields | null): string | undefined {
+  const currency = pick("currency_code", body, existing)
+  if (pick("type", body, existing) !== "fixed" || pick("target_type", body, existing) !== "shipping_methods" || !currency) {
+    return undefined
+  }
+  return currency.toLowerCase()
+}
+
 /** สกุลที่มี price preference ระดับ currency แบบรวมภาษี (THB ของร้าน — `seed.ts`) */
 export async function taxInclusiveCurrencies(query: Omit<RemoteQueryFunction, symbol>, currencies: string[]) {
   if (!currencies.length) {
