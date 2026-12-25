@@ -97,6 +97,7 @@ const campaign = (over: Partial<ActiveGroupBuyCampaign> = {}): ActiveGroupBuyCam
   pay_within_hours: 24,
   discount: { type: "percentage", value: 10, currency_code: null },
   product_id: "p1",
+  sold_out: false,
   pool_groups: [],
   ...over,
 })
@@ -175,6 +176,14 @@ describe("AC-592 cardGroupPrice (กฎ 65 a–c)", () => {
     expect(price([campaign({ discount: { type: "percentage", value: 0, currency_code: null } })])).toBeNull()
     expect(price([campaign({ discount: { type: "fixed", value: 590, currency_code: "thb" } })])).toBeNull()
     expect(price([campaign({ discount: { type: "fixed", value: 600, currency_code: "thb" } })])).toBeNull()
+  })
+
+  it("AC-617 (กฎ 75) แคมเปญ sold_out ถูกข้าม: [A sold_out, B ผ่าน] → B; [A sold_out] → null; ไม่มี field (backend เก่า) → ถือ false", () => {
+    const b = campaign({ id: "gbc_b", ends_at: iso(NOW + 2 * HOUR) })
+    expect(price([campaign({ sold_out: true }), b])?.campaignId).toBe("gbc_b")
+    expect(price([campaign({ sold_out: true })])).toBeNull()
+    const { sold_out: _omit, ...legacy } = campaign()
+    expect(price([legacy as ActiveGroupBuyCampaign])?.campaignId).toBe("gbc_a")
   })
 
   it("groupCampaignsByProduct คงลำดับ API และข้ามแคมเปญที่ไม่มีสินค้า", () => {
