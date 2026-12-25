@@ -152,6 +152,7 @@ endpoint **เดียว** `{server}/hooks/payment/stripe_stripe` รับ ev
   Then storefront เรียก `POST /store/carts/:id/complete` (ผ่าน data function เดิมของ starter) อย่างน้อย 1 ครั้ง และเมื่อได้ `type: "order"` redirect ไปหน้า
   order confirmed ของ order นั้น; complete ตอบ error → แสดง `promptpay-awaiting-order` และ poll ต่อ (ไม่แสดง `promptpay-expired`); webhook มาพร้อมกัน → ได้
   order เดียว (lock `cart_id` ของ `completeCartWorkflow`) (e2e + integration: complete cart ที่ guard authorize แล้วได้ order `payment_status=captured` 1 รายการ)
+  — หมายเหตุ r73 (PAY-N11, กฎข้อ 50h): "complete ตอบ error" แบบ processing/network ไม่แสดงกล่อง error เพิ่มแล้ว (มีแค่ `promptpay-awaiting-order` + poll ต่อ; เพดาน → `promptpay-order-delayed`)
 - AC-13 (PAY-6a, กฎข้อ 7A) Given collection ที่มี session Stripe 1 รายการ (`pp_stripe_stripe` หรือ `pp_stripe-promptpay_stripe`) When customer เจ้าของ
   `POST /store/payment-collections/:id/payment-sessions` Then:
   (a) `authorizePaymentSession` คืน payment (PI `succeeded`/`requires_capture`) หรือคืน `null` (PI `processing`) → 409 body
@@ -1897,7 +1898,7 @@ mutant ของ (j) ยืนยันในเครื่องไม่ไ�
 none
 
 ## Follow-up r73 — จ่ายพร้อมเพย์แล้วยังขึ้น "กำลังรอยืนยัน" (2026-12-25 — owner อนุมัติจากผลทดสอบ)
-Status: draft · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 49 · AC-577–578 (566–575 = spec 01, 576 = spec 09, 579–580 = spec 04; 520–531 = feature)
+Status: done (☑ PAY-N11 #1071 ผ่าน train #1077 — ปิด r73 2026-12-25) · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 49 · AC-577–578 (566–575 = spec 01, 576 = spec 09, 579–580 = spec 04; 520–531 = feature)
 Goal (owner's words — ผ่าน session หลัก): "จ่ายพร้อมเพย์สำเร็จแล้ว ยังขึ้น 'กำลังรอยืนยัน' จนกว่าจะเปลี่ยนหน้า" → เมื่อ poll เห็นว่าจ่ายแล้ว (succeeded/processing) เปลี่ยนเป็น "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที
 Out of scope: หน้าชำระเงินของ order ซื้อกลุ่ม (`modules/order/components/order-pay/pay-buttons.tsx` — ใช้ `qr-panel.tsx` ร่วม; backlog) · เปลี่ยนช่วง poll (`PROMPTPAY_POLL_MS` 3 วิ) · webhook/backend
 
@@ -1936,6 +1937,9 @@ none
           assert เดิมทั้งหมด (`promptpay-awaiting-order`, `placeOrder` ไม่ถูกเรียก, ไม่ renew, ไม่ push) คงไว้ → AC-506 ยังพิสูจน์ทาง `expire()` ได้
         - grep `retrievePaymentIntent` ใน unit อื่น (`src/pay-38-*`, `src/core-114-*`, `src/pay-29-*`, `src/pay-27-*`, `src/pay-n2-*`) แล้วรัน — assert ที่นับจำนวน/ลำดับ call ของ `retrievePaymentIntent`
           ปรับแบบเดียวกัน (ระบุเหตุผลใน PR); assert ของพฤติกรรม (redirect, placeOrder, renew) ห้ามแก้
+    (h) (หมายเหตุตอนปิด r73 — qa #1071 D1) **เลิกกล่อง error** "ได้รับชำระเงินแล้ว ระบบกำลังสร้างคำสั่งซื้อของคุณ…" ที่ `finish()` เคยตั้งเมื่อ `placeOrder` ของทางสำรอง
+        ได้ผลแบบ processing (เช่น `CART_COMPLETION_IN_PROGRESS`)/network ล้ม — ไม่ใช่ error ของลูกค้า: สถานะรอ order แสดงข้อความเดียวตาม (d) แล้ว poll ต่อ;
+        ครบเพดานของกฎข้อ 8 → `promptpay-order-delayed` ตามเดิม · entry ของข้อความนั้นใน `e2e/support/sfui-baseline.json` ถูกลบ
 
 ### Acceptance criteria (r73 — spec 06)
 - ☑ AC-577 (PAY-N11, กฎ 50 a–e) unit render ของจริงแบบ `src/pay-38c-promptpay-recheck.test.tsx` (fake timer, mock Stripe/server action) ไฟล์ใหม่ `src/pay-n11-promptpay-paid-notice.test.tsx`:
@@ -1953,7 +1957,7 @@ none
 ### Test plan / Tasks (r73 — spec 06)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| PAY-N11 | ☑ poll อ่านสถานะ PI ทุก tick ระหว่าง QR (tick ตรวจซ้ำอ่านครั้งเดียว) → จ่ายแล้วขึ้น "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | `modules/checkout/components/promptpay-payment/index.tsx`, (ถ้าแยก helper) `lib/util/payment-session.ts`, `e2e/support/sfui-baseline.json` (ร่วมกับ CORE-N21), unit ใหม่ + `src/pay-38c-promptpay-recheck.test.tsx`, `src/pay-n2-promptpay-poll-race.test.tsx` (fixture ตามกฎ 50g), e2e ใหม่ | ~40 + ~230 test | AC-577–578 | PR เอกสาร r73 | ✓ (390/1280 ภาพสถานะรอ order) |
+| PAY-N11 | ☑ #1071 (train #1077) poll อ่านสถานะ PI ทุก tick ระหว่าง QR (tick ตรวจซ้ำอ่านครั้งเดียว) → จ่ายแล้วขึ้น "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | `modules/checkout/components/promptpay-payment/index.tsx`, (ถ้าแยก helper) `lib/util/payment-session.ts`, `e2e/support/sfui-baseline.json` (ร่วมกับ CORE-N21), unit ใหม่ + `src/pay-38c-promptpay-recheck.test.tsx`, `src/pay-n2-promptpay-poll-race.test.tsx` (fixture ตามกฎ 50g), e2e ใหม่ | ~40 + ~230 test | AC-577–578 | PR เอกสาร r73 | ✓ (390/1280 ภาพสถานะรอ order) |
 
 ∥ ทุก task r73 ยกเว้น **ไฟล์ร่วม `e2e/support/sfui-baseline.json` กับ CORE-N21 (spec 01)** — แนะนำ CORE-N21 merge ก่อน แล้ว PAY-N11 sync develop เก็บทั้งสองฝั่ง · closure `refund_email` (checkout + `src/lib/*`) → CI รัน pay-19 · e2e ใหม่ใช้ Stripe จริง (shard ที่มี secret; ในเครื่องต้องมี key + `stripe listen` ตาม CLAUDE.md) ·
 × feature: ไม่แตะ · evidence `docs/evidence/r73/PAY-N11/`

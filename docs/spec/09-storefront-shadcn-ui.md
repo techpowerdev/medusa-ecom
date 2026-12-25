@@ -2380,7 +2380,7 @@ follow-up (ยังไม่มี task — ROADMAP "follow-up หลัง r71
 none
 
 ## Follow-up r73 — ยืนยันก่อนลบที่อยู่ (2026-12-25 — owner อนุมัติจากผลทดสอบ)
-Status: draft · ตรวจบน develop `c6176bdb` · ต่อจากกฎ 130 · AC-576 (AC-566–575 = spec 01, 577–578 = spec 06, 579–580 = spec 04)
+Status: done (☑ SFUI-N17 #1074 ผ่าน train #1077 — ปิด r73 2026-12-25) · ตรวจบน develop `c6176bdb` · ต่อจากกฎ 130 · AC-576 (AC-566–575 = spec 01, 577–578 = spec 06, 579–580 = spec 04)
 Goal (owner's words — ผ่าน session หลัก): "ลบที่อยู่ไม่ถามยืนยัน"
 Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — backlog เดิม) · ยืนยันก่อนลบของ `/cart`/cart dropdown
 
@@ -2398,7 +2398,8 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
 131. (SFUI-N17) ลบที่อยู่ต้องยืนยันก่อน:
      (a) `address-delete-button` เป็น `AlertDialogTrigger asChild` (ref ผ่าน Slot — กฎ 127c) เปิด `AlertDialogContent` testid `address-delete-dialog`: title "ลบที่อยู่นี้?", description มีบรรทัดที่อยู่ (`addressLines(address)[0]`)
          และ "ลบแล้วกู้คืนไม่ได้"; ปุ่ม `address-delete-cancel` ("ยกเลิก" — `AlertDialogCancel`) และ `address-delete-confirm` ("ลบ", variant `destructive`)
-     (b) ยกเลิก/Esc/คลิกนอก → ไม่เรียก action, dialog ปิด focus กลับ `address-delete-button` (Radix)
+     (b) ยกเลิก/Esc → ไม่เรียก action, dialog ปิด focus กลับ `address-delete-button` (Radix); คลิกนอก dialog (overlay) → ไม่เรียก action และ dialog **คงเปิด**
+         (พฤติกรรมของ Radix AlertDialog ตาม WAI-ARIA `alertdialog` — แก้ถ้อยคำตอนปิด r73 จาก "คลิกนอก → dialog ปิด"; session หลักตัดสิน, reviewer #1074 เห็นด้วย)
      (c) ยืนยัน → dialog ปิด แล้วเรียก `removeAddress` เดิม: busy/`aria-busy`/spinner อยู่ที่ `address-delete-button` ตามกฎ 118b, ล้ม → `address-delete-error` ใต้ปุ่มตามกฎ 124b,
          เสร็จ/ล้ม → คืน focus ให้ปุ่มตามกฎ 127 — กลไกเดิมไม่เปลี่ยน; **ลำดับ** (review #1067): กดยืนยันแค่ตั้ง flag "รอลบ" แล้วเริ่ม `removeAddress` ใน `onCloseAutoFocus` ของ `AlertDialogContent`
          (หลัง Radix คืน focus ให้ trigger) — ปุ่มจึงถือ focus ตอนเริ่ม busy (เงื่อนไขของกฎ 127b) ไม่ใช่ disabled ก่อน focus กลับ; กดยืนยันซ้ำเร็วๆ เรียก action ครั้งเดียว (flag + dialog ปิดแล้ว + ปุ่ม busy disabled)
@@ -2414,7 +2415,7 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
 ### Test plan / Tasks (r73 — spec 09)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| SFUI-N17 | ☑ AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | `modules/account/components/address-card/edit-address-modal.tsx`, unit ใหม่, e2e ใหม่ + e2e เดิมที่กดลบ | ~40 + ~150 test | AC-576 | PR เอกสาร r73 | ✓ (390/1280 + คีย์บอร์ด) |
+| SFUI-N17 | ☑ #1074 (train #1077) AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | `modules/account/components/address-card/edit-address-modal.tsx`, unit ใหม่, e2e ใหม่ + e2e เดิมที่กดลบ | ~40 + ~150 test | AC-576 | PR เอกสาร r73 | ✓ (390/1280 + คีย์บอร์ด) |
 
 ∥ ทุก task r73 · closure `refund_email`: ไม่อยู่ (`modules/account/*`) — ยกเว้น e2e support ที่แตะ · evidence `docs/evidence/r73/SFUI-N17/`
 
