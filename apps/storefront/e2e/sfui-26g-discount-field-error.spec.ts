@@ -1,6 +1,7 @@
 import { PROMOTION_FAILED } from "../src/lib/forms/discount"
 import { actionErrorMessage } from "../src/lib/util/action-result"
 import { expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey, signInAs } from "./support/medusa"
 import { addToCartFromPdp } from "./support/server-action"
 import { THAI } from "./support/thai-text"
@@ -29,7 +30,7 @@ test("AC-267: โค้ดที่ไม่มี → promotion-error เป็
   const apply = page.getByTestId("discount-apply-button")
 
   await step("เปิดช่องโค้ด → ไม่บังคับ ไม่ aria-invalid ปุ่มตรงแนวช่อง", async () => {
-    await page.getByTestId("add-discount-button").click()
+    await openDiscountDialog(page)
     await expect(input).toBeVisible()
     await expect(input).not.toHaveAttribute("required")
     await expect(input).not.toHaveAttribute("aria-invalid")
@@ -101,7 +102,7 @@ test("AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้
       await step(`${path} @${viewport.width}: ช่อง/ปุ่มก่อนและหลัง promotion-error เท่ากัน`, async () => {
         await page.setViewportSize(viewport)
         await page.goto(`/${CC}/${path}`)
-        await page.getByTestId("add-discount-button").click()
+        await openDiscountDialog(page)
         await expect(input).toBeVisible()
         await expect(page.getByTestId("promotion-error")).toHaveCount(0)
         const [i0, b0] = [(await input.boundingBox())!, (await apply.boundingBox())!]

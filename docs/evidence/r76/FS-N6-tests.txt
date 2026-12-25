@@ -1,0 +1,248 @@
+# FS-N6 — ผลทดสอบ (spec 03 กฎ 58, AC-662–664) — "เหลือ N ชิ้น" หัวการ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" จาก response สดเดิม
+
+## Red บน develop f2542722 (ก่อนแก้) — unit ใหม่ src/fs-n6-campaign-remaining-live.test.tsx
+      Tests  12 failed | 4 passed (16)
+     × (1) ก่อน resolve → ค่าจาก server เหลือ 5 ชิ้น (class เดิม); (8) เรียก action 1 ครั้ง 61ms
+     × (2) ข้อมูลสด remaining_units: 2 → เหลือ 2 ชิ้น 5ms
+     × (4) reject → เหลือ 5 ชิ้น ไม่มี unhandled rejection 3ms
+     × (5) complete: false แต่ชุดที่สำเร็จมี F remaining_units: 3 → เหลือ 3 ชิ้น 3ms
+     × (6) response ไม่มี F ใน flash_sales → เหลือ 5 ชิ้น 2ms
+     × cache บอก 5 + ข้อมูลสดบอก 2 → เหลือ 2 ชิ้น ก่อน grid; หัวหน้าไม่มี เหลือ; getCardFlashPrices 1 ครั้ง 178ms
+     × remaining_units null 0ms
+     × sales ไม่มี F → เหลือ 5 ชิ้น (ค่าจาก cache) 2ms
+     × sold out 0ms
+     × ปกติ 6ms
+     × เหลือ 0 แต่ยังไม่ sold out 0ms
+     × ไม่ show_remaining 0ms
+TypeError: flashRemainingText is not a function
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+
+## Red บน develop f2542722 — e2e ใหม่ (prod build ของ develop, backend เดียวกัน)
+- AC-663/664: ล้มที่ positive control หน้า "ดูทั้งหมด" — ไม่มี flash-campaign-page-remaining (บรรทัดอยู่ในหัวหน้า ไม่มี testid)
+- ภาพก่อนแก้ (qa): หน้าแรกหลังขายครบภายในช่วง cache = "เหลือ 1 ชิ้น" คู่ "สิทธิ์หมดแล้ว" ทั้ง 2 ชิ้น
+
+## AC-663 (5) กฎ 58f — server action ข้อมูลแฟลชต่อการโหลดหน้าแรก (แก้ตาม review #1117)
+- นับเฉพาะ action (header next-action) ที่ส่ง variant ของ F: ต้อง = 1 (ส่วนแคมเปญ — หัวการ์ดอ่านจาก response นี้) + จำนวน rail ของ collection ใหม่
+  ที่ขึ้นใน DOM ของการโหลดเดียวกัน (0 หรือ 1 — rail มาจาก cache listCollections แยก) และทุกครั้งเป็น next-action id เดียวกัน
+- ไม่นับ action อื่นของหน้า (เดิม assert total = 4 ซึ่งขึ้นกับ collection/rail ทั้งร้าน → ตัดทิ้ง)
+- build ของ develop f2542722 (ก่อนแก้): test (5) ผ่าน (1 passed) · branch นี้: ผ่าน (ดู repeat-each ด้านล่าง)
+
+## unit storefront (Vitest) — ไฟล์ใหม่ + unit เดิมตาม AC-662
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > ราคา flash ของแคมเปญนี้ → คืนราคา quotaFull false
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > สิทธิ์หมดของแคมเปญนี้ → ราคาแฟลช quotaFull true (FS-N5 กฎข้อ 57b); ของแคมเปญอื่น → null
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > แคมเปญอื่น → null (ราคาปกติ)
+ ✓ src/fs-44-flash-campaign-card.test.ts > campaignCardPrice (AC-222 a) > ไม่มีข้อมูล / ไม่มีราคา flash → null
+ ✓ src/fs-44-flash-campaign-card.test.ts > showFlashViewAll (AC-222 b) > count > 4 เท่านั้นที่มีลิงก์ดูทั้งหมด
+ ✓ src/fs-44-flash-campaign-card.test.ts > orderByIds (AC-222 c) > เรียงตาม ids และตัดสินค้าที่ไม่มีในรายการ
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 57d) > 5 ชิ้น → แถวสินค้า 4 ชิ้นตามลำดับ + ลิงก์ดูทั้งหมด + การ์ดเต็มแถว
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 57d) > ≤ 4 ชิ้น → ไม่มีลิงก์ดูทั้งหมด
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 57d) > 0 ชิ้น → การ์ดเดิม ไม่มีแถวสินค้า/ลิงก์ และไม่กินเต็มแถว
+ ✓ src/fs-44-flash-campaign-card.test.ts > FlashCampaignCard (กฎข้อ 49b, d, e, 57d) > sold out → ไม่มีป้ายระดับแคมเปญ (FS-N5 กฎข้อ 57d) และไม่แสดง เหลือ N ชิ้น
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > getRegion ยังไม่ resolve → searchProductIds ถูกเรียกแล้ว
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null → notFound
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null + searchProductIds reject → notFound (ไม่ใช่ error ของการค้น) และไม่มี unhandled rejection
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region มี + การค้น reject → throw error ของการค้นตามเดิม
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ?q= ว่าง → ไม่เรียก searchProductIds/listProducts
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ids ว่าง → ไม่เรียก listProducts
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ผลเรียงตามลำดับ ids และราคา flash ใช้ region.id
+ ✓ src/lib/util/flash-sale.test.ts > flashOfferForVariant > คืน campaign + ราคาของ variant ที่อยู่ในแคมเปญ
+ ✓ src/lib/util/flash-sale.test.ts > flashOfferForVariant > variant ที่ไม่อยู่ในแคมเปญ / ไม่มีข้อมูล / ไม่ได้เลือก variant → null
+ ✓ src/lib/util/flash-sale.test.ts > flashOfferForVariant > เลย ends_at แล้ว (นาฬิกาฝั่ง browser) → null — หน้าเลิกแสดงราคา flash โดยไม่ต้องโหลดใหม่
+ ✓ src/lib/util/flash-sale.test.ts > flashOfferForVariant > sold_out ยังคืน offer เพื่อให้หน้าแสดง 'สินค้าหมด' (กฎข้อ 4)
+ ✓ src/lib/util/flash-sale.test.ts > countdownLabel > เหลือน้อยกว่าวัน → HH:MM:SS
+ ✓ src/lib/util/flash-sale.test.ts > countdownLabel > เกินหนึ่งวัน → N วัน HH:MM:SS (ภาษาไทย)
+ ✓ src/lib/util/flash-sale.test.ts > countdownLabel > หมดเวลาแล้วหรือไม่มี ends_at → null
+ ✓ src/lib/util/flash-sale.test.ts > hasFlashCodeConflict (AC-8 g) > cart มี code + สินค้า flash → true
+ ✓ src/lib/util/flash-sale.test.ts > hasFlashCodeConflict (AC-8 g) > ไม่มี code (มีแต่ automatic) → false
+ ✓ src/lib/util/flash-sale.test.ts > hasFlashCodeConflict (AC-8 g) > มี code แต่ไม่มีสินค้า flash ใน cart → false
+ ✓ src/lib/util/flash-sale.test.ts > cardFlashOffer (FS-13) > เลือก variant ที่ราคา flash ต่ำสุดของสินค้า
+ ✓ src/lib/util/flash-sale.test.ts > cardFlashOffer (FS-13) > แคมเปญ sold_out / เลย ends_at / ไม่มี variant ในแคมเปญ → null (การ์ดแสดงราคาปกติ)
+ ✓ src/lib/util/flash-sale.test.ts > mergeActiveFlashSales (FS-13) > รวม variants ทุกชุดและแคมเปญไม่ซ้ำ id; ชุดที่ล้ม (null) ถูกข้าม
+ ✓ src/lib/util/flash-sale.test.ts > mergeActiveFlashSales (FS-13) > ทุกชุดล้มหรือไม่มีชุด → null
+ ✓ src/lib/util/flash-sale.test.ts > cardFlashPrices (FS-14) > map ราคา flash ต่อสินค้า เฉพาะสินค้าที่มี variant ในแคมเปญ
+ ✓ src/lib/util/flash-sale.test.ts > cardFlashPrices (FS-14) > ไม่มีข้อมูล flash → {}
+ ✓ src/lib/util/flash-sale.test.ts > cardFlashPrices (FS-14) > แคมเปญ sold_out → { sold_out: true, price } (ราคาแฟลชของแคมเปญที่หมด)
+ ✓ src/lib/util/flash-sale.test.ts > cardFlashPrices (FS-14) > มี variant ที่ยังขายราคา flash ได้ → ราคา flash ไม่ใช่ป้าย sold out
+ ✓ src/lib/util/flash-sale.test.ts > cardFlashPrices (FS-14) > แคมเปญ sold out ที่เลย ends_at แล้ว → ไม่มีป้าย (การ์ดปกติ)
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (1) cardFlashPrices เก็บราคาใน entry สิทธิ์หมด (กฎ 57a) > แคมเปญ F sold out → { sold_out: true, price } ของ variant ราคาแฟลชต่ำสุด (700) campaign F
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (1) cardFlashPrices เก็บราคาใน entry สิทธิ์หมด (กฎ 57a) > F ยังขาย → ราคาเดิม; ไม่มีแคมเปญ → ไม่มี key
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (2) campaignCardPrice (กฎ 57b) > ราคาของ F ยังขาย → quotaFull false; entry สิทธิ์หมดของ F → quotaFull true
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (2) campaignCardPrice (กฎ 57b) > entry ของแคมเปญอื่น / ไม่มีข้อมูล → null
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > FLASH_ITEM_QUOTA_FULL_TEXT = สิทธิ์หมดแล้ว (owner 2026-12-25)
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (1) percentage 10 people 5 team → ป้าย -10%, ฿531 จาก ฿590, เมื่อครบ 5 คน
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (2) fixed 50 THB → -฿50, 540; fixed 50.5 → -฿50.50; percentage 12.5 ตามค่าของ API
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (3) fixed 50 USD → null
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (4) ends_at = now − 1 / ไม่มี ends_at → null
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (5) A (1 ชม.) + B (2 ชม.) ผ่านทั้งคู่ → A; A pool ว่าง → ข้ามไป B
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (6) target_type people/orders/units → คน/คำสั่งซื้อ/ชิ้น; GROUP_TARGET_UNIT
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (7)–(8) flashAbsent = false → null
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (9) สิทธิ์แฟลชหมดมาถึง helper เป็น flashAbsent = true → ผลเท่ากรณี (1)
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (10) pool ไม่มีกลุ่ม/กลุ่มหมดเวลา → null; pool มีกลุ่มเปิด → ผ่าน; both ไม่มี pool → ผ่าน; โหมดอื่น → null
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (11) campaigns ว่าง/ไม่มี → null
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > (12) discount null, value 0, fixed ≥ ราคา → null
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > groupCampaignsByProduct คงลำดับ API และข้ามแคมเปญที่ไม่มีสินค้า
+ ✓ src/gb-n12-card-group-price.test.ts > AC-592 cardGroupPrice (กฎ 65 a–c) > groupProgress ผลเดิม (ใช้ตาราง GROUP_TARGET_UNIT)
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > (9) flashRemainingText (กฎ 58c) > ปกติ
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > (9) flashRemainingText (กฎ 58c) > sold out
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > (9) flashRemainingText (กฎ 58c) > ไม่ show_remaining
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > (9) flashRemainingText (กฎ 58c) > remaining_units null
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > (9) flashRemainingText (กฎ 58c) > เหลือ 0 แต่ยังไม่ sold out
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-662 หัวการ์ดแคมเปญหน้าแรก: FlashCampaignCard ใน CardFlashPricesProvider ของจริง (กฎ 58a, b, d, e, f) > (1) ก่อน resolve → ค่าจาก server เหลือ 5 ชิ้น (class เดิม); (8) เรียก action 1 ครั้ง
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (1) CardFlashView (กฎ 56a) > entry สิทธิ์หมดจาก cardFlashPrices → HTML เท่ากับ fallback อย่างเดียว
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (1) CardFlashView (กฎ 56a) > ราคาแฟลชที่ยังซื้อได้ → flash-price เหมือนเดิม
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (3) FlashCampaignCard หน้าแรก (กฎ 57c, d, g, i) > แคมเปญ sold out → ไม่มีป้ายระดับแคมเปญ; ทุกชิ้นราคาแฟลช muted + สิทธิ์หมดแล้ว, จางเฉพาะรูป, ลิงก์ไม่ถูกปิด
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (3) FlashCampaignCard หน้าแรก (กฎ 57c, d, g, i) > แคมเปญยังขาย → ไม่มีสิทธิ์หมดแล้ว/data-quota-full, flash-price สี primary, มีนับถอยหลัง
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > 30 variant (2 ชุด) สำเร็จทั้งสอง → complete: true และมีทุก variant
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > ชุดที่ 2 reject → complete: false และ data มี variant ของชุดแรก
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > [] → ไม่เรียก fetch, { data: null, complete: true }
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > getActiveFlashSales คืนผลเท่าเดิม: ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → null
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ทุกชุดสำเร็จ → ready: true + ราคาต่อสินค้า
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ล้มบางชุด → ready: false (ราคาของชุดที่สำเร็จยังอยู่)
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > ก่อน resolve → false; resolve complete: true → true
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-662 หัวการ์ดแคมเปญหน้าแรก: FlashCampaignCard ใน CardFlashPricesProvider ของจริง (กฎ 58a, b, d, e, f) > (2) ข้อมูลสด remaining_units: 2 → เหลือ 2 ชิ้น
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-662 หัวการ์ดแคมเปญหน้าแรก: FlashCampaignCard ใน CardFlashPricesProvider ของจริง (กฎ 58a, b, d, e, f) > (3) ข้อมูลสด sold out → ไม่มี flash-campaign-remaining และทุกชิ้น data-quota-full=true
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-662 หัวการ์ดแคมเปญหน้าแรก: FlashCampaignCard ใน CardFlashPricesProvider ของจริง (กฎ 58a, b, d, e, f) > (4) reject → เหลือ 5 ชิ้น ไม่มี unhandled rejection
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-662 หัวการ์ดแคมเปญหน้าแรก: FlashCampaignCard ใน CardFlashPricesProvider ของจริง (กฎ 58a, b, d, e, f) > (5) complete: false แต่ชุดที่สำเร็จมี F remaining_units: 3 → เหลือ 3 ชิ้น
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-662 หัวการ์ดแคมเปญหน้าแรก: FlashCampaignCard ใน CardFlashPricesProvider ของจริง (กฎ 58a, b, d, e, f) > (6) response ไม่มี F ใน flash_sales → เหลือ 5 ชิ้น
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-662 หัวการ์ดแคมเปญหน้าแรก: FlashCampaignCard ใน CardFlashPricesProvider ของจริง (กฎ 58a, b, d, e, f) > (7) show_remaining: false → ไม่มี flash-campaign-remaining ทั้งก่อนและหลังข้อมูลสด
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > resolve complete: false → false (ราคาของชุดที่สำเร็จยังแสดง)
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > reject TypeError("Failed to fetch") → false และไม่มี unhandled rejection
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > variantIdsByProduct = {} → true โดยไม่เรียก action
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > เปลี่ยน key → ไม่คืน ready/prices ของ key ก่อนหน้า
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่ ready → false; ready + มีราคา → false; ready + sold_out → true; ready + ไม่มี key → true; ไม่ ready + sold_out → false
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่มี export ชื่อเดิม flashConfirmedAbsent (ไม่คง alias)
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 ProductPreview ทาง server (กฎ 65 d–e) > มีแคมเปญ + flashReady + ไม่มี flashPrice → ป้าย/ราคากลุ่ม/เป้าหมาย ไม่มี price
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > ProductPreview ใน CardFlashPricesProvider + action ตอบแคมเปญ sold out (complete) → price, ไม่มี flash-*
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 ProductPreview ทาง server (กฎ 65 d–e) > flashReady = false / ไม่ส่ง flashReady / มี flashPrice → ไม่มี testid กลุ่ม และ markup ราคาเท่าการ์ดเดิม
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 ProductPreview ทาง server (กฎ 65 d–e) > ไม่ส่ง groupCampaigns → HTML เท่าการ์ดเดิม
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > PaginatedProducts > ready = false → ไม่มีป้าย; listActiveGroupBuyCampaigns 1 ครั้ง
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-664 หน้า ดูทั้งหมด: FlashCampaignTemplate + PaginatedProducts ของจริง (กฎ 58g) > cache บอก 5 + ข้อมูลสดบอก 2 → เหลือ 2 ชิ้น ก่อน grid; หัวหน้าไม่มี เหลือ; getCardFlashPrices 1 ครั้ง
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-664 หน้า ดูทั้งหมด: FlashCampaignTemplate + PaginatedProducts ของจริง (กฎ 58g) > ข้อมูลสด sold out → ไม่มี flash-campaign-page-remaining และการ์ด data-quota-full=true
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-664 หน้า ดูทั้งหมด: FlashCampaignTemplate + PaginatedProducts ของจริง (กฎ 58g) > sales ไม่มี F → เหลือ 5 ชิ้น (ค่าจาก cache)
+ ✓ src/fs-n6-campaign-remaining-live.test.tsx > AC-664 หน้า ดูทั้งหมด: FlashCampaignTemplate + PaginatedProducts ของจริง (กฎ 58g) > PaginatedProducts ไม่มี flashCampaignId → ไม่มี flash-campaign-page-remaining
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > PaginatedProducts > ready = true ไม่มีแฟลช → P1 มีป้าย, P2 การ์ดเดิม
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > PaginatedProducts > P1 มีราคาแฟลช → ไม่มีป้าย มี flash-price
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > PaginatedProducts > สิทธิ์แฟลชหมด (getCardFlashPrices ของจริง) → P1 ป้าย + ฿531 ไม่มี flash-price; P2 ราคาปกติ ไม่มี testid กลุ่ม/flash-*
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > SearchPage > ready = false → ไม่มีป้าย; listActiveGroupBuyCampaigns 1 ครั้ง
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > SearchPage > ready = true ไม่มีแฟลช → P1 มีป้าย, P2 การ์ดเดิม
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > SearchPage > P1 มีราคาแฟลช → ไม่มีป้าย มี flash-price
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > SearchPage > สิทธิ์แฟลชหมด (getCardFlashPrices ของจริง) → P1 ป้าย + ฿531 ไม่มี flash-price; P2 ราคาปกติ ไม่มี testid กลุ่ม/flash-*
+ ✓ src/gb-n12-card-group-price.test.ts > AC-593 หน้า PaginatedProducts และ SearchPage ของจริง (กฎ 65 f) > PaginatedProducts ที่มี flashCampaignId → ไม่เรียก listActiveGroupBuyCampaigns, ไม่มีป้าย, P1 แฟลชจาง + สิทธิ์หมดแล้ว
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (4) หน้า ดูทั้งหมด: FlashCampaignTemplate + PaginatedProducts ของจริง (กฎ 57c, d, f, i) > แคมเปญ sold out → ไม่มี flash-campaign-page-sold-out; การ์ดจาง + ราคาแฟลช + สิทธิ์หมดแล้ว, ลิงก์ไม่ถูกปิด
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (4) หน้า ดูทั้งหมด: FlashCampaignTemplate + PaginatedProducts ของจริง (กฎ 57c, d, f, i) > แคมเปญยังขาย → ราคาแฟลชสี primary ไม่มี data-quota-full
+ ✓ src/fs-n5-campaign-quota-full.test.tsx > (4) หน้า ดูทั้งหมด: FlashCampaignTemplate + PaginatedProducts ของจริง (กฎ 57c, d, f, i) > ProductPreview ไม่ส่ง flashCampaignId → markup เดิม (ราคาปกติตาม FS-N4, ไม่มี wrapper รูป/data-quota-full)
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > StoreHits ด้วยข้อมูลเดียวกัน → ผลเดียวกัน
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (3) flashPriceAbsent กับข้อมูลจริงของกรณีสิทธิ์หมด (กฎ 56a, AC-590 (4)) > ready + entry จาก cardFlashPrices(sold out) → true; ไม่ ready → false
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (1)(5) มีการ์ดแฟลช: ก่อน ready ไม่มีการ์ดกลุ่ม; complete → G1 และ G3 (สิทธิ์หมด) แสดง G2 (มีราคาแฟลช) ไม่แสดง; action ครั้งเดียว
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (2) complete: false → ไม่มีการ์ดกลุ่มเลย (รวม G3)
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (2) action reject → ไม่มีการ์ดกลุ่ม และไม่มี unhandled rejection
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + G2 อย่างเดียว → ไม่มี home-campaigns ทั้งก่อนและหลัง resolve
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + G1 อย่างเดียว → ก่อน resolve ไม่มี home-campaigns หลัง resolve มีพร้อมการ์ด
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + G3 อย่างเดียว → ก่อน resolve ไม่มี home-campaigns หลัง resolve มีพร้อมการ์ด
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (3) ไม่มีแฟลช + ข้อมูลไม่ ready → ไม่มี home-campaigns
+ ✓ src/gb-n14-group-card-flash.test.tsx > GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598) > (4) แคมเปญที่ product = null → การ์ด render ทันทีโดยไม่รอแฟลช
+ Test Files  9 passed (9)
+      Tests  113 passed (113)
+
+## unit storefront ทั้งชุด: Test Files 254 passed (254), Tests 3564 passed (3564) (ก่อนเพิ่ม regex REMAINING; หลังแก้ไฟล์ใหม่ยังผ่าน 16/16)
+
+## e2e (prod build, workers=1, backend :9236 / storefront :8236) — ไฟล์ใหม่ + ทุก spec ที่อ้างหน้าแรก/flash-sales/testid flash-*
+จำนวน test ต่อไฟล์:
+   1 e2e/core-26-cart-dropdown-total.spec.ts:150:5
+   1 e2e/core-26-cart-dropdown-total.spec.ts:207:5
+   1 e2e/flash-sale-fs13.spec.ts:134:5
+   1 e2e/flash-sale-fs13.spec.ts:146:5
+   1 e2e/flash-sale-fs13.spec.ts:163:5
+   1 e2e/flash-sale-fs14.spec.ts:165:5
+   1 e2e/flash-sale-fs14.spec.ts:188:5
+   1 e2e/flash-sale-fs14.spec.ts:203:5
+   1 e2e/flash-sale-fs14.spec.ts:260:5
+   1 e2e/flash-sale-fs14.spec.ts:294:5
+   1 e2e/flash-sale-fs15.spec.ts:125:5
+   1 e2e/flash-sale-fs15.spec.ts:152:5
+   1 e2e/flash-sale-fs15.spec.ts:169:5
+   1 e2e/flash-sale-fs15.spec.ts:201:5
+   1 e2e/flash-sale-fs16.spec.ts:142:5
+   1 e2e/flash-sale-fs16.spec.ts:157:5
+   1 e2e/flash-sale-fs16.spec.ts:180:5
+   1 e2e/flash-sale-fs19.spec.ts:129:5
+   1 e2e/flash-sale-fs19.spec.ts:171:5
+   1 e2e/flash-sale-fs19.spec.ts:194:5
+   1 e2e/flash-sale-storefront.spec.ts:184:5
+   1 e2e/flash-sale-storefront.spec.ts:213:5
+   1 e2e/flash-sale-storefront.spec.ts:248:5
+   1 e2e/flash-sale-storefront.spec.ts:291:5
+   1 e2e/fs-21-customer-limit.spec.ts:125:5
+   1 e2e/fs-21-customer-limit.spec.ts:155:5
+   1 e2e/fs-21-customer-limit.spec.ts:181:5
+   1 e2e/fs-23-pdp-cart-aware-limit.spec.ts:115:5
+   1 e2e/fs-23-pdp-cart-aware-limit.spec.ts:129:5
+   2 e2e/fs-33-pdp-regular-price.spec.ts:152:7
+   2 e2e/fs-33-pdp-regular-price.spec.ts:174:7
+   2 e2e/fs-33-pdp-regular-price.spec.ts:216:7
+   2 e2e/fs-33-pdp-regular-price.spec.ts:90:7
+   1 e2e/fs-34-split-rows.spec.ts:152:5
+   1 e2e/fs-34-split-rows.spec.ts:190:5
+   2 e2e/fs-34-split-rows.spec.ts:95:7
+   1 e2e/fs-35-flash-allocation-changed.spec.ts:143:5
+   1 e2e/fs-35-flash-allocation-changed.spec.ts:82:5
+   1 e2e/fs-38-cart-reprice-retry.spec.ts:52:5
+   1 e2e/fs-43-flash-campaign-page.spec.ts:110:5
+   1 e2e/fs-43-flash-campaign-page.spec.ts:138:5
+   1 e2e/fs-43-flash-campaign-page.spec.ts:157:5
+   1 e2e/fs-43-flash-campaign-page.spec.ts:182:5
+   1 e2e/fs-44-flash-campaign-card.spec.ts:101:5
+   1 e2e/fs-44-flash-campaign-card.spec.ts:159:5
+   1 e2e/fs-44-flash-campaign-card.spec.ts:201:5
+   1 e2e/fs-n2-store-action-error.spec.ts:126:5
+   1 e2e/fs-n3-related-flash.spec.ts:67:5
+   2 e2e/fs-n4-card-sold-out-regular-price.spec.ts:104:7
+   1 e2e/fs-n4-card-sold-out-regular-price.spec.ts:96:5
+   1 e2e/fs-n5-campaign-quota-full.spec.ts:234:5
+   1 e2e/fs-n5-campaign-quota-full.spec.ts:244:5
+   1 e2e/fs-n6-campaign-remaining-live.spec.ts:165:5
+   1 e2e/fs-n6-campaign-remaining-live.spec.ts:234:5
+   2 e2e/gb-n12-card-group-price.spec.ts:249:7
+   1 e2e/gb-n12-card-group-price.spec.ts:278:5
+   2 e2e/gb-n14-group-card-flash.spec.ts:123:7
+   1 e2e/gb-n14-group-card-flash.spec.ts:145:5
+   1 e2e/gb-n14-group-card-flash.spec.ts:152:5
+   1 e2e/group-buy-home-campaigns.spec.ts:176:5
+   1 e2e/group-buy-home-campaigns.spec.ts:210:5
+   1 e2e/group-buy-home-campaigns.spec.ts:238:5
+   1 e2e/group-buy-home-campaigns.spec.ts:248:5
+   1 e2e/group-buy-home-campaigns.spec.ts:258:5
+   1 e2e/sfui-21e-action-errors.spec.ts:170:5
+   1 e2e/sfui-21e-action-errors.spec.ts:202:5
+   1 e2e/sfui-21e-action-errors.spec.ts:223:5
+   1 e2e/sfui-21e-action-errors.spec.ts:45:5
+   1 e2e/sfui-21e-action-errors.spec.ts:78:5
+   1 e2e/sfui-25a-manual-findings.spec.ts:115:5
+   1 e2e/sfui-25a-manual-findings.spec.ts:33:5
+   1 e2e/sfui-25a-manual-findings.spec.ts:62:5
+   1 e2e/sfui-25a-manual-findings.spec.ts:87:5
+   1 e2e/sfui-9b-font.spec.ts:130:7
+   1 e2e/sfui-9b-font.spec.ts:51:5
+   1 e2e/sfui-9b-font.spec.ts:95:5
+  1 skipped
+  83 passed (13.4m)
+(skipped 1 = fs-38-cart-reprice-retry ที่ต้องใช้ Stripe จริง — ในเครื่องไม่มี key (ห้าม source ~/.zshrc) รอ CI)
+
+## lint / typecheck
+pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน
+
+## หลัง merge origin/develop (รวม train #1114 GB-N13/N15/N22) — build ใหม่
+- unit ทั้งชุด: Test Files 256 passed (256), Tests 3581 passed (3581) · typecheck ผ่าน
+- e2e (workers=1): fs-n6-campaign-remaining-live, fs-44-flash-campaign-card, fs-n5-campaign-quota-full, flash-sale-fs14,
+  group-buy-home-campaigns, gb-n14-group-card-flash, fs-43-flash-campaign-page, gb-n12-card-group-price, gb-n13-static-card-group-price
+  → 30 passed, 1 failed + 1 did not run (gb-n12 1280px category: รูป lazy ไม่ complete ภายใน 5 วิ ในเครื่อง — หน้า category ไม่ผ่านโค้ดของ FS-N6
+  เพราะไม่มี flashCampaignId) → รัน gb-n12 ซ้ำทั้งไฟล์: 3 passed
+
+## หลังแก้ตาม review #1117 (count test + ถ้อยคำกฎ 58g)
+- e2e fs-n6-campaign-remaining-live.spec.ts --repeat-each=3 (workers=1, prod build): 6 passed (3.6m)
+
+## แก้ตาม CI #1117 head 0b08d206 (กฎ 119 spec 09 — ห้าม networkidle นอก allow-list)
+- test (5) ไม่รอ networkidle แล้ว: นับ request server action ที่ส่ง variant ของ F (isServerAction ของ e2e/support/server-action.ts)
+  แล้ว expect.poll จนได้ ≥ 1 + rail และทุก server action ที่ยิงแล้วตอบครบ (requestfinished/requestfailed) ก่อน assert = 1 + rail, action id เดียว
+- pnpm --filter storefront test:e2e:unit: 431 passed (รวม sfui-n5-networkidle AC-501)
+- e2e fs-n6-campaign-remaining-live.spec.ts --repeat-each=3 (workers=1, prod build): 6 passed (3.5m)

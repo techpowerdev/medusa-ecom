@@ -2,6 +2,7 @@ import { Route } from "@playwright/test"
 
 import { CART_EDIT_PAID_MESSAGE } from "../src/lib/util/checkout-error"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { closeDiscountDialog, openDiscountDialog } from "./support/discount"
 import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, createCustomer, ok, publishableKey, signInAs } from "./support/medusa"
 import { createPromotion } from "./support/promotion"
 import { isPlaceOrderBody, isServerAction } from "./support/server-action"
@@ -59,8 +60,10 @@ test("AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โ
       await fillCard(page, "4242424242424242")
       await continueToReview(page)
       total = (await ok(await request.get(`${BACKEND_URL}/store/carts/${cartId}?fields=id,total`, { headers: store }), "cart")).cart.total
-      await page.getByTestId("add-discount-button").click()
+      await openDiscountDialog(page)
       await page.getByTestId("discount-input").fill(promo.code)
+      // CORE-N35 (spec 01 กฎข้อ 217h): dialog แบบ modal บังปุ่มยืนยันคำสั่งซื้อ — ปิดก่อน (ค่าที่พิมพ์ยังอยู่)
+      await closeDiscountDialog(page)
     })
 
     // placeOrder(cartId, undefined, cc) หลัง PI succeeded — abort ที่ browser ให้ webhook เป็นทางเดียวที่ complete cart
@@ -83,6 +86,8 @@ test("AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โ
 
     await step("ใส่โค้ดระหว่างรอ webhook → promotion-error ข้อความไทยของกฎข้อ 30d", async () => {
       const applied = page.waitForResponse((r) => isServerAction(r.request(), (body) => body.includes(promo.code)))
+      await openDiscountDialog(page)
+      await expect(page.getByTestId("discount-input")).toHaveValue(promo.code)
       await page.getByTestId("discount-apply-button").click()
       await applied
       const error = page.getByTestId("promotion-error")
@@ -134,7 +139,7 @@ test("PI ยังไม่จ่าย + โค้ดใช้ไม่ได�
   const image = await page.getByTestId("promptpay-qr").getAttribute("src")
 
   const applied = page.waitForResponse((r) => isServerAction(r.request(), (body) => body.includes("PAY28NOPE")))
-  await page.getByTestId("add-discount-button").click()
+  await openDiscountDialog(page)
   await page.getByTestId("discount-input").fill(`PAY28NOPE${Date.now()}`)
   await page.getByTestId("discount-apply-button").click()
   await applied

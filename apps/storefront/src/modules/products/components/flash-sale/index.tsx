@@ -8,6 +8,7 @@ import {
   type CardFlash,
   type CardFlashState,
   type FlashOffer,
+  type FlashSale as FlashSaleData,
   type FlashVariantPrice,
   campaignCardPrice,
   cardFlashPrices,
@@ -15,6 +16,7 @@ import {
   FLASH_ITEM_QUOTA_FULL_TEXT,
   flashNoRightsText,
   flashOfferForVariant,
+  flashSalesById,
 } from "@lib/util/flash-sale"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
@@ -110,6 +112,7 @@ const isServer = () => false
  * FS-N3 (กฎข้อ 55d): คืน `CardFlashState` — `ready` เฉพาะเมื่อ response ของ key ปัจจุบันตอบแล้วและ `complete`;
  * ยังไม่ตอบ/`complete = false`/action reject → `ready = false` (ราคาของชุดที่สำเร็จยังแสดง; reject → ไม่มีราคา, ไม่มี unhandled rejection)
  * ไม่คืนข้อมูลของ key ก่อนหน้า; ไม่มีสินค้า → `{ ready: true, prices: {} }` ไม่ยิง server action เปล่า
+ * FS-N6 (กฎข้อ 58a): `sales` = `flash_sales` ของ response เดิม (รวม `complete = false`) — reject/ยังไม่ตอบ → {}
  */
 export function useCardFlashPrices(
   regionId: string,
@@ -130,6 +133,7 @@ export function useCardFlashPrices(
         (res): CardFlashState => ({
           ready: res.complete,
           prices: cardFlashPrices(res.data, byProduct, Date.now()),
+          sales: flashSalesById(res.data),
         })
       )
       .catch((): CardFlashState => NOT_READY)
@@ -145,8 +149,8 @@ export function useCardFlashPrices(
   return answer?.key === requestKey ? answer.state : NOT_READY
 }
 
-const NOT_READY: CardFlashState = { ready: false, prices: {} }
-const NO_PRODUCTS: CardFlashState = { ready: true, prices: {} }
+const NOT_READY: CardFlashState = { ready: false, prices: {}, sales: {} }
+const NO_PRODUCTS: CardFlashState = { ready: true, prices: {}, sales: {} }
 
 const CardFlashPricesContext = createContext<CardFlashState>(NOT_READY)
 
@@ -171,6 +175,11 @@ export function CardFlashPricesProvider({
 /** FS-44 (spec 03 กฎข้อ 49c): ข้อมูล flash ของสินค้าจาก `CardFlashPricesProvider` ที่ใกล้ที่สุด — ยังไม่ได้ข้อมูล/ไม่อยู่ในแคมเปญ → undefined */
 export function useCardFlashPrice(productId: string): CardFlash | undefined {
   return useContext(CardFlashPricesContext).prices[productId]
+}
+
+/** FS-N6 (กฎข้อ 58b): ข้อมูลแคมเปญสดจาก response ของ `CardFlashPricesProvider` ที่ใกล้ที่สุด — ยังไม่ได้ข้อมูล/ไม่มีแคมเปญนี้ → undefined */
+export function useCardFlashSale(campaignId: string): FlashSaleData | undefined {
+  return useContext(CardFlashPricesContext).sales[campaignId]
 }
 
 /** FS-N3 (กฎข้อ 55d): ข้อมูล flash ของ `CardFlashPricesProvider` ที่ใกล้ที่สุดพร้อมหรือยัง — ไม่มี Provider → false */

@@ -1,6 +1,7 @@
 import { Locator, Page } from "@playwright/test"
 
 import { expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import { addAddresses } from "./support/group-buy"
 import { STOREFRONT_COUNTRY as CC, adminHeaders, createCustomer, publishableKey, signInAs } from "./support/medusa"
 import { addToCartFromPdp } from "./support/server-action"
@@ -126,7 +127,7 @@ for (const viewport of [
         ["billing-first-name-input", "billing-last-name-input", "billing-address-input", "billing-address-2-input", "billing-city-input", "billing-province-input", "billing-postal-input", "billing-phone-input"],
         "checkout billing"
       )
-      await page.getByTestId("add-discount-button").click()
+      await openDiscountDialog(page)
       // แถวโค้ดส่วนลด (ช่อง + ปุ่มใช้โค้ด) — กล่องของช่องใน shim (SFUI-5c) ครออีกชั้น จึงวัดที่แถวที่ครอบทั้งคู่
       const row = await page.getByTestId("discount-input").evaluate((el) => getComputedStyle(el.closest('[data-slot="field"]')!.parentElement!.parentElement!).columnGap)
       expect.soft(row, "discount row column-gap").toBe("16px")

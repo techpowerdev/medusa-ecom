@@ -2,6 +2,7 @@ import { APIRequestContext, APIResponse, BrowserContext, Page } from "@playwrigh
 
 import { FLASH_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { openDiscountDialog } from "./support/discount"
 import {
   STOREFRONT_COUNTRY as CC,
   Customer,
@@ -235,7 +236,7 @@ test("AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แ
 
   await step("AC-8 (g): ใส่ code → ส่วนลด flash หลุด (code ชนะ) และแสดงข้อความภาษาไทย", async () => {
     // ใส่ code ผ่านฟอร์มของ storefront (server action revalidate cart ให้)
-    await page.getByTestId("add-discount-button").click()
+    await openDiscountDialog(page)
     await page.getByTestId("discount-input").fill(code)
     await page.getByTestId("discount-apply-button").click()
     await expect(page.getByTestId("discount-code")).toContainText(code)
