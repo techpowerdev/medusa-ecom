@@ -170,6 +170,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - ห้ามเปิด/อ่าน/`cat`/`grep`/`head` ไฟล์ `.env*` จริงทุกรูปแบบ แม้กรองเหลือแค่ชื่อตัวแปร — ดูชื่อตัวแปรจาก `.env.template`/`medusa-config.ts` (รอบ 40 secret เคยหลุดเข้า log)
 - ห้าม `git stash` (stash ใช้ร่วมกันทุก worktree — เคยสลับงานระหว่าง builder สองตัว)
 - Playwright ระบุ path เต็มของไฟล์ test (`e2e/<file>.spec.ts`) — ชื่อสั้นเคยไป match ชื่อโฟลเดอร์ worktree แล้วรันทั้งชุด
+- local stack ที่ไม่มี Stripe key จริง: ตั้ง `STRIPE_API_KEY=sk_test_placeholder_<TASK>` (ค่าปลอม — คู่กับ `STRIPE_WEBHOOK_SECRET` ปลอมแบบ `ci.yml`) ก่อน `db:migrate` ไม่งั้น `db:migrate:search` ล้มและหน้า `/store` ว่าง (r73)
 - builder push ครั้งเดียวเมื่อพร้อมเปิด PR (ไม่ push ระหว่างทาง) และแก้ตาม review ให้ครบแล้ว push ครั้งเดียว — ทุก push รัน CI
   ชุดเต็มและ cancel run ก่อนหน้า
 - `develop` แดง (ตามนิยามด้านบน) → สั่ง builder ทุกตัวหยุด push จน hotfix merge (PR ที่ push ช่วงนั้นแดงเพราะ develop ไม่ใช่เพราะตัวเอง)
@@ -221,7 +222,7 @@ pnpm --filter storefront build && pnpm --filter storefront start
 - e2e: step ของ fixture `step` (`e2e/support/fixtures.ts`) ถ่าย screenshot ท้าย step แบบ best-effort (timeout 5 วิ, ถ่ายไม่ได้แนบ "(ไม่มีภาพ)", ไม่บัง error
   ของ body — OPS-N1, spec 07 กฎ 32) → step ที่จบด้วยการเปลี่ยนหน้า (`location.replace`/redirect) ไม่ค้างแล้ว แต่ภาพของ step นั้นอาจเป็น "(ไม่มีภาพ)"
   → ยังให้การรอ redirect อยู่ใน step ถัดไป (LINE-N2 flaky `line-6c`)
-- ก่อน push งานที่แก้หน้าใดของ storefront/admin ต้องรัน e2e **ทุก** spec ที่อ้างหน้านั้น (grep path/testid ใน `apps/storefront/e2e/`)
+- ก่อน push งานที่แก้หน้าใดของ storefront/admin ต้องรัน e2e **ทุก** spec ที่อ้างหน้านั้น (grep **ทั้ง path ของหน้า เช่น `account/orders` และ testid** ใน `apps/storefront/e2e/` — r73 #1082 CI แดงเพราะ grep แค่ testid จึงไม่ได้รัน `sfui-19-button-size` ที่อ้างแค่ path)
   ไม่ใช่แค่ spec ของ task (CORE-85: AC-48 ของ `thai-ui-cart-order` ล้มใน CI)
 - e2e ที่ assert ข้อความ error ต้องสร้างค่าที่คาดจาก code จริง และ assert ว่าไม่เท่ากับข้อความ fallback (CORE-83 D1)
 - unit ที่ mock component UI ทั้งก้อน (เช่น `RadioGroup` — เดิม headless UI, ตอนนี้ Radix ผ่าน shadcn) พลาด bug จริงได้ (`disabled={false}` ทับค่าของกลุ่ม — PAY-16 #541)

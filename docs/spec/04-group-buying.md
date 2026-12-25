@@ -1331,7 +1331,7 @@ Out of scope: refine ของกฎข้อ 46 เมื่อ `max_units_per_
 none
 
 ## Follow-up r73 — คำสั่งซื้อกลุ่มที่จ่ายแล้วแสดงซ้ำในหน้า orders (2026-12-25 — owner เลือก "อยู่ในรายการปกติ")
-Status: draft · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 62 · AC-579–580 (566–575 = spec 01, 576 = spec 09, 577–578 = spec 06; 520–531 = feature)
+Status: done (☑ GB-N10 #1079 — ปิด r73 2026-12-25) · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 62 · AC-579–580 (566–575 = spec 01, 576 = spec 09, 577–578 = spec 06; 520–531 = feature)
 Goal (owner's words — ผ่าน session หลัก): ออเดอร์กลุ่มที่จ่ายแล้วแสดงซ้ำ → ให้อยู่ในรายการปกติ (ส่วนซื้อกลุ่มเหลือเฉพาะที่ยังรอผล/รอจ่าย) + ป้าย "ซื้อกลุ่ม" ในการ์ดของรายการปกติ
 Out of scope: GB-8 (`GET /store/customers/me/group-buy/memberships`) ฝั่ง backend — กรองที่ storefront · หน้า order detail
 
@@ -1374,7 +1374,7 @@ none
 ### Test plan / Tasks (r73 — spec 04)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| GB-N10 | ☑ ซ่อน membership ที่จ่ายและแปลงแล้วจากส่วนซื้อกลุ่ม + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎข้อ 63) | `lib/util/group-buy-orders.ts`, `modules/group-buy/components/account-group-orders/index.tsx`, `modules/account/components/order-card/index.tsx`, `e2e/group-buy-account-orders.spec.ts`, `e2e/sfui-19-button-size.spec.ts`, `e2e/support/sfui-baseline.json`, unit + e2e ใหม่ | ~40 + ~150 test | AC-579–580 | PR เอกสาร r73, **CORE-N20** (`order-card/index.tsx` ร่วม) | ✓ (390/1280) |
+| GB-N10 | ☑ #1079 ซ่อน membership ที่จ่ายและแปลงแล้วจากส่วนซื้อกลุ่ม + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎข้อ 63) | `lib/util/group-buy-orders.ts`, `modules/group-buy/components/account-group-orders/index.tsx`, `modules/account/components/order-card/index.tsx`, `e2e/group-buy-account-orders.spec.ts`, `e2e/sfui-19-button-size.spec.ts`, `e2e/support/sfui-baseline.json`, unit + e2e ใหม่ | ~40 + ~150 test | AC-579–580 | PR เอกสาร r73, **CORE-N20** (`order-card/index.tsx` ร่วม) | ✓ (390/1280) |
 
 closure `refund_email`: `src/lib/*` → CI รัน pay-19 · × feature: ไม่แตะ · evidence `docs/evidence/r73/GB-N10/`
 
@@ -1385,7 +1385,7 @@ closure `refund_email`: `src/lib/*` → CI รัน pay-19 · × feature: ไ�
   **owner ตอบ 2026-12-25 = (ก)** แสดงตามเดิม
 
 ## Follow-up r73 — แถวคำสั่งซื้อแบบกลุ่มแสดงชื่อและรูปสินค้า (2026-12-25 — owner อนุมัติ)
-Status: accepted (owner อนุมัติ 2026-12-25 — Q-R73-4 = ก, ADR-016 ภาคผนวก accepted) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 63 · AC-586–587 (584–585, 588–589 = spec 01 CORE-N27/N28)
+Status: done (☑ GB-N11 #1084 — ปิด r73 2026-12-25; owner อนุมัติ 2026-12-25 — Q-R73-4 = ก, ADR-016 ภาคผนวก accepted) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 63 · AC-586–587 (584–585, 588–589 = spec 01 CORE-N27/N28)
 Goal (owner's words — ผ่าน session หลัก): แถวในส่วน "คำสั่งซื้อแบบกลุ่ม" ไม่มีชื่อหรือรูปสินค้า (มีแค่ชื่อแคมเปญ เช่น `GB-7a2 1798157942627`) → แสดงชื่อสินค้าและรูปเล็กของแต่ละแถว ให้สม่ำเสมอกับการ์ดคำสั่งซื้อปกติ
 Out of scope: หน้าชำระเงิน `/account/orders/:id/pay` และ route รายตัว (`group-buy/orders/:order_id` คืน items อยู่แล้ว) · หน้ากลุ่ม `/g/*` · เปลี่ยนชื่อแคมเปญ
 
@@ -1425,7 +1425,8 @@ none
   `title` = ชื่อสินค้าของ variant แคมเปญ, `quantity` = `units`; สินค้าที่ตั้ง `thumbnail` ก่อน join → `thumbnail` = URL นั้น (ไม่มี → `null`); test allow-list GB-22 (`:220-229`) เปลี่ยนเป็น
   `[...เดิม, "items"]` (ล้มบน develop — ไม่มี `items`); test อื่นในไฟล์ผ่าน
 - ☑ AC-587 (GB-N11, กฎ 64 b–d) unit `lib/util/group-buy-orders.test.ts` (ต่อ): render `AccountGroupOrders` ที่ membership มี `order.items` 1 รายการ → ใน `group-order-card` มี `order-items-preview` + `item-title` = ชื่อ;
-  `order: null` หรือไม่มี `items` → ไม่มี `order-items-preview` และ `group-order-campaign` ยังอยู่ (ล้มบน develop); e2e `e2e/gb-n11-group-order-product.spec.ts`
+  (ล้มบน develop) · `order: null` หรือไม่มี `items` → ไม่มี `order-items-preview` และ `group-order-campaign` ยังอยู่ (regression — เคสนี้ผ่านบน develop อยู่แล้ว
+  เคสที่พิสูจน์ AC คือ "มี items" — แก้ถ้อยคำตอนปิด r73 ตาม nit review #1084); e2e `e2e/gb-n11-group-order-product.spec.ts`
   (`evidenceTarget` `{ feature: "r73", taskId: "GB-N11" }`; สินค้าของ test เองที่มี `thumbnail` — ขยาย `stockedProduct` (`e2e/support/group-buy.ts:311`) ด้วย option `thumbnail` แล้ว `groupBuyOrder(request, false, handle)`):
   `/th/account/orders` ที่ **390×844 และ 1280×800** → แถวของ order นั้นมี `item-title` = ชื่อสินค้า, `order-item-thumbnail` กว้าง = สูง = 64 (±0.5) มี `img`, 390 ไม่ล้นจอ (`scrollWidth ≤ innerWidth`);
   ลบสินค้าใน `finally` (`deleteAllThenExpectOk`); e2e เดิมที่อ้าง `group-order-card`/`group-orders` ผ่าน (grep — อย่างน้อย `group-buy-account-orders`, `group-buy-ui-polish`, `gb-n10-paid-group-order-once`,
@@ -1447,7 +1448,7 @@ qa (owner ขอภาพก่อน/หลัง): `docs/evidence/r73/GB-N11/`
 ### Tasks (r73 — GB-N11)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| GB-N11 | ☑ GB-8 คืน `order.items` (id/title/thumbnail/quantity) + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้าด้วย `OrderItemsPreview` (กฎ 64) | `backend/src/api/store/customers/me/group-buy/memberships/route.ts`, `integration-tests/http/group-buy-store-memberships.spec.ts`, `storefront/src/lib/util/group-buy-orders.ts` (+ test), `modules/group-buy/components/account-group-orders/index.tsx`, `e2e/support/group-buy.ts` (`stockedProduct` option), e2e ใหม่ | ~30 + ~170 test | AC-586–587 | PR เอกสาร r73 นี้, **CORE-N27** (`OrderItemsPreview`) | ✓ (390/1280 ก่อน/หลัง) |
+| GB-N11 | ☑ #1084 GB-8 คืน `order.items` (id/title/thumbnail/quantity) + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้าด้วย `OrderItemsPreview` (กฎ 64) | `backend/src/api/store/customers/me/group-buy/memberships/route.ts`, `integration-tests/http/group-buy-store-memberships.spec.ts`, `storefront/src/lib/util/group-buy-orders.ts` (+ test), `modules/group-buy/components/account-group-orders/index.tsx`, `e2e/support/group-buy.ts` (`stockedProduct` option), e2e ใหม่ | ~30 + ~170 test | AC-586–587 | PR เอกสาร r73 นี้, **CORE-N27** (`OrderItemsPreview`) | ✓ (390/1280 ก่อน/หลัง) |
 
 closure: แตะ backend + `src/lib/*` storefront → CI รัน `backend-tests` + pay-19 · × feature: ไม่แตะ · evidence `docs/evidence/r73/GB-N11/`
 
