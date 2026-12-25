@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test"
 
 import { deleteAllThenExpectOk } from "./support/cleanup"
-import { openDiscountDialog } from "./support/discount"
+import { applyDiscountCode, openDiscountDialog } from "./support/discount"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 import {
@@ -17,8 +17,9 @@ import {
 import { isServerAction, waitForServerAction } from "./support/server-action"
 import { expectThai } from "./support/thai-text"
 
-// CORE-N33 (spec 01 กฎข้อ 215c–d, AC-649): ตะกร้ามีสินค้าราคาแฟลช → การ์ด "ใช้โค้ด" ต้องยืนยันใน AlertDialog ก่อน
-// (ราคาแฟลชหลุดเมื่อมีโค้ด — ADR-009 "code ชนะ"); ฟอร์มพิมพ์โค้ดเองไม่มี dialog
+// CORE-N33 (spec 01 กฎข้อ 215c–d) + CORE-N36 (กฎข้อ 218, AC-660 แทน AC-649): ตะกร้ามีสินค้าราคาแฟลช → การ์ด "ใช้โค้ด"
+// ต้องยืนยันก่อนที่ "หน้ายืนยัน" ในกล่อง `discount-dialog` เดิม (ไม่ซ้อน AlertDialog — ราคาแฟลชหลุดเมื่อมีโค้ด ADR-009 "code ชนะ");
+// ฟอร์มพิมพ์โค้ดเองไม่มีหน้ายืนยัน
 // fixture แฟลชของ spec 03 (`support/flash-sale` — สินค้า/แคมเปญเฉพาะ test, ปิดแคมเปญเมื่อจบ); รายการโค้ด cache ~60 วินาที (ADR-017)
 test.use({ evidenceTarget: { feature: "r76", taskId: "CORE-N33" } })
 
@@ -68,7 +69,7 @@ async function clickAndWaitApply(page: Page, target: Locator) {
   await done
 }
 
-/** รอ animation เปิด/ปิดของ AlertDialog จบก่อนถ่ายภาพ evidence */
+/** รอ animation เปิด/ปิดของ dialog จบก่อนถ่ายภาพ evidence */
 const animationsDone = (page: Page) =>
   page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
 
@@ -81,7 +82,7 @@ async function waitForCard(page: Page, path: string, code: string) {
   }).toPass({ timeout: CACHE_WAIT_MS, intervals: [5_000] })
 }
 
-test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช้โค้ด; ยกเลิกไม่ส่ง; ยืนยันใส่โค้ด; ฟอร์มไม่มี dialog", async ({
+test("AC-660: แฟลช → หน้ายืนยันใน discount-dialog; ยกเลิกไม่ส่ง; คลิกนอกไม่ปิด; ยืนยันใส่โค้ด; ฟอร์มไม่มีหน้ายืนยัน", async ({
   page,
   context,
   request,
@@ -109,7 +110,7 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       if (r.method() === "POST" && /\/store\/carts\//.test(r.url())) applyRequests.push("store")
     })
 
-    await step("390: ตะกร้ามีสินค้าแฟลช → คลิก ใช้โค้ด → public-promo-confirm (ข้อความไทย)", async () => {
+    await step("390: ตะกร้ามีสินค้าแฟลช → คลิก ใช้โค้ด → public-promo-confirm ใน discount-dialog (ไม่มี alertdialog)", async () => {
       await page.setViewportSize({ width: 390, height: 844 })
       await waitForCard(page, `/${CC}/cart`, PUBTEN)
       await expect(subtotal(page)).toHaveAttribute("data-value", `${FLASH_PRICE}`)
@@ -118,9 +119,13 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       await evidence("01-cart-flash-before-390")
       await card(page, PUBTEN).getByTestId("public-promo-apply").click()
       const dialog = page.getByTestId("public-promo-confirm")
-      await expect(dialog).toBeVisible()
+      await expect(page.getByTestId("discount-dialog").getByTestId("public-promo-confirm")).toBeVisible()
+      await expect(page.locator('[role="alertdialog"]')).toHaveCount(0)
+      await expect(page.getByRole("dialog")).toHaveCount(1)
       await expect(dialog).toContainText("ใช้โค้ดแทนราคาแฟลช?")
       await expect(dialog).toContainText("สินค้าราคาแฟลชในตะกร้าจะกลับเป็นราคาปกติ เพราะใช้ร่วมกับโค้ดส่วนลดไม่ได้")
+      await expect(dialog).toContainText(PUBTEN)
+      await expect(page.getByTestId("public-promo-confirm-cancel")).toBeFocused()
       await expectThai(page, ["public-promo-confirm-apply", "public-promo-confirm-cancel"])
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -130,9 +135,12 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       await evidence("02-cart-flash-confirm-390")
     })
 
-    await step("ยกเลิก → dialog ปิด ไม่มี request ใส่โค้ด ราคายังเป็นราคาแฟลช", async () => {
+    await step("ยกเลิก → กลับหน้ารายการ ไม่มี request ใส่โค้ด ราคายังเป็นราคาแฟลช", async () => {
       await page.getByTestId("public-promo-confirm-cancel").click()
       await expect(page.getByTestId("public-promo-confirm")).toHaveCount(0)
+      // กฎข้อ 218b: กลับหน้ารายการในกล่องเดิม + focus ปุ่มการ์ดเดิม
+      await expect(page.getByTestId("discount-dialog")).toBeVisible()
+      await expect(card(page, PUBTEN).getByTestId("public-promo-apply")).toBeFocused()
       // เผื่อเวลาให้ request ที่ (ไม่ควร) เกิดออกไปก่อนนับ
       await page.waitForTimeout(1_000)
       expect(applyRequests, "ยกเลิกแล้วไม่มี request ใส่โค้ด").toEqual([])
@@ -147,6 +155,11 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       await expect(page.getByTestId("public-promo-confirm")).toBeVisible()
       await animationsDone(page)
       await evidence("04-cart-flash-confirm-1280")
+      // กฎข้อ 218b: คลิกนอกกล่อง (มุมซ้ายบนของ overlay) ที่หน้ายืนยัน → ยังเปิดที่หน้ายืนยัน
+      await page.mouse.click(5, 5)
+      await page.waitForTimeout(500)
+      await expect(page.getByTestId("discount-dialog").getByTestId("public-promo-confirm")).toBeVisible()
+      expect(applyRequests, "คลิกนอกกล่องแล้วไม่มี request ใส่โค้ด").toEqual([])
       await clickAndWaitApply(page, page.getByTestId("public-promo-confirm-apply"))
       await expect(page.getByTestId("public-promo-confirm")).toHaveCount(0)
       await expect(page.getByTestId("discount-row").filter({ hasText: PUBTEN })).toHaveCount(1)
@@ -157,7 +170,7 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       await evidence("05-cart-flash-code-applied-1280")
     })
 
-    await step("ลบโค้ด (ราคาแฟลชกลับ) แล้วพิมพ์ PUBTEN ในฟอร์มเอง → ใส่ได้โดยไม่มี dialog (กฎข้อ 215d)", async () => {
+    await step("ลบโค้ด (ราคาแฟลชกลับ) แล้วพิมพ์ PUBTEN ในฟอร์มเอง → ใส่ได้โดยไม่มีหน้ายืนยัน (กฎข้อ 215d)", async () => {
       await clickAndWaitApply(
         page,
         page.getByTestId("discount-row").filter({ hasText: PUBTEN }).getByTestId("remove-discount-button")
@@ -167,8 +180,9 @@ test("AC-649: แฟลช → AlertDialog ยืนยันก่อนใช�
       await page.reload()
       await openDiscountDialog(page)
       await expect(card(page, PUBTEN).getByTestId("public-promo-apply")).toBeEnabled()
-      await page.getByTestId("discount-input").fill(PUBTEN)
-      await clickAndWaitApply(page, page.getByTestId("discount-apply-button"))
+      // AC-658 helper: กรอก + ใช้โค้ด แล้วคืนเมื่อ dialog ปิด (สำเร็จ) — ไม่ผ่านหน้ายืนยัน
+      await applyDiscountCode(page, PUBTEN)
+      await expect(page.getByTestId("discount-dialog")).toHaveCount(0)
       await expect(page.getByTestId("discount-row").filter({ hasText: PUBTEN })).toHaveCount(1)
       await expect(page.getByTestId("public-promo-confirm")).toHaveCount(0)
       await expect(page.getByTestId("flash-not-combinable")).toBeVisible()

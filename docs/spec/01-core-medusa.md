@@ -5069,11 +5069,11 @@ none (storefront เท่านั้น — `DiscountCode` + test)
   `sfui-26g-discount-field-error` (D1 วัดช่อง/ปุ่มใน dialog ที่ 1280 และ 375), `thai-ui-checkout`, static `sfui-21-consistency.unit`; unit `src/core-28-promotion-error.test.ts`, `src/core-34-remove-promotion-error.test.ts`,
   `src/sfui-26g-discount-field-error.test.ts`, `src/core-n32-public-promo-list.test.ts` และของ CORE-N33 (`src/core-n33-*`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`) — ห้ามลบ assertion ของกฎเดิม
   (busy/error/ข้อความ) ได้แค่เพิ่มขั้นเปิด/ปิด dialog; `support/sfui-baseline.json` ไม่เปลี่ยน
-- ☐ AC-659 (CORE-N36, กฎ 218a–b) unit `src/core-n36-flash-confirm-in-dialog.test.tsx` (component จริง; `flashUnits { l1: 1 }`): เปิด dialog → กด `public-promo-apply` → ไม่มี `[role=alertdialog]` ใน document,
+- ☑ AC-659 (CORE-N36, กฎ 218a–b) unit `src/core-n36-flash-confirm-in-dialog.test.tsx` (component จริง; `flashUnits { l1: 1 }`): เปิด dialog → กด `public-promo-apply` → ไม่มี `[role=alertdialog]` ใน document,
   `discount-dialog` ชื่อที่อ่านได้ = "ใช้โค้ดแทนราคาแฟลช?", `public-promo-confirm` มีข้อความกฎ 215c, ไม่มี `discount-input`/`public-promo-list`/`discount-dialog-close`, focus = `public-promo-confirm-cancel`;
   ESC → กลับหน้ารายการ (dialog ยังเปิด), ไม่เรียก `applyPromotions`, focus = `public-promo-apply` ของการ์ดเดิม; เข้าหน้ายืนยันอีกครั้งแล้ว `pointerDown` บน overlay → dialog ยังเปิดที่หน้ายืนยัน;
   `public-promo-confirm-apply` → `applyPromotions` 1 ครั้งด้วยชุดเดิม + code
-- ☐ AC-660 (CORE-N36, กฎ 218c — แทน AC-649) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (ปรับไฟล์ของ CORE-N33): ตะกร้ามีสินค้าแฟลช → เปิด dialog → `public-promo-apply` → `public-promo-confirm` visible
+- ☑ AC-660 (CORE-N36, กฎ 218c — แทน AC-649) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (ปรับไฟล์ของ CORE-N33): ตะกร้ามีสินค้าแฟลช → เปิด dialog → `public-promo-apply` → `public-promo-confirm` visible
   ภายใน `discount-dialog` และ `[role=alertdialog]` = 0; ยกเลิก → ไม่มี request `POST /store/carts/*` (route spy) และราคาแถวยังเป็นราคาแฟลช; คลิกนอกกล่องที่หน้ายืนยัน → ยังเปิด;
   ยืนยัน → dialog ปิด, `discount-row` มี `PUBTEN`, `flash-not-combinable` visible; ฟอร์ม `discount-input` ใส่โค้ดโดยไม่มีหน้ายืนยัน (กฎ 215d)
 - ☐ AC-661 (CORE-N34, กฎ 219 — แทน AC-653 และส่วนตำแหน่งของ AC-652) e2e `e2e/core-n34-promo-link.spec.ts`: (1) ไม่ login เปิดลิงก์ → `pending-promo-notice` อยู่ใน `cart-container` และไม่อยู่ใน `cart-summary-column`;
