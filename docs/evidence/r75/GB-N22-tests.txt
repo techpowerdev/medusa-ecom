@@ -1,0 +1,26 @@
+GB-N22 — ผล test (spec 04 กฎ 75, AC-617) · 2026-12-26 · ฐาน origin/develop c61b9700
+
+## Red (ก่อนแก้โค้ด — บน develop)
+vitest src/gb-n12-card-group-price.test.ts → 1 failed / 25 passed
+  ✘ AC-617 (กฎ 75) แคมเปญ sold_out ถูกข้าม: [A sold_out, B ผ่าน] → expected 'gbc_b', received 'gbc_a'
+e2e e2e/gb-n12-card-group-price.spec.ts (โค้ด cardGroupPrice เดิม) 390px / 1280px → failed
+  ✘ card P7 (แคมเปญ max_total_orders 1 ที่ join ครบ, API ตอบ sold_out: true) ไม่มี testid price — ยังแสดงป้าย "ซื้อแบบกลุ่ม -10%" ฿531
+  → docs/evidence/r75/GB-N22/before-category-{390,1280}.png
+
+## Green — unit (AC-617)
+vitest src/gb-n12-card-group-price.test.ts → 26 passed / 26
+  ✓ AC-617 (กฎ 75) แคมเปญ sold_out ถูกข้าม: [A sold_out, B ผ่าน] → B; [A sold_out] → null; ไม่มี field (backend เก่า) → ถือ false
+pnpm --filter storefront test:unit → Test Files 252 passed / 252, Tests 3538 passed / 3538
+
+## Green — e2e (medusa develop :9232 + next dev :8222 ในเครื่อง, manual payment ไม่ใช้ Stripe)
+e2e/gb-n12-card-group-price.spec.ts → 3 passed / 3
+  ✓ AC-594 390px: category, collection, /search — P1–P7 ตามกฎ 65 + 75 (P7: มี price ไม่มี group-price-badge;
+    beforeAll ยืนยัน /store/group-buy/campaigns/active มีแคมเปญ P7 และ sold_out: true; สร้าง P7 ก่อนแคมเปญอื่น → เห็นป้าย P1 = รายการอ่านหลัง P7 เต็ม)
+  ✓ AC-594 1280px: เหมือนข้างบน
+  ✓ AC-594 320px: ป้ายของ P1, P2 บรรทัดเดียวและอยู่ในกรอบรูป
+  → docs/evidence/r75/GB-N22/after-category-{390,1280}.png
+
+## อื่นๆ
+pnpm lint && pnpm typecheck → ผ่าน
+pnpm --filter storefront build → ผ่าน
+playwright --project=unit evidence-budget → 1 passed
