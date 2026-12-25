@@ -1556,9 +1556,13 @@ none (storefront เท่านั้น)
   และทุก `flash-campaign-product` มี `data-quota-full="true"`; (4) reject → "เหลือ 5 ชิ้น" และไม่มี unhandled rejection; (5) `complete: false` (ชุดหนึ่งล้ม อีกชุดมี F `remaining_units: 3`) → "เหลือ 3 ชิ้น";
   (6) response ไม่มี F ใน `flash_sales` → "เหลือ 5 ชิ้น"; (7) `show_remaining: false` → ไม่มี `flash-campaign-remaining` ทุกกรณี; (8) mock ถูกเรียก 1 ครั้งต่อการ render (ไม่เพิ่ม request);
   (9) `flashRemainingText` ตารางเคส (sold out / ไม่ show / null / ปกติ) และข้อความมีอักษรไทย; unit เดิมผ่าน: `src/fs-44-flash-campaign-card.test.ts` (render ฝั่ง server — ค่าจาก server),
-  `src/fs-n3-card-flash-ready.test.tsx`, `src/fs-n5-campaign-quota-full.test.tsx`, `src/gb-n14-group-card-flash.test.tsx`, `src/lib/util/flash-sale.test.ts` (literal `CardFlashState` เพิ่ม `sales`)
+  `src/gb-n14-group-card-flash.test.tsx`, `src/lib/util/flash-sale.test.ts` และไฟล์ที่มี literal `CardFlashState` (`ready:`) ซึ่งต้องเพิ่ม `sales` (grep บน develop `85cff42b`):
+  `src/fs-n3-card-flash-ready.test.tsx`, `src/fs-n4-card-sold-out-regular-price.test.tsx`, `src/fs-n5-campaign-quota-full.test.tsx`, `src/gb-n12-card-group-price.test.ts`, `src/sfui-n9-search-page-parallel.test.ts`
+  (`ready:` ใน `pay-25-*`/`pay-31-*` เป็นคนละ type — builder ตรวจก่อนแก้)
 - ☐ AC-663 (FS-N6, กฎ 58e–f) e2e ใหม่ `apps/storefront/e2e/fs-n6-campaign-remaining-live.spec.ts` (`evidenceTarget` `{ feature: "r76", taskId: "FS-N6" }`; สินค้า 2 ชิ้นใน collection ใหม่ +
   แคมเปญ F `total_cap: 1`, `show_remaining: true` แบบ `fs-n5-campaign-quota-full.spec.ts`; ลบใน `afterAll` ด้วย `deleteAllThenExpectOk`; 390×844 และ 1280×800):
+  (0) **เตรียมก่อนขั้น 1** (นอกช่วงจับเวลา): ลูกค้า login, cart มีสินค้า F 1 ชิ้น, ที่อยู่/วิธีส่ง/payment session พร้อม (helper `cartReadyForPayment` เดิม) — เหลือแค่ complete cart ในขั้น 2
+  เพื่อให้ขั้น 1–3 อยู่ใน ≤ 60 วินาทีบน CI;
   (1) เปิด `/th` → `flash-campaign-card[data-campaign-id=F]` มี `flash-campaign-remaining` "เหลือ 1 ชิ้น" (positive control); (2) `placeOrder` 1 ชิ้นผ่าน helper เดิมจน sold out;
   (3) **พิสูจน์ว่า cache ยังค้าง**: `page.request.get("/th")` ทันที → HTML มี "เหลือ 1 ชิ้น" (ถ้าไม่มี = test ไม่ได้พิสูจน์อะไร → ล้มพร้อมข้อความว่า cache หมดก่อน — builder จัดลำดับให้ขั้น 1–3 อยู่ใน ≤ 60 วินาที);
   (4) reload `/th` → `expect.poll` จนทุก `flash-campaign-product` ของ F มี `data-quota-full="true"` แล้ว `flash-campaign-remaining` ใน F = 0 (ไม่มีจังหวะที่ทั้งสองแสดงพร้อมกันหลัง poll ผ่าน);
