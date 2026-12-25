@@ -1,0 +1,147 @@
+FS-N4 — ผล test (spec 03 กฎข้อ 56 a–d, AC-602–603) · 2026-12-25 · ฐาน origin/develop 025b5d74 (หลัง FS-N3 #1086)
+stack ในเครื่อง: backend production build + storefront `next build`/`start` (ไม่ใช้ Stripe — key เป็นค่าปลอม)
+
+## Red (ก่อนแก้โค้ด — บน develop)
+npx vitest run src/fs-n4-card-sold-out-regular-price.test.tsx → 3 failed / 2 passed
+     × entry สิทธิ์หมดจาก cardFlashPrices → HTML เท่ากับ fallback อย่างเดียว 9ms
+     × ProductPreview ใน CardFlashPricesProvider + action ตอบแคมเปญ sold out (complete) → price, ไม่มี flash-* 27ms
+     × StoreHits ด้วยข้อมูลเดียวกัน → ผลเดียวกัน 83ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/fs-n4-card-sold-out-regular-price.test.tsx > (1) CardFlashView (กฎ 56a) > entry สิทธิ์หมดจาก cardFlashPrices → HTML เท่ากับ fallback อย่างเดียว
+ FAIL  src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > ProductPreview ใน CardFlashPricesProvider + action ตอบแคมเปญ sold out (complete) → price, ไม่มี flash-*
+ FAIL  src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > StoreHits ด้วยข้อมูลเดียวกัน → ผลเดียวกัน
+      Tests  3 failed | 2 passed (5)
+(ข้อที่ผ่านบน develop = ราคาแฟลชยังซื้อได้ → flash-price และ flashPriceAbsent — regression guard ของพฤติกรรมที่ต้องคงเดิม)
+
+playwright --project=unit e2e/sfui-baseline.unit.spec.ts (หลังเพิ่ม EXCEPTIONS ก่อนแก้โค้ด) → 2 failed: "ค่าใน EXCEPTIONS ไม่พบใน src/**" (พบ flash-card-sold-out ใน src) และ "ไม่มีไฟล์ใน e2e/ อ้าง" (e2e เดิมยังอ้าง)
+
+e2e/fs-n4-card-sold-out-regular-price.spec.ts บน storefront ที่ build จาก CardFlashView ของ develop → positive control ผ่าน, 390px ล้ม (1280 ไม่รันเพราะ serial):
+    Error: expect(locator).toHaveCount(expected) failed
+    Expected: 0
+    Received: 1
+      - Expect "toHaveCount" locator('a[href="/th/products/e2e-fsn4x-1798208106966"]').getByTestId('product-wrapper').locator('[data-testid^="flash-"]') with timeout 5000ms
+    > 94 |   await expect(card.locator('[data-testid^="flash-"]')).toHaveCount(0)
+    ../../../pw-out-FS-N4-red/fs-n4-card-sold-out-regula-b22d1-ยวข้อง-PDP-ยังแจ้งสิทธิ์หมด-chromium/test-failed-1.png
+  1 failed
+  1 passed (9.1s)
+
+## Positive control ของ AC-602 (4) — เพิ่ม data-testid="flash-card-sold-out" กลับใน src ชั่วคราว (ไม่ commit)
+  ✓  1 [unit] › e2e/sfui-baseline.unit.spec.ts:39:5 › AC-5: ข้อยกเว้นอยู่ใน baseline จริง และไม่มีไฟล์ใน e2e/ (รวม support) อ้าง (32ms)
+  ✘  2 [unit] › e2e/sfui-baseline.unit.spec.ts:51:5 › AC-5: ค่าใน EXCEPTIONS ไม่พบใน src/** แล้ว (4ms)
+  ✓  3 [unit] › e2e/sfui-baseline.unit.spec.ts:55:5 › AC-5: baseline ไม่ว่าง (กันผ่านแบบว่างเปล่า) (2ms)
+  ✓  4 [unit] › e2e/sfui-baseline.unit.spec.ts:60:5 › AC-5: data-testid ทุกค่าใน baseline ยังอยู่ใน src/** (84ms)
+  ✓  5 [unit] › e2e/sfui-baseline.unit.spec.ts:64:5 › AC-5: ข้อความไทยทุกค่าใน baseline ยังอยู่ใน src/** (49ms)
+  ✓  6 [unit] › e2e/sfui-baseline.unit.spec.ts:69:5 › AC-5: ตัวดึง testid รองรับ JSX, {"…"}, template literal, ternary และ object key (4ms)
+  ✓  7 [unit] › e2e/sfui-baseline.unit.spec.ts:89:5 › AC-5: ตัวดึงข้อความไทยเก็บสตริงและข้อความ JSX ที่มีอักษรไทย ไม่เก็บ comment/ละติน (2ms)
+    + Received  + 3
+    +   "flash-card-sold-out",
+  1 failed
+  6 passed (960ms)
+
+## Green — unit Vitest (AC-602 (1)–(3), (5))
+stderr | src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > ProductPreview ใน CardFlashPricesProvider + action ตอบแคมเปญ sold out (complete) → price, ไม่มี flash-*
+stderr | src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > ProductPreview ใน CardFlashPricesProvider + action ตอบแคมเปญ sold out (complete) → price, ไม่มี flash-*
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (1) CardFlashView (กฎ 56a) > entry สิทธิ์หมดจาก cardFlashPrices → HTML เท่ากับ fallback อย่างเดียว 14ms
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (1) CardFlashView (กฎ 56a) > ราคาแฟลชที่ยังซื้อได้ → flash-price เหมือนเดิม 14ms
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > ProductPreview ใน CardFlashPricesProvider + action ตอบแคมเปญ sold out (complete) → price, ไม่มี flash-* 57ms
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (2) การ์ดจริง: ProductPreview (liveFlash) และ StoreHits (กฎ 56a) > StoreHits ด้วยข้อมูลเดียวกัน → ผลเดียวกัน 133ms
+ ✓ src/fs-n4-card-sold-out-regular-price.test.tsx > (3) flashPriceAbsent กับข้อมูลจริงของกรณีสิทธิ์หมด (กฎ 56a, AC-590 (4)) > ready + entry จาก cardFlashPrices(sold out) → true; ไม่ ready → false 0ms
+ Test Files  7 passed (7)
+      Tests  76 passed (76)
+
+## Green — static (AC-602 (4))
+  ✓   2 [unit] › e2e/sfui-baseline.unit.spec.ts:39:5 › AC-5: ข้อยกเว้นอยู่ใน baseline จริง และไม่มีไฟล์ใน e2e/ (รวม support) อ้าง (115ms)
+  ✓   4 [unit] › e2e/sfui-baseline.unit.spec.ts:51:5 › AC-5: ค่าใน EXCEPTIONS ไม่พบใน src/** แล้ว (6ms)
+  ✓   5 [unit] › e2e/sfui-baseline.unit.spec.ts:55:5 › AC-5: baseline ไม่ว่าง (กันผ่านแบบว่างเปล่า) (1ms)
+  ✓   6 [unit] › e2e/sfui-baseline.unit.spec.ts:60:5 › AC-5: data-testid ทุกค่าใน baseline ยังอยู่ใน src/** (88ms)
+  ✓   9 [unit] › e2e/sfui-baseline.unit.spec.ts:64:5 › AC-5: ข้อความไทยทุกค่าใน baseline ยังอยู่ใน src/** (53ms)
+  ✓  16 [unit] › e2e/sfui-baseline.unit.spec.ts:69:5 › AC-5: ตัวดึง testid รองรับ JSX, {"…"}, template literal, ternary และ object key (6ms)
+  ✓  18 [unit] › e2e/sfui-baseline.unit.spec.ts:89:5 › AC-5: ตัวดึงข้อความไทยเก็บสตริงและข้อความ JSX ที่มีอักษรไทย ไม่เก็บ comment/ละติน (2ms)
+  25 passed (1.0s)
+
+## Green — ชุดเต็ม
+storefront vitest: 247 files / 3467 tests passed
+playwright --project=unit (test:e2e:unit): 430 passed
+pnpm lint && pnpm typecheck: ผ่าน (0 error)
+
+## e2e — AC-603 + e2e เดิมที่อ้างการ์ด/PDP/หน้าแคมเปญ (22 ไฟล์; 6 skipped = pay-11/pay-38 ต้องใช้ Stripe → รอ CI)
+  ✓   1 [chromium] › e2e/flash-sale-fs13.spec.ts:134:5 › AC-19: การ์ดสินค้าบน PLP (desktop) แสดงราคา flash + ราคาขีดฆ่า (515ms)
+  ✓   2 [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (801ms)
+  ✓   6 [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (408ms)
+  ✓   5 [chromium] › e2e/flash-sale-fs13.spec.ts:146:5 › AC-19: PDP ที่ 375×812 แถบล่างแสดงราคา flash (1.8s)
+  ✓   7 [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP (1.0s)
+  ✓   4 [chromium] › e2e/flash-sale-fs15.spec.ts:125:5 › AC-40 (c) แทน AC-21 (PDP): เลือกจำนวน 3 ขณะ remaining_units=2 → flash-qty-split ปุ่มกดได้; เลือก 2 → ไม่มี split (1.3s)
+  ✓  10 [chromium] › e2e/flash-sale-fs15.spec.ts:152:5 › AC-21: show_remaining=false (remaining_units=null) เลือก 3 → ไม่เตือน (1.5s)
+  ✓   8 [chromium] › e2e/flash-sale-fs13.spec.ts:163:5 › AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-button กดได้ (ราคาปกติ) และเห็น flash-sold-out (3.3s)
+  ✓   3 [chromium] › e2e/core-15-store-search-error.spec.ts:11:5 › AC-54, AC-55: /store/search ตอบ 500 → หยุดยิงซ้ำ แสดง products-error ไทย และกลับมาปกติเมื่อ search ใช้ได้ (7.0s)
+  ✓  13 [chromium] › e2e/core-15-store-search-error.spec.ts:62:7 › AC-69: browser locale en-US › ป้ายช่วงราคาใต้ slider แสดง ฿ ไม่มี THB ทั้งก่อนและหลังลาก (891ms)
+  ✓  12 [chromium] › e2e/flash-sale-fs16.spec.ts:143:5 › AC-23: แคมเปญไม่ sold out → product-price ขีดฆ่า (text-decoration-line: line-through) (1.2s)
+  ✓  11 [chromium] › e2e/flash-sale-fs15.spec.ts:169:5 › AC-41 แทน AC-21 (cart): line flash qty 3 ขณะ remaining_units=2 → ไม่มี cart-flash-exceeds-remaining แถวแยก flash × 2 / ปกติ × 1 (5.5s)
+  ✓  15 [chromium] › e2e/flash-sale-fs16.spec.ts:158:5 › AC-23: route ของ flash ตอบ 500 → ปุ่มกลับมากดได้ภายใน 5 วินาที (2.2s)
+  ✓  14 [chromium] › e2e/flash-sale-fs19.spec.ts:129:5 › AC-26: route ของ flash หน่วง 3 วินาที → mobile-cart-button รอ (aria-busy + disabled) แล้วกดได้หลังตอบ (4.5s)
+  ✓  18 [chromium] › e2e/flash-sale-fs19.spec.ts:171:5 › AC-26: route ของ flash ตอบ 500 → mobile-cart-button กดได้ภายใน 5 วินาที (2.0s)
+  ✓  16 [chromium] › e2e/flash-sale-fs15.spec.ts:201:5 › AC-22: complete ล้ม 409 FLASH_SOLD_OUT ระหว่าง checkout → ข้อความไทยของ code ในขั้น review (5.6s)
+  ✓  17 [chromium] › e2e/flash-sale-fs16.spec.ts:181:5 › AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out (5.8s)
+  ✓  20 [chromium] › e2e/flash-sale-storefront.spec.ts:184:5 › AC-4, AC-13: PDP แสดง banner, countdown, ราคา flash + ราคาขีดฆ่า, เหลือ N ชิ้น และหายเมื่อเลย ends_at (T−1min / T+1min) (644ms)
+  ✓  19 [chromium] › e2e/flash-sale-fs19.spec.ts:194:5 › AC-26: เลื่อนให้ปุ่มหลักอยู่กลางจอแบบไม่ smooth → แถบล่างซ่อนภายใน 100ms และไม่มี frame ที่จางทับปุ่มหลัก (2.0s)
+  ✓  21 [chromium] › e2e/fs-21-customer-limit.spec.ts:125:5 › AC-28 (a) + AC-40 (c): limit 1 ยังไม่เคยซื้อ → เห็น flash-customer-limit, ตัวเลือกจำนวนครบ, เลือก 2 → flash-qty-split และปุ่มกดได้ (1.5s)
+  ✓  23 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:115:5 › AC-30 (b): ไม่ login → PDP เห็น flash-customer-limit มีเลข 2 และอักษรไทย (665ms)
+  ✓  22 [chromium] › e2e/flash-sale-storefront.spec.ts:213:5 › AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แล้วแสดงข้อความว่าใช้ร่วมกันไม่ได้ (2.5s)
+  ✓  24 [chromium] › e2e/fs-21-customer-limit.spec.ts:155:5 › AC-40 (a) แทน AC-28 (b): ซื้อครบสิทธิ์แล้ว → add-product-button กดได้ + flash-customer-limit-reached ราคาปกติ (3.3s)
+  ✓  26 [chromium] › e2e/flash-sale-storefront.spec.ts:248:5 › AC-13 (e) + AC-40 (b): units_sold ถึง total_cap → PDP แสดง flash-sold-out (ซื้อได้ราคาปกติ) (2.9s)
+  ✓  25 [chromium] › e2e/fs-23-pdp-cart-aware-limit.spec.ts:129:5 › AC-30 (c) + AC-40 (a): login limit 2 มีของในตะกร้า 1 ชิ้น → สิทธิ์ที่เหลือหักตะกร้า; ตะกร้ามี 2 → ปุ่มกดได้ + flash-customer-limit-reached ราคาปกติ (3.9s)
+  ✓  28 [chromium] › e2e/flash-sale-storefront.spec.ts:291:5 › AC-1: หลัง ends_at cart ใหม่แสดงราคาเต็ม (1.3s)
+  ✓  27 [chromium] › e2e/fs-21-customer-limit.spec.ts:181:5 › AC-41 (c) แทน AC-28 (c): cart มี line flash qty 2 ขณะ limit 1 → แถวแยก flash × 1 / ปกติ × 1 ไม่มีคำเตือน และ review สั่งซื้อได้ (4.0s)
+  ✓  30 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:74:5 › (a) สต็อกหมด + cap ครบ → flash-sold-out ไม่มี 'สั่งซื้อได้ในราคาปกติ' คู่กับสินค้าหมด (6.1s)
+  ✓  29 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 1280px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม (8.1s)
+  ✓  33 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 1280px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" (10.1s)
+  ✓  32 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:93:5 › (a) สต็อกหมด + ใช้สิทธิ์ครบ → flash-customer-limit-reached ไม่มีคำว่าราคาปกติ (12.1s)
+  ✓  34 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 1280px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection ราคาปกติ ไม่มี flash-* (10.1s)
+  ✓  36 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 1280px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit (6.4s)
+  ✓  31 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:110:5 › AC-218: หน้า ดูทั้งหมด ของแคมเปญ F — หัวหน้า, 12 การ์ดต่อหน้า, หน้า 2 มี 2 การ์ด, ราคา flash, ไม่มีสินค้านอก F (25.6s)
+  ✓  35 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:110:5 › (d) สต็อกมี: flash-sold-out และ flash-customer-limit-reached เป็นสี muted ไม่ใช่ destructive (ข้อความเดิม) (23.8s)
+  ✓  38 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:138:5 › AC-219 a: แคมเปญที่ไม่มี/หมดเวลา → แคมเปญนี้สิ้นสุดแล้ว + ลิงก์ร้านค้า + noindex ไม่มี products-list (2.3s)
+  ✓  40 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:157:5 › AC-219 b: แคมเปญ active ที่ rule ne (0 ชิ้น) → flash-campaign-page-empty ไม่แสดงสินค้าทั้งร้าน (320ms)
+  ✓   9 [chromium] › e2e/flash-sale-fs14.spec.ts:260:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง (1.1m)
+  ✓  37 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 375px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม (13.7s)
+  ✓  39 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:170:5 › (c) 1280: dropdown ตะกร้า — ป้ายของแถวแยกไม่ตัดบรรทัด (6.7s)
+  ✓  43 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 375px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว" (1.7s)
+  ✓  42 [chromium] › e2e/flash-sale-fs14.spec.ts:294:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง (6.1s)
+  ✓  44 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 390px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (3.6s)
+  ✓  45 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 375px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection ราคาปกติ ไม่มี flash-* (2.8s)
+  ✓  47 [chromium] › e2e/fs-37-flash-text-fixes.spec.ts:190:7 › (c) 375px: รายละเอียดคำสั่งซื้อ — ป้ายไม่ตัดบรรทัด ไม่ล้นแนวนอน (2.5s)
+  ✓  48 [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 375px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit (2.6s)
+  ✓  49 [chromium] › e2e/fs-n2-store-action-error.spec.ts:126:5 › AC-372: /store ค้นใหม่ขณะ action ข้อมูล flash ล้ม → ไม่มี pageerror, การ์ด X แสดงราคาปกติ (2.7s)
+  ✓  51 [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:98:5 › positive control: ก่อนขายครบ การ์ด X ใน collection มี flash-price (571ms)
+  ✓  50 [chromium] › e2e/fs-n3-related-flash.spec.ts:67:5 › AC-591: สินค้าที่เกี่ยวข้องบน PDP แสดงราคา flash ของการ์ด B และราคาปกติเมื่อขายครบ (2.9s)
+  -  53 [chromium] › e2e/pay-11-promptpay-refund-reason.spec.ts:21:7 › PromptPay ทางสำรองบอกเหตุคืนเงิน (AC-24) › placeOrder ได้ 409 FLASH_SOLD_OUT → promptpay-refunded ภายใน 5 วินาที และหยุด poll
+  -  54 [chromium] › e2e/pay-11-promptpay-refund-reason.spec.ts:67:7 › PromptPay ทางสำรองบอกเหตุคืนเงิน (AC-24) › placeOrder ได้ 409 CART_COMPLETION_IN_PROGRESS → ยัง poll และไม่แสดง promptpay-refunded
+  -  55 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:130:5 › AC-317 (ก)(ค) บัตร: สต็อกหมดระหว่างขั้น review → ไม่ตัดเงิน + ข้อความไทย → ตั้งสต็อกกลับ → จ่ายได้
+  -  56 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:173:5 › AC-317 (ข)(ค) พร้อมเพย์: สต็อกหมดระหว่างขั้น review → ไม่แสดง QR ไม่ confirm PI → ตั้งสต็อกกลับ → QR แสดง
+  -  57 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:219:5 › AC-317 (ง) flash total_cap เต็มระหว่างขั้น review (บัตร) → ไม่ตัดเงิน + FLASH_SOLD_OUT_MESSAGE → คิดราคาปกติ → จ่ายใหม่ได้
+  -  58 [chromium] › e2e/pay-38-stock-check-before-charge.spec.ts:288:5 › AC-317 (จ) สิทธิ์ต่อคนเกินระหว่างขั้น review (พร้อมเพย์) → ไม่แสดง QR ไม่ confirm PI + FLASH_LIMIT_EXCEEDED_MESSAGE → ราคาปกติ
+  ✓  59 [chromium] › e2e/sfui-5b-catalog.spec.ts:17:5 › AC-15: หน้าแรก, store, PDP และหน้าค้นหาคงขนาดตัวอักษร/ระยะบรรทัดเดิมหลังย้ายไป shadcn (4.0s)
+  ✓  60 [chromium] › e2e/sfui-6-parity.spec.ts:28:5 › AC-16 (กฎ 19): thumbnail และ image gallery พื้นขาว padding 16px เท่า develop (2.4s)
+  ✓  52 [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:106:7 › AC-603 390px: สิทธิ์แฟลชหมด → การ์ด X ราคาปกติไม่มีป้ายใน collection, /search, สินค้าที่เกี่ยวข้อง; PDP ยังแจ้งสิทธิ์หมด (8.9s)
+  ✓  61 [chromium] › e2e/sfui-6-parity.spec.ts:49:5 › AC-16 (กฎ 19): ตารางตะกร้า — เซลล์ตัดบรรทัดได้ (white-space normal) และหัวตารางสูง 48px เท่า develop (4.1s)
+  ✓  63 [chromium] › e2e/sfui-6-parity.spec.ts:92:5 › AC-16 (กฎ 21): ชื่อบนการ์ดที่อยู่ (address-name) 24px/32px/600 เท่า develop (577ms)
+  ✓  64 [chromium] › e2e/sfui-9b-font.spec.ts:51:5 › AC-21: store, category, collection, PDP และหน้าค้นหาคงขนาด/ระยะบรรทัด/น้ำหนักเดิม (3.8s)
+  ✓  65 [chromium] › e2e/sfui-9b-font.spec.ts:95:5 › AC-21: PDP ของสินค้า flash — banner 14px/24px/600, ราคา flash 24px/36px/600, นับถอยหลังและจำนวนคงเหลือ 12px/20px/400 (850ms)
+  ✓  66 [chromium] › e2e/sfui-9b-font.spec.ts:130:7 › viewport 390×844 › AC-21: แถบปุ่มมือถือ (mobile-actions) 16px/24px/400 (2.3s)
+  ✓  67 [chromium] › e2e/store-thb-price.spec.ts:9:5 › AC-28: การ์ดสินค้าทุกใบบน /th/store แสดงราคาเป็น ฿ (414ms)
+  ✓  62 [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:106:7 › AC-603 1280px: สิทธิ์แฟลชหมด → การ์ด X ราคาปกติไม่มีป้ายใน collection, /search, สินค้าที่เกี่ยวข้อง; PDP ยังแจ้งสิทธิ์หมด (30.9s)
+  ✓  41 [chromium] › e2e/fs-43-flash-campaign-page.spec.ts:181:5 › AC-219 c: แคมเปญ total_cap 1 ขายครบ → flash-campaign-page-sold-out สี muted + การ์ดของสินค้า (1.0m)
+  ✓  46 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:101:5 › AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + ราคา flash + ดูทั้งหมด; F2 1 ชิ้นไม่มีลิงก์; F3 (ne) การ์ดเดิม (58.4s)
+  ✓  68 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:159:5 › AC-220 (d): 375px แถวสินค้า 2×2 อยู่ในการ์ด ไม่เลื่อนแนวนอน (1.8s)
+  ✓  69 [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:200:5 › AC-221: แคมเปญ sold out → flash-campaign-sold-out สี muted, ชิ้นสินค้าราคาปกติ ไม่มีป้ายต่อชิ้น (1.0m)
+  6 skipped
+  63 passed (3.3m)
+
+## e2e รอบสุดท้ายหลังปรับ fs-n4 (รอ server action ของ related แทน networkidle — กฎ 119) และ fs16 (ลบ const ที่ไม่ใช้)
+  ✓  2 [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:96:5 › positive control: ก่อนขายครบ การ์ด X ใน collection มี flash-price (594ms)
+  ✓  1 [chromium] › e2e/flash-sale-fs16.spec.ts:142:5 › AC-23: แคมเปญไม่ sold out → product-price ขีดฆ่า (text-decoration-line: line-through) (836ms)
+  ✓  3 [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:104:7 › AC-603 390px: สิทธิ์แฟลชหมด → การ์ด X ราคาปกติไม่มีป้ายใน collection, /search, สินค้าที่เกี่ยวข้อง; PDP ยังแจ้งสิทธิ์หมด (2.2s)
+  ✓  4 [chromium] › e2e/flash-sale-fs16.spec.ts:157:5 › AC-23: route ของ flash ตอบ 500 → ปุ่มกลับมากดได้ภายใน 5 วินาที (2.1s)
+  ✓  5 [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:104:7 › AC-603 1280px: สิทธิ์แฟลชหมด → การ์ด X ราคาปกติไม่มีป้ายใน collection, /search, สินค้าที่เกี่ยวข้อง; PDP ยังแจ้งสิทธิ์หมด (1.2s)
+  ✓  6 [chromium] › e2e/flash-sale-fs16.spec.ts:180:5 › AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out (5.2s)
+  6 passed (9.4s)

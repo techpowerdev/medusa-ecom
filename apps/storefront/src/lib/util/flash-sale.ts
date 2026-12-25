@@ -73,7 +73,7 @@ export function cardFlashOffer(
   }, null)
 }
 
-/** FS-16 (กฎข้อ 21c): ข้อมูล flash ของการ์ด — ราคา flash หรือแคมเปญ sold out (การ์ดแสดงป้าย + ราคาปกติ) */
+/** FS-16: ข้อมูล flash ของการ์ด — ราคา flash หรือแคมเปญ sold out (การ์ดสินค้าแสดงราคาปกติ ไม่มีป้าย — FS-N4 กฎข้อ 56) */
 export type CardFlash = FlashVariantPrice | { sold_out: true }
 
 /** FS-N3 (spec 03 กฎข้อ 55b): ราคา flash ของการ์ด + `ready` = ข้อมูล flash ของทุกสินค้าในรายการมาครบ (ยังไม่ตอบ/ล้ม/ล้มบางชุด → false) */

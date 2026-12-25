@@ -485,7 +485,7 @@ Depends ทุกตัว = PR เอกสาร r74 · branch `feat/<TASK>-<s
 | Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
 |---|---|---|---|---|---|---|---|
 | FS-N3 | 03 | `ready` ข้อมูลแฟลชของการ์ด + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55; **แก้ใน #1086**: `flashPriceAbsent`; e2e ห้ามสตริง `flash-card-sold-out`) | AC-590–591 | — | 70+230 | ✓ ก่อน/หลัง | ☑ #1086 |
-| FS-N4 | 03 | เอาป้าย `flash-card-sold-out` ออกจากการ์ดสินค้า (ยกเว้นการ์ดแคมเปญ/หน้า "ดูทั้งหมด"); PDP คงเดิม (กฎ 56) | AC-602–603 | FS-N3 | −12+270 | ✓ ก่อน/หลัง | ☐ |
+| FS-N4 | 03 | เอาป้าย `flash-card-sold-out` ออกจากการ์ดสินค้า (ยกเว้นการ์ดแคมเปญ/หน้า "ดูทั้งหมด"); PDP คงเดิม (กฎ 56) | AC-602–603 | FS-N3 | −12+270 | ✓ ก่อน/หลัง | ☑ |
 | FS-N5 | 03 | การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดจางทั้งการ์ด (คลิกได้) + "สิทธิ์หมดแล้ว" (กฎ 57) | AC-604–605 | FS-N4 | 95+340 | ✓ ก่อน/หลัง | ☐ |
 | GB-N12 | 04 | `cardGroupPrice` + ป้าย/ราคา + token สี + หมวดหมู่/คอลเลกชัน/ค้นหา; สิทธิ์หมด → ป้ายกลุ่มได้ ยกเว้นหน้า "ดูทั้งหมด" (กฎ 65) | AC-592–595 | FS-N5 | 150+340 | ✓ ก่อน/หลัง | ☐ |
 | GB-N13 | 04 | rail หน้าแรก + สินค้าที่เกี่ยวข้อง ตัดสินฝั่ง client (กฎ 66) | AC-596–597 | GB-N12 | 70+235 | ✓ ก่อน/หลัง | ☐ |
@@ -533,6 +533,26 @@ Depends ทุกตัว = PR เอกสาร r75 · branch `feat/<TASK>-<s
   `group-page.ts` GB-N12 → GB-N22 → GB-N26, `e2e/support/group-buy.ts` ตัวหลัง sync เก็บทุกฝั่ง · ต้องใช้ `cardGroupPrice`/`flashPriceAbsent` (GB-N12) และ client wrapper (GB-N14) ไม่เขียนเงื่อนไขซ้ำ
 - qa: ภาพก่อน (develop)/หลังที่ **390 + 1280** ทุก task ที่มี UI — commit ≤ 5 รูป ที่เกินส่ง owner ในแชท (spec 04 "Test plan (r75)") · migration script ใหม่ 1 ตัว (GB-N18) + migration model (GB-N21) รันตอน deploy
 - × feature: ไม่แตะ · dependency ใหม่ `embla-carousel-react` (GB-N25 — ADR-055)
+
+## follow-up r76 (develop — owner 2026-12-25 "ให้ลูกค้ารู้ว่ามีโค้ดส่วนลดอะไรบ้าง": ข. ลิงก์ใส่โค้ดอัตโนมัติ + ค. รายการโค้ดสาธารณะ; เปิด)
+
+ที่มา: คำขอ owner 2026-12-25 ตรวจบน develop `025b5d74` · spec 01 หัวข้อ "Follow-up r76" กฎ 209–216 · AC-640–654 · ADR-056 (accepted owner 2026-12-25) · Q-R76-1..5 = ก ทุกข้อ (owner 2026-12-25) ·
+Depends ทุกตัว = PR เอกสาร r76 · branch `feat/<TASK>-<slug>` จาก `develop` · evidence `docs/evidence/r76/<TASK>/`
+
+| Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|---|
+| CORE-N29 | 01 | helper "โค้ดสาธารณะ" + `GET /store/promotion-codes` สาธารณะ ≤ 2 query, กรองใน DB มีเพดานแถว (กฎ 209–210) | AC-640–642 | — | 120+280 | — | ☐ |
+| CORE-N30 | 01 | guard `metadata.storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | AC-643 | CORE-N29 | 90+200 | — | ☐ |
+| CORE-N31 | 01 | widget admin สวิตช์แสดงโค้ด + ลิงก์แชร์ (base จาก `GET /admin/storefront-url` อ่าน `STOREFRONT_URL` runtime) (กฎ 212) | AC-644 | CORE-N30 | 140+180 | ✓ admin | ☐ |
+| CORE-N32 | 01 | การ์ดโค้ดสาธารณะ `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | AC-645–647 | CORE-N29 | 150+230 | ✓ 390/1280 | ☐ |
+| CORE-N33 | 01 | เตือนก่อนใช้โค้ด: แฟลช = dialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | AC-648–650 | CORE-N32 | 70+200 | ✓ | ☐ |
+| CORE-N34 | 01 | ลิงก์ `/<cc>/promo/<code>?to=/<path ไม่มี cc>` + cookie 24 ชม. + ใช้อัตโนมัติหลัง login (กฎ 216) | AC-651–654 | CORE-N33 | 160+240 | ✓ | ☐ |
+
+- **ลำดับ merge**: PR เอกสาร r76 → CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → CORE-N34) · train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
+- ไฟล์ร่วม: `discount-code/index.tsx` N32 → N33 → N34 · `src/api/middlewares.ts` + `admin/promotions/group-buy-lock.ts` N30 · `src/admin/i18n/json/*` N31 ·
+  ตัวหลังรัน e2e ทุก spec ที่อ้าง path `/cart`, `/checkout` และ testid `discount-*`/`flash-not-combinable`
+- closure: N29–N31 backend-tests (+ admin e2e N31) · N32–N34 storefront (closure `refund_email` → pay-19) · ไม่มี migration script ใหม่ · release: N32 กับ N33 ออกพร้อมกัน
+- × feature: `src/api/middlewares.ts` (route payout), `src/admin/i18n/json/*` — ตอน sync เก็บทั้งสองฝั่ง · ไม่แตะ payout/KYC/WHT
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
@@ -937,6 +957,12 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
   - ☑ Q-R75-4 (owner ตอบ ก 2026-12-25) (GB-N24/N26): สินค้าไม่ขายใน region — **ก [แนะนำ]** ซ่อนการ์ดหน้าแรก + ข้อความบน `/g/`/หน้ารายการ · ข แสดงการ์ดไม่มีราคา + ข้อความ
   - ☑ Q-R75-5 (owner ตอบ ก 2026-12-25) (GB-N23): หน้ารายการกลุ่ม — **ก [แนะนำ]** หน้าใหม่ `/<cc>/group-buy/<id>` · ข ขยาย `/g/<token>`
   - ☑ Q-R75-6 (owner ตอบ ก 2026-12-25) (GB-N24, ไม่ block): คลิกการ์ด — **ก [แนะนำ]** หน้ารายการกลุ่ม · ข PDP
+- **r76** (spec 01 "Open questions (r76)") — owner ตอบครบ owner 2026-12-25 (ก ทุกข้อ) + ADR-056 accepted ไม่มีคำถามค้าง:
+  - ☑ Q-R76-1 (owner 2026-12-25 ตอบ ก) ขั้นต่ำ: ก [แนะนำ] ไม่แสดงใน r76 (admin ของ Medusa ตั้งยอดขั้นต่ำไม่ได้) · ข เพิ่ม 2 task probe rule `item_total gte` + ช่องใน widget · ค ข้อความอิสระใน metadata
+  - ☑ Q-R76-2 (owner 2026-12-25 ตอบ ก) ลิงก์: ก [แนะนำ] `/th/promo/<CODE>` (+ `?to=`) · ข `?promo=` ทุกหน้า · ค `?code=` (ชน `?code=` ของ LIFF ที่ `/th`)
+  - ☑ Q-R76-3 (owner 2026-12-25 ตอบ ก) cookie: ก [แนะนำ] 24 ชม. ล้างเมื่อใช้/ปฏิเสธ/logout คงตอน login · ข 7 วัน · ค session cookie
+  - ☑ Q-R76-4 (owner 2026-12-25 ตอบ ก) ตะกร้ามีแฟลช: ก [แนะนำ] dialog ยืนยันก่อนใช้ (ลิงก์ไม่ใส่เอง) · ข ซ่อนรายการ · ค ปิดปุ่ม
+  - ☑ Q-R76-5 (owner 2026-12-25 ตอบ ก) admin: ก [แนะนำ] widget สวิตช์ + ลิงก์แชร์ · ข ใช้ส่วน Metadata ของ Medusa (ตัด CORE-N31)
 - **r74** (spec 04 "Open questions (r74)") — owner ตอบ 2026-12-25:
   - ~~Q-R74-1~~ = **ค** (GB-N14): ซ่อนการ์ดกลุ่มทั้งใบเมื่อสินค้าอยู่ในแฟลช (รวมสิทธิ์หมด/ข้อมูลแฟลชไม่ ready) — เข้ากลุ่มแล้วแฟลชหลุด (spec 04 กฎ 7b) → กฎ 67
   - ~~Q-R74-2~~ = **ก** (GB-N12/N15): คิดราคากลุ่มจากราคา sale + ขีดฆ่าราคา sale

@@ -16,7 +16,7 @@ export default async function ProductPreview({
   product: HttpTypes.StoreProduct
   isFeatured?: boolean
   region: HttpTypes.StoreRegion
-  /** FS-13 (spec 03 กฎข้อ 18): ราคา flash ของการ์ดบน PLP — ไม่ส่ง = แสดงราคาปกติ; FS-16: sold out → ป้าย + ราคาปกติ */
+  /** FS-13 (spec 03 กฎข้อ 18): ราคา flash ของการ์ดบน PLP — ไม่ส่ง = แสดงราคาปกติ; สิทธิ์แฟลชหมด → ราคาปกติ ไม่มีป้าย (FS-N4 กฎข้อ 56) */
   flashPrice?: CardFlash | null
   /** FS-14 (กฎข้อ 19): อ่านราคา flash จาก `CardFlashPricesProvider` ฝั่ง client (หน้า static เช่น rail หน้าแรก) */
   liveFlash?: boolean
