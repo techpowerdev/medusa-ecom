@@ -1,0 +1,51 @@
+FS-N3 — ผล test (spec 03 กฎข้อ 55 a–e, AC-590–591) · 2026-12-25 · ฐาน origin/develop 0b085f7c
+
+## Red (ก่อนแก้โค้ด — บน develop)
+npx vitest run src/fs-n3-card-flash-ready.test.tsx → 11 failed / 1 passed
+- getActiveFlashSalesForCards is not a function, getCardFlashPrices ไม่มี ready, useCardFlashReady is not a function, flashConfirmedAbsent is not a function
+- ข้อ "getActiveFlashSales คืนผลเท่าเดิม" ผ่านบน develop (regression guard ของพฤติกรรมเดิม)
+
+## Green — unit Vitest (AC-590)
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > getRegion ยังไม่ resolve → searchProductIds ถูกเรียกแล้ว 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null → notFound 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null + searchProductIds reject → notFound (ไม่ใช่ error ของการค้น) และไม่มี unhandled rejection 2ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region มี + การค้น reject → throw error ของการค้นตามเดิม 0ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ?q= ว่าง → ไม่เรียก searchProductIds/listProducts 3ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ids ว่าง → ไม่เรียก listProducts 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ผลเรียงตามลำดับ ids และราคา flash ใช้ region.id 1ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > 30 variant (2 ชุด) สำเร็จทั้งสอง → complete: true และมีทุก variant 84ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > ชุดที่ 2 reject → complete: false และ data มี variant ของชุดแรก 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > [] → ไม่เรียก fetch, { data: null, complete: true } 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > getActiveFlashSales คืนผลเท่าเดิม: ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → null 1ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ทุกชุดสำเร็จ → ready: true + ราคาต่อสินค้า 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ล้มบางชุด → ready: false (ราคาของชุดที่สำเร็จยังอยู่) 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > ก่อน resolve → false; resolve complete: true → true 18ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > resolve complete: false → false (ราคาของชุดที่สำเร็จยังแสดง) 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > reject TypeError("Failed to fetch") → false และไม่มี unhandled rejection 3ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > variantIdsByProduct = {} → true โดยไม่เรียก action 3ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > เปลี่ยน key → ไม่คืน ready/prices ของ key ก่อนหน้า 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashConfirmedAbsent (กฎ 55b) > ไม่ ready → false; ready + มีราคา → false; ready + sold_out → false; ready + ไม่มี key → true 0ms
+ Test Files  2 passed (2)
+      Tests  19 passed (19)
+
+ชุดเต็ม storefront: npx vitest run → Test Files 246 passed (246), Tests 3457 passed (3457)
+pnpm lint (0 errors) && pnpm typecheck ผ่าน · pnpm --filter storefront test:e2e:unit → 429 passed
+
+## e2e Playwright (AC-591) — local stack: backend medusa develop :9104, storefront next build+start :8104, Redis db 4, manual payment (ไม่ใช้ Stripe)
+e2e/fs-n3-related-flash.spec.ts → 1 passed
+  - เปิด PDP ของ A: related-products มีการ์ด B
+  - การ์ด B: flash-price ต่ำกว่า flash-original-price
+  - ขาย B ครบ total_cap (manual payment) แล้วเปิด PDP ของ A ใหม่
+  - การ์ด B: ป้าย flash-card-sold-out + ราคาปกติ ไม่มีราคา flash
+
+e2e เดิมที่อ้างการ์ด/PDP (--workers=2):
+รอบ 1 (ก่อนแก้ locator): 49 passed, 6 failed, 1 did not run — fs-21, fs-23, fs-33 ×4 ล้มเพราะ page.getByTestId("flash-price") ระดับหน้า
+  เจอ flash-price ของการ์ดสินค้าที่เกี่ยวข้อง (ผลของกฎ 55e) → scope locator ไปที่ product-container ใน 6 spec
+  ที่ผ่านในรอบ 1: core-109-flash-label-one-line, core-15-store-search-error, flash-sale-fs14, flash-sale-fs19, fs-41-card-sold-out-muted,
+  fs-n2-store-action-error, fs-44-flash-campaign-card, fs-43-flash-campaign-page, sfui-5b-catalog, sfui-9b-font, sfui-6-parity,
+  flash-sale-fs16, store-thb-price, fs-n3-related-flash
+รอบ 2 (หลังแก้): flash-sale-fs13, flash-sale-fs15, fs-21-customer-limit, fs-23-pdp-cart-aware-limit, flash-sale-storefront,
+  fs-33-pdp-regular-price, fs-n3-related-flash → 23 passed + 2 ล้มด้วย ENOENT ของไฟล์ trace (รัน --project=unit พร้อมกันจนล้าง test-results — ไม่ใช่ test)
+  รันซ้ำ fs-33-pdp-regular-price เดี่ยว → 8 passed
+
+รอ CI: e2e ชุดเต็ม 6 shard (spec ของ Stripe ไม่อยู่ในชุดนี้ — FS-N3 ไม่ใช้ Stripe)

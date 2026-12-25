@@ -80,8 +80,8 @@ async function expectButtonsEnabled(page: Page, width: number) {
 }
 
 async function expectRegularPrice(page: Page) {
-  await expect(page.getByTestId("flash-price")).toHaveCount(0)
-  await expect(page.getByTestId("flash-original-price")).toHaveCount(0)
+  await expect(page.getByTestId("product-container").getByTestId("flash-price")).toHaveCount(0)
+  await expect(page.getByTestId("product-container").getByTestId("flash-original-price")).toHaveCount(0)
   const line = await page.getByTestId("product-price").evaluate((el) => getComputedStyle(el).textDecorationLine)
   expect(line, "product-price ไม่ขีดฆ่า").not.toContain("line-through")
 }
@@ -226,14 +226,14 @@ for (const viewport of VIEWPORTS) {
     try {
       // (d) ไม่ login ก่อน — เห็นราคา flash และจำกัดต่อคนตามกฎข้อ 28b
       await page.goto(`/${CC}/products/${p.handle}`)
-      await expect(page.getByTestId("flash-price")).toBeVisible()
+      await expect(page.getByTestId("product-container").getByTestId("flash-price")).toBeVisible()
       await expect(page.getByTestId("flash-customer-limit")).toHaveText(THAI)
       await expect(page.getByTestId("flash-customer-limit")).toContainText("1")
 
       // (c) login สิทธิ์เหลือ 1 → เลือก 3
       await loginCustomer(context, request, baseURL!)
       await page.goto(`/${CC}/products/${p.handle}`)
-      await expect(page.getByTestId("flash-price")).toBeVisible()
+      await expect(page.getByTestId("product-container").getByTestId("flash-price")).toBeVisible()
       await expect(page.getByTestId("add-product-button")).not.toHaveAttribute("aria-busy", "true")
       await chooseOption(page.getByTestId("product-quantity-select"), "3")
       const split = page.getByTestId("flash-qty-split")

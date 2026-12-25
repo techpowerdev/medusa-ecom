@@ -175,7 +175,7 @@ test("AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-but
     await expect(page.getByTestId("flash-sold-out")).toHaveText(FLASH_SOLD_OUT_TEXT)
     await expect(page.getByTestId("add-product-button")).toBeEnabled()
     await expect(page.getByTestId("product-availability")).toHaveText("มีสินค้า")
-    await expect(page.getByTestId("flash-price")).toHaveCount(0)
+    await expect(page.getByTestId("product-container").getByTestId("flash-price")).toHaveCount(0)
   })
 
   await step("PLP: การ์ดกลับไปแสดงราคาปกติ", async () => {

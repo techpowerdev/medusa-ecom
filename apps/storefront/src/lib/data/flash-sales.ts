@@ -32,14 +32,28 @@ export async function getActiveFlashSales(
   regionId: string,
   variantIds: string[]
 ): Promise<ActiveFlashSales | null> {
-  const ids = Array.from(new Set(variantIds))
-  if (!ids.length) {
-    return null
-  }
+  return mergeActiveFlashSales(await fetchActiveFlashSaleParts(regionId, variantIds))
+}
 
-  // FS-13: PLP มีหลายสินค้า → แบ่ง request ละไม่เกิน MAX_VARIANTS แล้วรวมผล (ยิงพร้อมกัน)
-  const parts = await Promise.all(
-    chunksOf(ids).map((variant_ids) =>
+/**
+ * FS-N3 (spec 03 กฎข้อ 55a): ข้อมูล flash ของการ์ด + `complete` = **ทุกชุดสำเร็จ** (ล้มบางชุด → `complete: false` แต่ `data` มีส่วนที่สำเร็จ)
+ * แบ่งชุดแบบเดียวกับ `getActiveFlashSales`; `variantIds` ว่าง → `{ data: null, complete: true }` โดยไม่ยิง
+ */
+export async function getActiveFlashSalesForCards(
+  regionId: string,
+  variantIds: string[]
+): Promise<{ data: ActiveFlashSales | null; complete: boolean }> {
+  const parts = await fetchActiveFlashSaleParts(regionId, variantIds)
+  return {
+    data: mergeActiveFlashSales(parts),
+    complete: parts.every((p) => p !== null),
+  }
+}
+
+// FS-13: PLP มีหลายสินค้า → แบ่ง request ละไม่เกิน MAX_VARIANTS (ยิงพร้อมกัน); ชุดที่ล้ม → null; ไม่มี variant → [] (ไม่ยิง)
+const fetchActiveFlashSaleParts = (regionId: string, variantIds: string[]) =>
+  Promise.all(
+    chunksOf(Array.from(new Set(variantIds))).map((variant_ids) =>
       sdk.client
         .fetch<ActiveFlashSales>("/store/flash-sales/active", {
           method: "GET",
@@ -49,8 +63,6 @@ export async function getActiveFlashSales(
         .catch(() => null)
     )
   )
-  return mergeActiveFlashSales(parts)
-}
 
 const chunksOf = (ids: string[]) => {
   const chunks: string[][] = []

@@ -154,7 +154,7 @@ test("AC-21: show_remaining=false (remaining_units=null) เลือก 3 → �
   try {
     await step("PDP เลือก 3 → ไม่มี flash-qty-split (ไม่รู้ยอดที่เหลือ = ไม่จำกัด) และปุ่มกดได้", async () => {
       await page.goto(`/${CC}/products/${handle}`)
-      await expect(page.getByTestId("flash-price")).toBeVisible()
+      await expect(page.getByTestId("product-container").getByTestId("flash-price")).toBeVisible()
       await expect(page.getByTestId("flash-remaining")).toHaveCount(0)
       await chooseOption(page.getByTestId("product-quantity-select"), "3")
       await expect(page.getByTestId("add-product-button")).toBeEnabled()

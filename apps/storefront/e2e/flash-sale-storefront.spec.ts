@@ -282,7 +282,7 @@ test("AC-13 (e) + AC-40 (b): units_sold ถึง total_cap → PDP แสดง
     await expectThai(page, ["flash-sold-out"])
     await expect(page.getByTestId("flash-sold-out")).toHaveText(FLASH_SOLD_OUT_TEXT)
     await expect(page.getByTestId("add-product-button")).toBeEnabled()
-    await expect(page.getByTestId("flash-price")).toHaveCount(0)
+    await expect(page.getByTestId("product-container").getByTestId("flash-price")).toHaveCount(0)
     await expect(page.getByTestId("flash-remaining")).toHaveCount(0)
     await evidence("05-pdp-flash-sold-out")
   })
