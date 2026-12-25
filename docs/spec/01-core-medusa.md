@@ -4664,3 +4664,285 @@ migration script ใหม่ 4 ตัว (CORE-N18, N23, N25 + N28) รัน�
   (ก) **[แนะนำ]** route ของ Medusa บังคับ true ทุก promotion fixed (รวม `GBT-*` ที่แก้ที่หน้า promotion); API ของ group buy คงรับ `false` ตาม ADR-011 (ฟอร์มของเรา default true และเป็นสวิตช์ที่ตั้งใจ) — ไม่แตะโค้ด GB ·
   (ข) บังคับทุกทางรวม API ของ group buy (แก้ validator + ADR-011 + test GB) — สม่ำเสมอกว่า งานเพิ่ม ~40 LOC + test ·
   (ค) ยกเว้น `GBT-*` จาก middleware (คงข้อความ ADR-011 ตรงตัว)
+
+## Follow-up r76 — ให้ลูกค้ารู้ว่ามีโค้ดส่วนลดอะไรบ้าง: รายการโค้ดสาธารณะ + ลิงก์ใส่โค้ดอัตโนมัติ (2026-12-25)
+Status: approved (owner อนุมัติเรื่อง ข. และ ค. 2026-12-25; ADR-056 accepted; Q-R76-1..5 owner 2026-12-25 = ก ทุกข้อ) · ตรวจบน develop `025b5d74` · ต่อจากกฎข้อ 208 · AC-640–654 · task CORE-N29..N34
+(เลข AC ข้าม AC-629–639 โดยตั้งใจ — สงวนให้ planner r75 (PR #1091) ที่ร่างขนานกันอยู่ กันเลขชน; ถ้า r75 ใช้ไม่ครบ ช่วงที่เหลือว่างได้ ไม่ต้องเลื่อนเลข r76)
+Goal (owner's words — ผ่าน session หลัก): "ให้ลูกค้ารู้ว่ามีโค้ดส่วนลดอะไรบ้าง" — ข. ลิงก์ใส่โค้ดอัตโนมัติ (กดจากโพสต์ LINE/โซเชียลแล้วได้ส่วนลดโดยไม่ต้องพิมพ์) ·
+ค. รายการโค้ดสาธารณะในตะกร้าและหน้าชำระเงิน (แอดมินเลือกว่าโค้ดไหนแสดงต่อสาธารณะ)
+Out of scope: เงื่อนไขยอดขั้นต่ำ (Q-R76-1) · โค้ดแบบ buy-get ในรายการสาธารณะ (ข้อความเงื่อนไขซับซ้อน — backlog) · แยกเหตุผลที่โค้ดใช้ไม่ได้ (backlog r73 ข้อ 6 — ใช้ข้อความเดิม) ·
+หน้า "โค้ดทั้งหมด" แยก/การ์ดบนหน้าสินค้า · แจ้งโค้ดทาง LINE/อีเมล · แก้ฟอร์ม promotion ของ `@medusajs/dashboard` · i18n storefront (ADR-014)
+
+### สิ่งที่พบจากโค้ด (`025b5d74`, path ใต้ `apps/` และ `node_modules` ของ Medusa 2.23.1)
+- Medusa ไม่มี store route อ่าน promotion: store มีแค่ `POST/DELETE /store/carts/:id/promotions` (`@medusajs/medusa/dist/api/store/carts/[id]/promotions/route.js` — ADD เมื่อ `promo_codes` ไม่ว่าง)
+  และ `api/store/middlewares.js` ไม่มี matcher ของ promotion → ต้องมี route ของเรา
+- โค้ดที่ไม่มีใน DB → `getPromotionCodesToApplyStep` throw `INVALID_DATA` "The promotion code X is invalid" (`core-flows/dist/cart/steps/get-promotion-codes-to-apply.js:62-65`) →
+  storefront `actionFailure` ได้ `"failed"` (`lib/util/action-result.ts:19-33`) = `PROMOTION_FAILED`; โค้ดที่มีแต่ไม่ผ่านเงื่อนไข (หมดเวลา/budget/rule) Medusa ตอบ 200 แต่ไม่ใส่ใน `cart.promotions`
+  → `PROMOTION_NOT_APPLICABLE` (`lib/forms/discount.ts:6-7`, `discount-code/index.tsx:31-47` `submitPromotionCodes`, กฎข้อ 63b)
+- storefront ใส่โค้ดผ่าน `applyPromotions(codes)` (`lib/data/cart.ts:513-547` — `POST /store/carts/:id` ด้วย `promo_codes` = ชุดเต็ม, ต้องมี JWT, 409 `PROMOTION_NOT_COMBINABLE`/`PAYMENT_ALREADY_COMPLETED`)
+  ซึ่ง `authenticate("customer", ["session", "bearer"])` matcher `/store/carts*` คุมทั้ง `/store/carts/:id` และ `/store/carts/:id/promotions` (`src/api/middlewares.ts:66-73`;
+  `:86-95` คือ guard PAY-28 ของ route แก้ cart) — ไม่มี guest
+- `Promotion` มี `metadata` (`@medusajs/promotion/dist/models/promotion.js:46`), `limit`/`used` (`:19-23`), status `draft|active|inactive`; `Campaign` มี `starts_at`/`ends_at` + `budget`
+  (`campaign.js`), `CampaignBudget.type` = `spend|usage|use_by_attribute|spend_by_attribute`, `limit`/`used` (`campaign-budget.js`, `utils/dist/promotion/index.js:47-53`)
+- admin: `POST /admin/promotions(/:id)` รับ `metadata` (`api/admin/promotions/validators.js:128,159`); หน้า detail ของ dashboard มี `MetadataSection` + drawer แก้ metadata
+  (`promotion-detail-*.mjs:519` `detailPageDefaultEntries`, `promotion-metadata-*.mjs` — ค่า `"true"` แปลงเป็น boolean `chunk-KUA2TO5K.mjs:378`);
+  zone `promotion.details.side` มีใน `@medusajs/admin-shared` 2.23.1 (`dist/index.js:323`); `@medusajs/dashboard/hooks` export `usePromotions` + `promotionsQueryKeys` แต่**ไม่มี** `usePromotion`/`useUpdatePromotion`
+  (`dist/hooks.d.ts:1937,1951`) → mutation ใช้ JS SDK (`src/admin/lib/client.ts`) + Tanstack Query
+- rule ของ promotion ที่ admin ตั้งได้: `customer.groups.id`, `region.id`, `shipping_address.country_code`, `sales_channel_id`, `currency_code` + target rule ของสินค้า/ค่าส่ง
+  (`api/admin/promotions/utils/rule-attributes-map.js:12-107`) — **ไม่มีเงื่อนไขยอดขั้นต่ำ** (→ Q-R76-1)
+- guard admin promotion เดิม: `adminPromotionLockMiddlewares` (`src/api/admin/promotions/group-buy-lock.ts:179-189` — อ่าน link ด้วย `promotionLinks()`/`once()` ครั้งเดียวต่อ request)
+  + `adminPromotionTaxInclusiveMiddlewares` (`fixed-tax-inclusive.ts`, กฎข้อ 198/205) ลงทะเบียนที่ `src/api/middlewares.ts:62-64`
+- ส่วนลด fixed ของ THB เป็นยอดรวม VAT เสมอหลัง CORE-N18 ☑ #1073 (กฎข้อ 198) → `application_method.value` ของ fixed = ยอดที่ลูกค้าเห็น; fixed ค่าส่ง active ไม่ได้ (CORE-N25 ☑ #1078, กฎข้อ 205b/e)
+- ซ้อนกัน: มีโค้ดใดๆ (`is_automatic=false`) → ราคาแฟลชหลุด ("code ชนะ" — ADR-009 เรื่องที่ 2 ข้อ 4, spec 03 AC-8 g; notice เดิม `flash-not-combinable` — `cart/components/flash-code-notice`);
+  `GB-*` + โค้ดอื่น → 409 `PROMOTION_NOT_COMBINABLE` (spec 04 กฎข้อ 7a); หน้า `/cart` มีหน่วยราคาแฟลชต่อ line แล้ว (`flashUnitsByLine(flashAllocation)` — `cart/templates/index.tsx:69`),
+  checkout ได้ `flashUnits` (`checkout-summary/index.tsx:17`)
+- affiliate ไม่มี promotion ของตัวเอง (ไม่มี link ใน `src/links/`; `affiliate.code` เป็น slug ของลิงก์ `/r/<code>` — `modules/affiliate/models/affiliate.ts:9`,
+  `app/[countryCode]/r/[code]/route.ts`) → "โค้ด affiliate" = promotion ที่แอดมินตั้งชื่อเท่ากับ `affiliate.code`
+- **ชน LIFF**: endpoint ของ LIFF คือ `/th` (ROADMAP "รอบ 60–62 — งาน owner", spec 11) และ LINE ส่ง `?code=&state=` (OAuth) กลับมาที่ endpoint หลัง login → ลิงก์รูป `/<cc>?code=XXX`
+  ใช้ไม่ได้ (→ Q-R76-2); มีแบบ landing ที่ตั้ง cookie แล้ว redirect อยู่แล้ว (`app/[countryCode]/r/[code]/route.ts` + `safeRedirectPath` ของ `lib/util/affiliate`)
+- cache: catalog ใช้ `CATALOG_REVALIDATE_SECONDS` (`lib/util/catalog-cache`, ADR-017) และมี guard `lib/data/catalog-revalidate.test.ts` ตรวจว่า `force-cache` ทุกจุดมี `revalidate`;
+  วันที่ใช้ `formatDateTime` (`lib/util/date.ts` — Asia/Bangkok), เงินใช้ `convertToLocale` (`lib/util/money`)
+- shadcn ที่มีแล้ว: `item`, `badge`, `button`, `alert`, `alert-dialog` (`src/components/ui/`) — ไม่ต้อง `shadcn add`
+
+### What Medusa already gives us (r76 — spec 01)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| เก็บ/ตรวจโค้ด, ช่วงเวลา, budget, จำนวนครั้ง | Promotion module (`Promotion`, `Campaign`, `CampaignBudget`, `limit`/`used`) — ตรวจตอนใส่โค้ดทุกครั้ง | use as-is |
+| ใส่โค้ดเข้า cart | `updateCartPromotionsWorkflow` ผ่าน `POST /store/carts/:id` (`promo_codes`) — `applyPromotions` เดิมของเรา | use as-is (+ `authenticate("customer")` เดิม) |
+| ซ้อนกับแฟลช/ซื้อกลุ่ม | hook `setPromotionContext`/`validate` ของเรา (ADR-009) | use as-is — storefront แค่เตือนก่อน (กฎข้อ 215) |
+| ธง "แสดงต่อสาธารณะ" | `Promotion.metadata` + `POST /admin/promotions/:id` + `MetadataSection` ของ dashboard | extend: key `storefront_public` (ADR-056) + guard middleware บน route เดิม (กฎข้อ 211) |
+| รายการโค้ดสาธารณะ | ไม่มี store route ของ promotion | custom: `GET /store/promotion-codes` อ่านอย่างเดียวด้วย `query.graph` (กฎข้อ 210) |
+| UI admin เปิด/ปิด | zone `promotion.details.side` + `data` ของ widget; `Container`/`Heading`/`Switch`/`Text`/`toast`/`Badge`/`Copy` ของ `@medusajs/ui`; `promotionsQueryKeys` ของ `@medusajs/dashboard/hooks`; JS SDK (`sdk.admin.promotion.update`) | use as-is (widget ใหม่ 1 ตัว — dashboard ไม่มี component "สวิตช์ metadata"; `MetadataSection` แก้ได้แต่ต้องพิมพ์ key เอง → Q-R76-5) |
+| cache รายการบน storefront | Next Data Cache + `revalidate` (ADR-017) | use as-is (`CATALOG_REVALIDATE_SECONDS`) — ไม่เพิ่ม infra |
+| การ์ด/ปุ่ม/ยืนยัน storefront | shadcn `Item`, `Badge`, `Button` (wrapper), `AlertDialog`, `Alert` | use as-is (มีแล้ว) |
+| landing ลิงก์ + cookie | แบบเดียวกับ `/<cc>/r/<code>` ของ affiliate (route handler + `NextResponse.cookies`) | use as-is (route ใหม่ตามแบบเดิม) |
+
+### Data model / Workflows
+none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056); ไม่มี workflow ใหม่ (route อ่านอย่างเดียว; การเขียน metadata ผ่าน `updatePromotionsWorkflow` ใน route ของ Medusa)
+
+### API routes (r76)
+- `GET /store/promotion-codes` — สาธารณะ (publishable key ตาม Medusa, ไม่ต้อง login — CLAUDE.md ข้อ 5 อ่านอย่างเดียว), ไม่มี query param, ไม่มี body
+  ```
+  200 { promotion_codes: [{
+    code: string,
+    type: "percentage" | "fixed",
+    value: number,                 // fixed = บาทรวม VAT (กฎข้อ 198), percentage = %
+    currency_code: string | null,  // fixed เท่านั้น
+    target: "items" | "order" | "shipping_methods",
+    allocation: "each" | "across" | null,
+    max_quantity: number | null,
+    limited_items: boolean,        // มี target rule ของสินค้า/หมวด/คอลเลกชัน ("เฉพาะสินค้าที่ร่วมรายการ")
+    ends_at: string | null         // campaign.ends_at (ISO)
+  }] }
+  ```
+  ไม่ส่ง `id`, `metadata`, rule, budget, `used`/`limit`, campaign name
+- `POST /admin/promotions` และ `POST /admin/promotions/:id` (route ของ Medusa) — guard ใหม่ตามกฎข้อ 211 (400 `NOT_ALLOWED`)
+
+### Admin UI และ Storefront pages
+- admin: widget `src/admin/widgets/promotion-storefront-public.tsx` zone `promotion.details.side` (กฎข้อ 212)
+- storefront: การ์ดโค้ดสาธารณะใน `DiscountCode` (หน้า `/cart` + checkout — กฎข้อ 214–215); route `app/[countryCode]/promo/[code]/route.ts` + notice โค้ดที่รอใช้ (กฎข้อ 216)
+
+### Business rules (r76 — spec 01)
+209. (CORE-N29 — ADR-056) "โค้ดสาธารณะ" = helper pure ตัวเดียว `publicPromotionIneligibility(p, affiliateCodes)` ใน `src/lib/public-promotion.ts` คืน `null` (แสดงได้) หรือเหตุผลแรกที่พบตามลำดับ:
+     (a) `metadata.storefront_public !== true` (boolean จริงเท่านั้น — `"true"` string ไม่นับ) → `not_flagged`;
+     (b) `is_automatic === true` → `automatic`; (c) `type !== "standard"` (buy-get) → `buyget`;
+     (d) มี link `group_buy_group` หรือ `group_buy_campaign` หรือ code ขึ้นต้น `GB-`/`GBT-` (ไม่สนตัวพิมพ์) → `group_buy`;
+     (e) มี rule (rules ระดับ promotion) ที่ `attribute` ขึ้นต้น `customer.` (เช่น `customer.groups.id`) → `customer_specific`;
+     (f) code ตรงกับ `affiliate.code` ใดๆ แบบไม่สนตัวพิมพ์ → `affiliate`;
+     (g) `application_method.type = "fixed"` และ `target_type = "shipping_methods"` → `fixed_shipping` (กฎข้อ 205 — ป้องกันของเก่า);
+     (h) code ไม่ตรง `PROMO_LINK_CODE = /^[A-Za-z0-9_-]{1,64}$/` → `code_format` (ลิงก์/การ์ดใช้ code นี้ใน URL และ cookie — กฎข้อ 216)
+     สถานะการใช้งาน (เวลา/budget) **ไม่อยู่ใน helper นี้** — ตรวจแยกตอนอ่าน (กฎข้อ 210b) เพราะเปลี่ยนตามเวลา
+210. (CORE-N29) `GET /store/promotion-codes` (`src/api/store/promotion-codes/route.ts`):
+     (a) `query.graph` ครั้งเดียว entity `promotion` ด้วย filter ที่ export เป็นค่าคงที่ `PUBLIC_PROMOTION_FILTERS` (ให้ integration ใช้ตัวเดียวกัน) และ `pagination.take` เสมอ;
+         fields: `code`, `type`, `is_automatic`, `metadata`, `limit`, `used`,
+         `rules.attribute`, `application_method.{type,value,currency_code,target_type,allocation,max_quantity}`, `application_method.target_rules.attribute`,
+         `campaign.{starts_at,ends_at}`, `campaign.budget.{type,limit,used}`, `group_buy_group.id`, `group_buy_campaign.id`; แล้ว `query.graph` ไม่เกินครั้งเดียว entity `affiliate` filter `code` = รายการ code ที่เหลือ
+         (ทั้งตัวเดิมและตัวพิมพ์เล็ก — ไม่มีรายการ = ไม่ query) → รวม **≤ 2 query.graph ต่อ request ไม่ขึ้นกับจำนวน promotion** (ไม่ N+1)
+     (a1) **จำนวนแถวที่อ่านต้องไม่โตตามจำนวนกลุ่มซื้อ** (ADR-056 ข้อ 5 — `GB-<token>` สะสม 1 ตัวต่อกลุ่ม ทั้ง `active` และ `is_automatic=false` ไม่มีวันลด) — **ห้ามอ่านทุก promotion ที่ active แล้วกรองในหน่วยความจำ**;
+         builder เลือก filter ตามลำดับและต้องพิสูจน์ด้วย integration (AC-642 (2)) บน Medusa 2.23.1:
+         ① `{ status: "active", is_automatic: false, metadata: { storefront_public: true } }` กรองใน DB (JSON property ของ MikroORM) + `take: PUBLIC_PROMOTION_LIMIT * 2` — ใช้ได้ = จบ;
+         ② ① ไม่ได้ (DAL ทิ้ง/ error) → `{ status: "active", is_automatic: false, code: <ตัด `GB-%`/`GBT-%` แบบไม่สนตัวพิมพ์ ด้วย `$not`+`$ilike` หรือรูปที่ DAL รองรับ> }`
+            + `take: PUBLIC_PROMOTION_SCAN_LIMIT = 200` เรียง `created_at` ใหม่ก่อน แล้วกรอง metadata ในหน่วยความจำ; ถ้าได้ครบ 200 แถว → `logger.warn` (ไม่มี code ใน log) ว่าอาจมีโค้ดสาธารณะตกหล่น;
+         ③ ทั้งสองใช้ไม่ได้ → หยุดถาม planner (ADR-056 ข้อ 5 ค) — ระบุใน PR ว่าใช้ ① หรือ ② พร้อมผล AC-642 (2)
+     (b) ใช้ได้ตอนนี้ (`now` = เวลาของ request): `campaign` null หรือ (`starts_at` null หรือ ≤ now) และ (`ends_at` null หรือ > now); `limit` null หรือ `used < limit`;
+         `budget` null หรือ type `use_by_attribute`/`spend_by_attribute` (ต่อคน — สาธารณะไม่รู้ จึงแสดง) หรือ `limit` null หรือ `used < limit` (เทียบด้วย `MathBN` — CLAUDE.md)
+     (c) ผ่าน (b) และ helper กฎข้อ 209 คืน `null` → map เป็นรูปของ "API routes (r76)"; `limited_items` = มี `target_rules` อย่างน้อย 1; `value` จาก `raw_value`/`MathBN` เป็น number
+     (d) เรียง `ends_at` จากใกล้สุด (null ท้าย) แล้ว `code` ตามตัวอักษร; ส่งไม่เกิน `PUBLIC_PROMOTION_LIMIT = 20`
+     (e) ไม่ authenticate, ไม่อ่าน cart/customer; ไม่มีโค้ดสาธารณะ = `{ promotion_codes: [] }` 200
+211. (CORE-N30 — ADR-056) guard `guardStorefrontPublic` ใหม่ใน `src/api/admin/promotions/storefront-public.ts` บน `POST /admin/promotions` และ `POST /admin/promotions/:id`
+     ลงทะเบียน**หลัง** guard เดิมทั้งหมด (GB-* locked ข้อความเดิมก่อน — แบบกฎข้อ 198b):
+     (a) ทำงานเฉพาะเมื่อ **ค่าผล** ของ `metadata.storefront_public` = `true` (body ก่อน, ค่าเดิมรอง — เช่นแก้ code ของโค้ดที่เปิดไว้ก็ตรวจ); ค่าผลอื่น (false/ลบ key/ไม่เคยเปิด) → `next()` เสมอ (ปิดได้ทุกเมื่อ)
+     (b) ค่าผลของ promotion (field ต่อ field แบบกฎข้อ 198a: `code`, `is_automatic`, `type`, `application_method.type/target_type` จาก body ก่อน แล้วค่าเดิมจาก `promotionLinks()` — ขยาย fields ของ
+         `promotionLinks` ด้วย `code`, `is_automatic`, `type`, `metadata`, `rules.attribute`; promotion ยังเป็น query.graph ครั้งเดียวต่อ request) + rules ของ body (create)
+         + `query.graph` entity `affiliate` **อีกไม่เกิน 1 ครั้ง** (filter `code` = code ค่าผล ทั้งตัวเดิมและตัวพิมพ์เล็ก — ทำเฉพาะเมื่อ (a) เป็นจริง) → รวม ≤ 2 query.graph เพิ่มต่อ request → helper กฎข้อ 209 ≠ `null`
+         → 400 `NOT_ALLOWED` ข้อความคงที่สองภาษาจาก map เหตุผล → ข้อความ (`STOREFRONT_PUBLIC_MESSAGES`) เช่น `group_buy`: "โค้ดซื้อแบบกลุ่มแสดงต่อสาธารณะไม่ได้ / Group-buy codes cannot be shown publicly",
+         `customer_specific`: "โค้ดที่จำกัดลูกค้า/กลุ่มลูกค้าแสดงต่อสาธารณะไม่ได้ / Codes limited to customers or customer groups cannot be shown publicly",
+         `affiliate`: "โค้ดนี้ตรงกับรหัส affiliate แสดงต่อสาธารณะไม่ได้ / This code matches an affiliate code and cannot be shown publicly" (ทุกเหตุผลมีข้อความ — unit ตรวจครบ key)
+     (c) rule ที่เพิ่มภายหลังผ่าน `/admin/promotions/:id/rules/batch` **ไม่ถูก guard นี้** — route อ่านกรองทิ้งเอง (กฎข้อ 210c) และ widget แสดงเหตุผล (กฎข้อ 212c)
+     (d) metadata key อื่นคงเดิม (Promotion module merge metadata — builder ยืนยันด้วย integration ว่า key อื่นไม่หาย)
+212. (CORE-N31 — Q-R76-5) widget admin `src/admin/widgets/promotion-storefront-public.tsx` zone `promotion.details.side` (`id` string literal `promotion-storefront-public`):
+     (a) `Container` + `Heading` "Storefront code list" + `Switch` ของ `@medusajs/ui` testid `promotion-storefront-public-switch` สถานะ = `data.metadata?.storefront_public === true`;
+         ข้อความทุกตัวผ่าน i18n ของ admin (`en` = ข้อความอังกฤษข้างต้น, `th` เช่น "แสดงในรายการโค้ดของร้าน" — ADR-031)
+     (b) เปลี่ยนสวิตช์ → `sdk.admin.promotion.update(id, { metadata: { storefront_public: <ค่าใหม่> } })` ผ่าน `useMutation` แล้ว invalidate `promotionsQueryKeys.detail(id)` + `promotionsQueryKeys.lists()`;
+         ระหว่างส่ง `Switch` disabled (กันกดซ้ำ — CLAUDE.md); สำเร็จ → `toast.success`; 400 → `toast.error` ข้อความจาก backend (กฎข้อ 211b) และสวิตช์กลับค่าเดิม
+     (c) helper pure ฝั่ง admin `storefrontPublicHint(promotion)` (ไฟล์ `src/admin/lib/promotion-storefront-public.ts` — ตรวจจาก `data` เท่านั้น ไม่มี request เพิ่ม): automatic/buy-get/`GB-`/`GBT-`/fixed ค่าส่ง/code ผิดรูปแบบ
+         → สวิตช์ disabled + `Text` testid `promotion-storefront-public-hint` บอกเหตุผล; status ≠ `active` (เปิดไว้) → hint "แสดงเมื่อเปิดใช้งาน"; campaign หมดเวลา → hint "หมดเวลาแล้ว ไม่แสดง"
+         (rule ลูกค้า/affiliate ตรวจที่ backend — 211b)
+     (d) ลิงก์แชร์ testid `promotion-storefront-link` + `Copy` ของ `@medusajs/ui` แสดง**เมื่อ code ผ่าน `PROMO_LINK_CODE` เท่านั้น ไม่ขึ้นกับสวิตช์** (ลิงก์ใช้ได้กับทุกโค้ด — กฎข้อ 216d; สวิตช์คุมแค่รายการในตะกร้า):
+         ค่า = `<storefront_url>/th/promo/<encodeURIComponent(code)>`; `storefront_url` มาจาก route admin ใหม่ `GET /admin/storefront-url` (`src/api/admin/storefront-url/route.ts` — `/admin/*` มี auth ของ
+         Medusa แล้ว) ที่อ่าน `process.env.STOREFRONT_URL` **ตอน runtime** ตัด `/` ท้าย คืน `{ storefront_url: string | null }` (null เมื่อไม่ใช่ URL http(s) — แบบ `isHttpUrl` ของ `src/lib/prod-guards.ts`)
+         — เหตุผล: admin bundle ฝัง `VITE_*` ตอน build เท่านั้น แต่ Dockerfile/CI/compose ตั้ง `STOREFRONT_URL` แบบ runtime (`apps/backend/Dockerfile:23` ใส่ค่า `build-only.invalid` ตอน build,
+         `docker-compose.prod.yml:6`, `ci.yml:186,299`) จึงไม่เพิ่ม build arg/env ใหม่; production บังคับ `STOREFRONT_URL` แล้ว (OPS-7 `prod-guards.ts:41`) → prod ได้ URL เต็มเสมอ;
+         dev ที่ไม่ตั้ง → แสดง path `/th/promo/<code>`; อ่านด้วย `useQuery` key คงที่ (`["storefront-url"]`, `staleTime: Infinity`) ครั้งเดียวต่อ session ของ admin
+     (e) ไม่สร้าง component ใหม่ที่ dashboard มี; ไม่มีฟอร์มใหม่; route ใหม่มีแค่ (d)
+213. (CORE-N32) ข้อความเงื่อนไขของการ์ด — helper pure `publicCodeTerms(code)` ใน `lib/util/public-promotion.ts` คืน `{ headline: string; details: string[] }` ภาษาไทยล้วน (ยกเว้นตัว code):
+     (a) `headline`: percentage + items/order → "ลด {value}%"; percentage + shipping 100 → "ส่งฟรี"; percentage + shipping < 100 → "ลดค่าส่ง {value}%";
+         fixed + items + `each` → "ลด {เงิน} ต่อชิ้น"; fixed อื่น → "ลด {เงิน}" (`convertToLocale`, รวม VAT — กฎข้อ 198)
+     (b) `details`: `max_quantity` ≥ 1 และ allocation `each` → "สูงสุด {n} ชิ้น"; `limited_items` → "เฉพาะสินค้าที่ร่วมรายการ"; `ends_at` → "ใช้ได้ถึง {formatDateTime(ends_at)}";
+         ไม่มีบรรทัด "ขั้นต่ำ" (Q-R76-1)
+     (c) storefront ตัดการ์ด fixed ที่ `currency_code` ≠ `cart.currency_code` (ไม่แสดง)
+214. (CORE-N32) รายการโค้ดสาธารณะใน `/cart` และ checkout:
+     (a) data function `listPublicPromotionCodes()` ใน `lib/data/promotions.ts`: `GET /store/promotion-codes` ด้วย `cache: "force-cache"` + `next.revalidate = CATALOG_REVALIDATE_SECONDS` (ADR-017; ไม่ส่ง JWT —
+         ผลเหมือนกันทุกคน) — ล้ม/timeout → `[]` (ไม่แสดงส่วนนี้ ไม่บล็อกหน้า); หน้า cart/checkout (server) อ่านครั้งเดียวต่อหน้าแล้วส่ง prop `publicCodes` ผ่าน `Summary`/`CheckoutSummary` → `DiscountCode`
+     (b) `DiscountCode` แสดงส่วน testid `public-promo-list` ใต้ฟอร์มเพิ่มโค้ด เมื่อมีการ์ด ≥ 1 หลังกฎข้อ 213c: หัวข้อ "โค้ดส่วนลดที่ใช้ได้" + การ์ดละ 1 shadcn `Item` (`variant="outline"`)
+         testid `public-promo-card` `data-code=<code>`: `Badge` code testid `public-promo-code`, `headline` testid `public-promo-headline`, `details` testid `public-promo-detail`, ปุ่ม "ใช้โค้ด" testid `public-promo-apply`
+     (c) กด "ใช้โค้ด" → ใช้ `submitPromotionCodes([...knownCodes(), code], code, PROMOTION_FAILED, rememberCodes)` เดิม (กฎข้อ 72/98) และ `busyRef`/`removingCode` เดิมของ `DiscountCode`
+         (ปุ่มทุกใบ + ฟอร์ม disabled ระหว่างส่ง — action โค้ดค้างได้ทีละหนึ่ง กฎข้อ 98a); ปุ่มที่กดมี `isLoading` (`aria-busy` — spec 09 กฎ 118); error → ข้อความใต้การ์ดนั้น testid `public-promo-error`
+         (ข้อความเดิมของ `submitPromotionCodes`: `PROMOTION_NOT_APPLICABLE` / `PROMOTION_FAILED` / unauthorized เดิม)
+     (d) code ที่อยู่ใน `cart.promotions` แล้ว (เทียบไม่สนตัวพิมพ์) → การ์ดยังแสดง ปุ่มเปลี่ยนเป็น "ใช้แล้ว" disabled (`public-promo-apply` `disabled`)
+     (e) ไม่มี JWT ไม่เกิดในทางปกติ (cart/checkout มีเฉพาะลูกค้าที่ login — CORE-6); ถ้า action คืน unauthorized ใช้ข้อความ/ลิงก์ "เข้าสู่ระบบ" เดิมของ `submitPromotionCodes`
+215. (CORE-N33 — Q-R76-4) เตือนก่อนใช้โค้ดที่ทำให้ส่วนลดอื่นหลุด — helper pure `promoConflict({ promotions, flashUnits })` ใน `lib/util/public-promotion.ts`:
+     (a) cart มีโค้ด `GB-*` (ไม่สนตัวพิมพ์) → `"group_buy"`; มิฉะนั้นมี line ที่ `flashUnits[line] > 0` → `"flash"`; นอกนั้น `null`
+         (`flashUnits` = `flashUnitsByLine(flashAllocation)` ที่ `/cart` มีแล้ว และ `flashUnits` prop ของ checkout — ไม่มี request เพิ่ม)
+         **ยอมรับการ degrade**: อ่าน allocation ล้ม (`flashAllocation` null → `flashUnits` ว่าง) → `null` = ไม่มี dialog แฟลช (การ์ดใช้โค้ดได้ทันที; ลิงก์ใส่เอง) —
+         ไม่มีส่วนลดผิด (Medusa ตัดราคาแฟลชตาม ADR-009) และ notice `flash-not-combinable` เดิมยังแจ้งหลังใส่; ไม่ยิง request เพิ่มเพื่อกันกรณีนี้
+     (b) `"group_buy"` → ปุ่ม `public-promo-apply` ทุกใบ disabled + ข้อความ testid `public-promo-conflict` "โค้ดส่วนลดใช้ร่วมกับราคาซื้อแบบกลุ่มไม่ได้" (spec 04 กฎข้อ 7a — Medusa ปฏิเสธอยู่แล้ว)
+     (c) `"flash"` → กด "ใช้โค้ด" เปิด `AlertDialog` testid `public-promo-confirm` หัวข้อ "ใช้โค้ดแทนราคาแฟลช?" เนื้อหา "สินค้าราคาแฟลชในตะกร้าจะกลับเป็นราคาปกติ เพราะใช้ร่วมกับโค้ดส่วนลดไม่ได้"
+         ปุ่ม "ใช้โค้ด" testid `public-promo-confirm-apply` / "ยกเลิก" testid `public-promo-confirm-cancel`; ยกเลิก → ไม่มี request; ยืนยัน → ทางเดียวกับกฎข้อ 214c;
+         หลังใส่สำเร็จ notice `flash-not-combinable` เดิมแสดงตามกฎเดิม (AC-8 g) — ไม่เพิ่มข้อความใหม่
+     (d) ฟอร์มพิมพ์โค้ดเอง (`discount-input`) **ไม่เปลี่ยน** (ไม่เตือน — คงพฤติกรรม AC-8 g เดิม)
+216. (CORE-N34 — Q-R76-2 = ก, Q-R76-3 = ก) ลิงก์ใส่โค้ดอัตโนมัติ:
+     (a) route `app/[countryCode]/promo/[code]/route.ts` GET (แบบ `/r/[code]`): code ผ่าน `PROMO_LINK_CODE` (กฎข้อ 209h) → ตั้ง cookie `_pending_promo` = code (`httpOnly`, `sameSite: "lax"`,
+         `secure` เมื่อ production, `path: "/"`, `maxAge` = `PENDING_PROMO_MAX_AGE` = 86400 วินาที) ทับค่าเดิม; ไม่ผ่าน → ไม่ตั้ง cookie;
+         ทั้งสองทาง 302 ไป `${getRequestOrigin(request)}${affiliateLandingPath(cc, safeRedirectPath(to))}` — **รูปเดียวกับ `/r/[code]` ตรงตัว** (`app/[countryCode]/r/[code]/route.ts:49-55`,
+         `lib/util/affiliate.ts:8-20`): `to` เป็น path **ไม่มี country code** (เช่น `?to=/products/<handle>` → `/<cc>/products/<handle>`); `to` ไม่มี/ไม่ขึ้นต้น `/`/ขึ้นต้น `//`/มี `\` หรือ control char
+         → `safeRedirectPath` คืน `"/"` → ไป `/<cc>` (หน้าแรก); ใช้ helper เดิมสองตัวโดยไม่แก้ (ไม่ทำ helper ใหม่); `Location` เป็น URL เต็ม (origin ของ request) และ pathname/query **ไม่มี code**
+         (มีแค่ query ที่อยู่ใน `to`);
+         header `Cache-Control: no-store` + `Referrer-Policy: no-referrer`; ไม่เรียก backend, ไม่อ่าน/เขียนข้อมูลลูกค้า, URL ไม่มีข้อมูลส่วนตัว (มีแค่ code ของร้าน)
+     (b) notice โค้ดที่รอใช้: server component `PendingPromoNotice` ในหน้า `/cart` (ทั้งตะกร้าว่าง/ไม่มี login) และ checkout อ่าน cookie → มีค่า → `Alert` testid `pending-promo-notice`:
+         ไม่มี JWT → "โค้ด {code} จะถูกใช้เมื่อเข้าสู่ระบบและมีสินค้าในตะกร้า" + `AccountLink` เดิม (CORE-103, กลับ `/cart`); มี JWT แต่ตะกร้าว่าง → "…จะถูกใช้เมื่อมีสินค้าในตะกร้า";
+         ปุ่ม "ไม่ใช้โค้ดนี้" testid `pending-promo-dismiss` → server action ลบ cookie (ไม่มี request ไป backend)
+     (c) ใช้อัตโนมัติ: client component `PendingPromoApplier` (ใน `PendingPromoNotice` เมื่อมี JWT + cart มี item) เรียก server action `applyPendingPromotion()` **ครั้งเดียวต่อ mount** (ref กัน StrictMode/re-render):
+         action อ่าน cookie → ไม่มี → `{ state: "none" }`; มีแต่ไม่ผ่าน `PROMO_LINK_CODE` (cookie ถูกแก้เอง) → ลบ cookie, `{ state: "none" }` ไม่เรียก backend
+         (ตรวจรูปแบบซ้ำทุกครั้งที่อ่าน cookie — ทั้ง (b) และ (c); (b) ไม่แสดง notice ของค่าที่ไม่ผ่าน); ตรวจ `promoConflict` (กฎข้อ 215a — อ่าน cart + allocation ฝั่ง server ด้วย data function เดิม) ≠ null → `{ state: "conflict", reason }` (คง cookie;
+         `"flash"` → notice ปุ่ม "ใช้โค้ด" testid `pending-promo-apply` เปิด `AlertDialog` ของกฎข้อ 215c; `"group_buy"` → ข้อความ 215b และปุ่ม "ไม่ใช้โค้ดนี้") ; มิฉะนั้น `applyPromotions([...โค้ดลูกค้าใน cart, code])`:
+         สำเร็จและ code อยู่ในผล → ลบ cookie, `{ state: "applied" }` → notice testid `pending-promo-result` "ใช้โค้ด {code} แล้ว"; สำเร็จแต่ไม่อยู่ในผล → ลบ cookie, ข้อความ `PROMOTION_NOT_APPLICABLE`;
+         `unauthorized` → คง cookie (ข้อความไม่มี JWT ของ (b)); error อื่น → ลบ cookie + `actionErrorMessage(error, PROMOTION_FAILED)` (กันวนซ้ำ — ลูกค้าพิมพ์เองได้):
+         `"failed"` (รวมโค้ดที่ไม่มีใน DB — "สิ่งที่พบจากโค้ด") → fallback `PROMOTION_FAILED` ตรงตัว (AC-652 (2)), 409 `PROMOTION_NOT_COMBINABLE`/`PAYMENT_ALREADY_COMPLETED` → ข้อความเดิมของ code นั้น
+         แล้ว `router.refresh()` เมื่อ cart เปลี่ยน
+     (d) code ที่ใส่ผ่านลิงก์ไม่ต้องเป็นโค้ดสาธารณะ (Medusa ตรวจเอง); cookie ไม่ถูกส่งไป backend ในทางอื่นนอกจาก `applyPromotions`
+     (e) cookie ล้างเมื่อ: ใส่แล้ว/ใช้ไม่ได้ (c), กด "ไม่ใช้โค้ดนี้" (b), logout (`signout` ของ `lib/data/customer.ts`) และ `expireSession` (JWT หมด) — **คงไว้ตอน login/สมัคร** เพราะ flow ต้องใช้หลัง login
+         (ต่างจากบทเรียน cookie สถานะชั่วคราวของ LINE-N3 ที่ล้างทุกครั้งที่ตั้ง session — ยอมรับเพราะ code เป็นข้อมูลสาธารณะของร้าน ไม่ผูกตัวตน; Q-R76-3)
+     (f) middleware ของ storefront ไม่แก้ (`/<cc>/promo/...` มี country code แล้ว); ไม่ใช้ query `?code=` (ชน LIFF — "สิ่งที่พบจากโค้ด")
+
+### Acceptance criteria (r76 — spec 01)
+- ☐ AC-640 (CORE-N29, กฎ 209) unit `src/lib/__tests__/public-promotion.unit.spec.ts`: ตารางเคส (a)–(h) ได้เหตุผลตรงตัวตามลำดับ (เคสที่ผิดหลายข้อได้ข้อแรก); `storefront_public: "true"` (string) → `not_flagged`;
+  `GBT-abc`/`gb-x` → `group_buy`; affiliate `MyShop` กับ code `myshop` → `affiliate`; promotion ปกติ percentage items มีธง → `null`; code `SAVE 10` → `code_format`
+- ☐ AC-641 (CORE-N29, กฎ 210) integration `integration-tests/http/core-n29-public-promotion-codes.spec.ts` (ไม่ส่ง JWT, ส่ง publishable key): สร้าง (1) `PUB10` percentage 10% items มีธง active,
+  (2) `PUBFIX` fixed ฿100 order มีธง, (3) `NOFLAG` ไม่มีธง, (4) `DRAFTPUB` มีธง status draft, (5) `AUTOPUB` automatic มีธง, (6) `CUSTPUB` มีธง + rule `customer.groups.id`, (7) `AFFPUB` มีธง + affiliate code `affpub`,
+  (8) `ENDEDPUB` มีธง campaign `ends_at` อดีต, (9) `FUTUREPUB` campaign `starts_at` อนาคต, (10) `BUDGETPUB` campaign budget usage limit 1 used 1, (11) `LIMITPUB` `limit` 1 `used` 1,
+  (12) `PERCUST` มีธง budget `use_by_attribute` (attribute `customer_id`) → response 200 มี code **เฉพาะ** `PUB10`, `PUBFIX`, `PERCUST`; object ของ `PUBFIX` = `{ code, type: "fixed", value: 100, currency_code: "thb", target: "order",
+  allocation: "across", max_quantity: null, limited_items: false, ends_at: null }`; key ของทุก object = ชุดในหัวข้อ "API routes (r76)" พอดี (ไม่มี `id`/`metadata`); `GB-*` ของกลุ่มที่ฟิกซ์เจอร์ GB สร้างไม่อยู่ในผล;
+  `POST` ไป route เดียวกัน → 404 (ไม่มี handler เขียน)
+- ☐ AC-642 (CORE-N29, กฎ 210a/d) (1) unit ของ handler ด้วย `query` จำลอง: promotion 300 แถว (มี `GB-*` 250 แถว) → `query.graph` ถูกเรียก ≤ 2 ครั้ง และผลมีไม่เกิน 20 ตัวเรียงตาม `ends_at` (null ท้าย) แล้ว `code`;
+  ไม่มีผลผ่าน (a) → ไม่ query affiliate (เรียก 1 ครั้ง); argument ของ `query.graph` promotion มี `pagination.take` ≤ 200 และ filter = `PUBLIC_PROMOTION_FILTERS`;
+  (2) **จำนวนแถวที่อ่าน** — integration ไฟล์เดียวกัน: ฟิกซ์เจอร์ข้อ AC-641 + promotion `GB-*` active `is_automatic=false` 250 ตัว (สร้างด้วย workflow ของ Medusa ตรง เร็วกว่าผ่านกลุ่ม) + `GBT-*` 5 ตัว →
+  เรียก `query.graph({ entity: "promotion", fields: ["code"], filters: PUBLIC_PROMOTION_FILTERS, pagination: { take: 1000 } })` ตรงจาก container: ทาง ① ได้ `data` เฉพาะ promotion ที่มีธง (ไม่มี `GB-`/`GBT-`/`NOFLAG`)
+  · ทาง ② ได้ `data` ที่**ไม่มี code ขึ้นต้น `GB-`/`GBT-` แม้แต่ตัวเดียว** (พิสูจน์ว่าตัดใน DB ไม่ใช่ในหน่วยความจำ) และ `length` = จำนวน promotion ที่ไม่ใช่ GB ในฟิกซ์เจอร์; จากนั้น `GET /store/promotion-codes` → ผลเท่ากับ AC-641;
+  ทาง ② เพิ่ม: promotion ที่มีธง 201 ตัวที่ไม่ใช่ GB → handler อ่าน ≤ 200 แถวและมี `logger.warn` 1 ครั้ง (ดักที่ `Transport.prototype.log` ของ winston แบบ `line-email-request.spec.ts`)
+- ☐ AC-643 (CORE-N30, กฎ 211) integration `integration-tests/http/core-n30-storefront-public-guard.spec.ts` (admin): (1) `POST /admin/promotions/:id` `{ metadata: { storefront_public: true } }` ของ percentage ปกติ → 200 และ
+  `GET` ได้ `true` พร้อม metadata key เดิม (`note: "x"` ที่ตั้งไว้ก่อน) ยังอยู่; (2) ของ promotion ที่มี rule `customer.groups.id` → 400 ข้อความ `customer_specific`; (3) code เท่า affiliate code → 400 `affiliate`;
+  (4) `GBT-*` ของแคมเปญ → 400 `group_buy`; (5) `GB-*` ของกลุ่ม → ข้อความ locked เดิม (กฎ 48 spec 04 — guard เดิมมาก่อน); (6) automatic → 400 `automatic`; (7) `{ storefront_public: false }` ของทุกเคสข้างบน → 200;
+  (8) `POST /admin/promotions` สร้างพร้อมธง + rule `customer.groups.id` ใน body → 400 และไม่มี promotion ถูกสร้าง; (9) promotion ที่เปิดธงแล้ว แก้ `code` เป็นค่าที่ตรง affiliate → 400;
+  (10) unit: `STOREFRONT_PUBLIC_MESSAGES` มีข้อความทุกเหตุผลของกฎ 209 และทุกข้อความมีอักษรไทยและละติน
+- ☐ AC-644 (CORE-N31, กฎ 212) admin e2e `e2e/core-n31-promotion-storefront-public.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า detail ของ promotion percentage ปกติ (สร้างผ่าน API ใน test) →
+  `promotion-storefront-public-switch` ไม่ checked และ `promotion-storefront-link` visible แล้ว (ไม่ขึ้นกับสวิตช์) ข้อความ = `<STOREFRONT_URL ของ CI ตัด / ท้าย>/th/promo/<code>` ตรงตัว (CI ตั้ง `http://localhost:8000` — `ci.yml:186,299`)
+  → คลิก → `expect.poll` `GET /admin/promotions/:id` ได้ `metadata.storefront_public === true`; promotion code `SAVE 10` → ไม่มี `promotion-storefront-link`;
+  integration ของ route `GET /admin/storefront-url` (ไฟล์ `integration-tests/http/core-n31-storefront-url.spec.ts`): ไม่มี token admin → 401; มี → `{ storefront_url: <ค่า env ตัด / ท้าย> }`; env ไม่ใช่ http(s) → `null`;
+  คลิกซ้ำเร็ว 2 ครั้งระหว่างส่ง → มี request `POST /admin/promotions/:id` 1 ครั้ง (สวิตช์ disabled); คลิกอีกครั้ง → `false`; หน้า detail ของ promotion automatic → สวิตช์ disabled และ `promotion-storefront-public-hint` visible;
+  promotion ที่มี rule `customer.groups.id` → คลิก → toast error ที่มีข้อความ en ของ `customer_specific` และสวิตช์กลับเป็นไม่ checked; unit i18n: key ของ widget มีทั้ง `en` และ `th` และค่า `th` มีอักษรไทย
+- ☐ AC-645 (CORE-N32, กฎ 213) unit Vitest `src/core-n32-public-promo-terms.test.ts`: percentage 10 items → headline "ลด 10%"; shipping 100 → "ส่งฟรี"; shipping 50 → "ลดค่าส่ง 50%"; fixed 100 THB order →
+  headline = "ลด " + `convertToLocale({ amount: 100, currency_code: "thb" })`; fixed each max 2 → "…ต่อชิ้น" + detail "สูงสุด 2 ชิ้น"; `limited_items` → "เฉพาะสินค้าที่ร่วมรายการ"; `ends_at` → "ใช้ได้ถึง " + `formatDateTime`;
+  ทุก headline/detail ไม่มีอักษรละติน ≥ 2 ตัวติดกัน (ยกเว้นในเงิน); fixed `currency_code: "usd"` กับ cart THB → ถูกตัด
+- ☐ AC-646 (CORE-N32, กฎ 214) e2e prod build `e2e/core-n32-public-promo-list.spec.ts` (ลูกค้า login, สินค้า seed, promotion สร้างผ่าน admin API: `PUBTEN` percentage 10% items มีธง, `PUBPROD` percentage มีธง + target rule สินค้าอื่นที่ไม่อยู่ในตะกร้า,
+  `HIDDEN` ไม่มีธง): ที่ `/th/cart` (390 และ 1280) — `public-promo-card[data-code=PUBTEN]` และ `[data-code=PUBPROD]` visible, ไม่มี `[data-code=HIDDEN]`; ข้อความ `public-promo-headline` ของ `PUBTEN` = ค่าจาก `publicCodeTerms` (import);
+  คลิก `public-promo-apply` ของ `PUBTEN` → `discount-row` มี `PUBTEN` และ `cart-discount` > 0 และปุ่มของ `PUBTEN` disabled ข้อความ "ใช้แล้ว"; คลิกของ `PUBPROD` → `public-promo-error` ใต้การ์ดนั้น = `PROMOTION_NOT_APPLICABLE` (≠ `PROMOTION_FAILED`);
+  ที่ `/th/checkout?step=…` มี `public-promo-list` เช่นกัน; 390: `document.documentElement.scrollWidth ≤ innerWidth`; e2e เดิมที่อ้าง `discount-input`/`discount-row`/`add-discount-button` ผ่าน (grep — builder ระบุรายชื่อใน PR)
+- ☐ AC-647 (CORE-N32, กฎ 214a) unit: `listPublicPromotionCodes` ใช้ `force-cache` + `revalidate: CATALOG_REVALIDATE_SECONDS` (guard `catalog-revalidate.test.ts` เดิมผ่าน) และ fetch ล้ม → `[]`; render `DiscountCode` ด้วย `publicCodes=[]` → ไม่มี `public-promo-list`
+- ☐ AC-648 (CORE-N33, กฎ 215a) unit `src/core-n33-promo-conflict.test.ts`: `GB-ABC` ใน promotions → `"group_buy"` (แม้มี flash); `flashUnits { l1: 1 }` → `"flash"`; `{ l1: 0 }`/ว่าง → `null`
+- ☐ AC-649 (CORE-N33, กฎ 215c) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (fixture แฟลชของ spec 03 — สินค้าในแคมเปญแฟลช active + `PUBTEN` มีธง): ตะกร้ามีสินค้าแฟลช → คลิก `public-promo-apply` → `public-promo-confirm` visible;
+  `public-promo-confirm-cancel` → dialog ปิด, ไม่มี request `POST /store/carts/*` (route spy) และราคาแถวยังเป็นราคาแฟลช; คลิกอีกครั้ง → `public-promo-confirm-apply` → `discount-row` มี `PUBTEN` และ `flash-not-combinable` visible;
+  ฟอร์ม `discount-input` + `discount-apply-button` ใส่โค้ดโดยไม่มี dialog (กฎ 215d)
+- ☐ AC-650 (CORE-N33, กฎ 215b) unit render `DiscountCode` (component จริง ไม่ mock `AlertDialog`/`Button` — บทเรียน PAY-16) cart promotions มี `GB-X` → ทุก `public-promo-apply` มี `disabled` และ `public-promo-conflict` มีข้อความกฎ 215b
+- ☐ AC-651 (CORE-N34, กฎ 216a) e2e `e2e/core-n34-promo-link.spec.ts` (request ตรงไม่ตาม redirect — `maxRedirects: 0`; เทียบ `new URL(Location).pathname + search` เท่านั้น เพราะ `Location` เป็น URL เต็มตาม origin):
+  `GET /th/promo/PUBTEN?to=/products/<handle>` → 302, pathname = `/th/products/<handle>`, search ว่าง, `Location` ทั้งสายไม่มี `PUBTEN`;
+  `Set-Cookie` `_pending_promo=PUBTEN` มี `HttpOnly`, `SameSite=Lax`, `Max-Age=86400`; ไม่มี `to` → pathname `/th`; `to=https://evil.example`, `to=//evil.example`, `to=/\evil` → pathname `/th` และ host = host ของ request;
+  `GET /th/promo/SAVE%2010` → 302 ไม่มี `Set-Cookie` ของ `_pending_promo`; header `Cache-Control` มี `no-store` และ `Referrer-Policy: no-referrer`
+- ☐ AC-652 (CORE-N34, กฎ 216b–c, e) e2e ไฟล์เดียวกัน: (1) ไม่ login เปิดลิงก์ `PUBTEN` → `/th/cart` มี `pending-promo-notice` ข้อความมี `PUBTEN` และลิงก์เข้าสู่ระบบ; login (helper เดิม) + เพิ่มสินค้าที่ไม่ใช่แฟลช → `/th/cart` →
+  `pending-promo-result` "ใช้โค้ด PUBTEN แล้ว" และ `discount-row` มี `PUBTEN`; reload → ไม่มี `pending-promo-notice` (cookie ถูกลบ); (2) ลิงก์ `NOSUCHCODE` (ไม่มีใน DB) → หลัง login + มีสินค้า ข้อความ = `PROMOTION_FAILED` แล้ว cookie หาย;
+  ลิงก์ `ENDED` (campaign หมดเวลา) → `PROMOTION_NOT_APPLICABLE`; (2b) ตั้ง cookie `_pending_promo=bad%20code` เองผ่าน `context.addCookies` → `/th/cart` ไม่มี `pending-promo-notice` และ cookie หายหลังโหลด
+  (ไม่มี request `POST /store/carts/*`); (3) มี cookie แล้วกด `pending-promo-dismiss` → notice หาย, cookie หาย, ไม่มี request ไป `/store/carts`; (4) มี cookie แล้ว logout → cookie หาย
+- ☐ AC-653 (CORE-N34, กฎ 216c) e2e ไฟล์เดียวกัน: ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → เปิด `/th/cart` → **ไม่มี** `PUBTEN` ใน `discount-row` (ไม่ใส่เอง), `pending-promo-apply` visible → คลิก → `public-promo-confirm` → ยืนยัน →
+  `discount-row` มี `PUBTEN`
+- ☐ AC-654 (CORE-N34, กฎ 216c) unit `src/core-n34-apply-pending-promotion.test.ts` (mock `applyPromotions`/cookies): ไม่มี cookie → ไม่เรียก `applyPromotions`; unauthorized → cookie คง; ผลไม่มี code → cookie ถูกลบ + state `not_applicable`;
+  `failed` → cookie ถูกลบ; ชุดที่ส่ง = โค้ดลูกค้าเดิมใน cart + code (ไม่รวม automatic/`GB-` ตาม `isCustomerCode` เดิม); conflict → ไม่เรียก `applyPromotions`
+
+### Non-functional (r76)
+- query คงที่: route สาธารณะ ≤ 2 `query.graph` ต่อ request และจำนวนแถว promotion ที่อ่านมีเพดาน ไม่โตตามจำนวน `GB-*` (กฎ 210a1, AC-642); guard admin ≤ 2 query เพิ่มต่อ request (กฎ 211b); storefront อ่านรายการครั้งเดียวต่อหน้าและ cache 60 วินาทีแบบ ADR-017 → backend ได้ ≤ 1 request/นาที/instance ของ storefront
+- ความสด: โค้ดที่ปิดธง/หมดเวลา/หมด budget อาจค้างในรายการ ≤ ~90 วินาที (ADR-017) — การใส่โค้ดตรวจโดย Medusa เสมอ (ไม่มีส่วนลดผิด)
+- กันกดซ้ำ: การ์ด + ฟอร์มใช้ `busyRef` เดียว (กฎ 214c); widget admin disabled ระหว่างส่ง; applier ครั้งเดียวต่อ mount + cookie ถูกลบหลังพยายาม (ไม่วน)
+- ความเป็นส่วนตัว: ลิงก์และ cookie มีแค่ code ของร้าน; route สาธารณะไม่ส่ง id/metadata/rule; ไม่ log code ใน backend route (ไม่มี log ใหม่)
+- observability: ไม่มี log/alert ใหม่ (error ของ route ใช้ error handler เดิม)
+
+### Test plan (r76 — spec 01)
+| ระดับ | AC |
+|---|---|
+| unit backend (jest) | AC-640, 642 (1), 643 (10) |
+| integration (`TEST_TYPE=integration:http`) | AC-641, 642 (2), 643 (1–9), 644 (route `GET /admin/storefront-url`) |
+| unit storefront (Vitest) | AC-645, 647, 648, 650, 654 |
+| e2e prod build (storefront) | AC-646, 649, 651, 652, 653 |
+| e2e admin (`lng=en`) | AC-644 |
+
+qa: CORE-N31 (widget 1280), CORE-N32 (การ์ด `/cart` + checkout 390/1280), CORE-N33 (dialog แฟลช), CORE-N34 (notice ไม่ login/สำเร็จ/ใช้ไม่ได้) — evidence `docs/evidence/r76/<TASK>/` ≤ 5 รูป/task
+
+### Tasks (r76 — spec 01)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| CORE-N29 | helper "โค้ดสาธารณะ" + `GET /store/promotion-codes` (กฎ 209–210) | ใหม่ `src/lib/public-promotion.ts`, ใหม่ `src/api/store/promotion-codes/route.ts` (+ middleware ถ้าต้อง validate query — ไม่มี param จึงไม่ต้อง), unit + integration ใหม่ | ~120 + ~280 test | AC-640–642 | PR เอกสาร r76, ADR-056 accepted | — (backend) |
+| CORE-N30 | guard `storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | ใหม่ `src/api/admin/promotions/storefront-public.ts`, `group-buy-lock.ts` (fields ของ `promotionLinks`), `src/api/middlewares.ts`, integration ใหม่ | ~90 + ~200 test | AC-643 | **CORE-N29** (helper) | — |
+| CORE-N31 | widget admin สวิตช์ "แสดงในรายการโค้ดของร้าน" + ลิงก์แชร์ (กฎ 212) | ใหม่ `src/admin/widgets/promotion-storefront-public.tsx`, ใหม่ `src/admin/lib/promotion-storefront-public.ts`, ใหม่ `src/api/admin/storefront-url/route.ts` (อ่าน `STOREFRONT_URL` runtime), `src/admin/i18n/json/{en,th}`, unit + integration + e2e admin ใหม่ — **ไม่แตะ** `Dockerfile`/`ci.yml`/`docker-compose*.yml`/`docs/ops/**` (ใช้ `STOREFRONT_URL` ที่ตั้งอยู่แล้ว: `Dockerfile:23`, `ci.yml:186,299`, `docker-compose.prod.yml:6`; prod บังคับโดย `prod-guards.ts:41`) | ~140 + ~180 test | AC-644 | **CORE-N30** (ข้อความ 400), Q-R76-5 | ✓ admin |
+| CORE-N32 | ข้อความเงื่อนไข + รายการการ์ดโค้ดสาธารณะใน `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | ใหม่ `lib/util/public-promotion.ts`, ใหม่ `lib/data/promotions.ts`, `checkout/components/discount-code/index.tsx`, `cart/templates/{index,summary}.tsx`, `checkout/templates/checkout-summary`, หน้า cart/checkout (ส่ง prop), unit + e2e ใหม่ | ~150 + ~230 test | AC-645–647 | **CORE-N29** (route) | ✓ 390/1280 |
+| CORE-N33 | เตือนก่อนใช้โค้ด: แฟลช = AlertDialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | `lib/util/public-promotion.ts` (`promoConflict`), `discount-code/index.tsx`, prop `flashUnits` ถึง `DiscountCode`, unit + e2e ใหม่ | ~70 + ~200 test | AC-648–650 | **CORE-N32**, Q-R76-4 | ✓ |
+| CORE-N34 | ลิงก์ `/<cc>/promo/<code>` + cookie `_pending_promo` + notice/ใช้อัตโนมัติหลัง login (กฎ 216) | ใหม่ `app/[countryCode]/promo/[code]/route.ts`, ใหม่ `lib/data/pending-promo.ts` (server action), ใหม่ `modules/cart/components/pending-promo-notice/`, `lib/data/customer.ts` (`signout`), `lib/data/session.ts` (`expireSession`), หน้า cart/checkout, unit + e2e ใหม่ | ~160 + ~240 test | AC-651–654 | **CORE-N33** (`promoConflict` + dialog), Q-R76-2, Q-R76-3 | ✓ |
+
+ขนาน: CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → CORE-N34) — สาย admin กับสาย storefront ขนานกันได้หลัง CORE-N29 ·
+ไฟล์ร่วม: `discount-code/index.tsx` CORE-N32 → N33 (→ N34 อ่าน dialog) · `src/api/middlewares.ts` + `group-buy-lock.ts` CORE-N30 (× feature `src/api/middlewares.ts` ตอน sync เก็บทั้งสองฝั่ง) ·
+`src/admin/i18n/json/*` CORE-N31 (× feature — เก็บทั้งสองฝั่ง) · หน้า `/cart`/checkout: ตัวหลังรัน e2e ทุก spec ที่อ้าง `discount-*`, `cart-summary-*`, `flash-not-combinable` และ path `/cart`, `/checkout` (grep ตาม path — บทเรียน r73) ·
+closure: CORE-N29/N30/N31 → `backend-tests` (+ admin e2e ของ N31); CORE-N32–N34 → storefront (`modules/cart/*`, `checkout`, `src/lib/*` อยู่ใน closure `refund_email` → CI รัน pay-19) ·
+ไม่มี migration script ใหม่ · release: CORE-N32 กับ CORE-N33 ควรออก release เดียวกัน (N32 ลำพังไม่เตือนเรื่องแฟลช — ไม่มีส่วนลดผิด แต่ลูกค้าอาจเสียราคาแฟลชโดยไม่ตั้งใจ)
+
+### Open questions (r76 — spec 01)
+- ☑ **Q-R76-1** (owner 2026-12-25 ตอบ ก) (CORE-N32 — owner ขอ "ขั้นต่ำ") Medusa 2.23.1 admin **ไม่มีเงื่อนไขยอดขั้นต่ำ** (`rule-attributes-map.js:12-45` มีแค่กลุ่มลูกค้า/region/ประเทศ/sales channel/สกุลเงิน) ร้านจึงสร้างโค้ดขั้นต่ำไม่ได้ตอนนี้:
+  (ก) **[แนะนำ]** r76 ไม่แสดง "ขั้นต่ำ" (การ์ดแสดงเฉพาะเงื่อนไขที่ Medusa บังคับจริง) + ตั้ง backlog "โค้ดยอดขั้นต่ำ" ·
+  (ข) เพิ่ม 2 task: test-first พิสูจน์ rule `item_total gte <ยอด>` ผ่าน API (Promotion module ประเมิน `gte` ด้วย `MathBN` — `utils/validations/promotion-rule.js:91`; context ของ cart มี `item_total` —
+  `core-flows/dist/cart/utils/fields.js:17`) → ช่อง "ยอดขั้นต่ำ" ใน widget admin เขียน rule ผ่าน `POST /admin/promotions/:id/rules/batch` ของ Medusa + การ์ดแสดง "ขั้นต่ำ ฿X" (~+350 LOC; probe ไม่ผ่าน → ADR ใหม่) ·
+  (ค) ข้อความเงื่อนไขอิสระใน metadata ที่แอดมินพิมพ์ — ไม่ถูกบังคับจริง อาจไม่ตรงกับที่ระบบคิด (ไม่แนะนำ)
+- ☑ **Q-R76-2** (owner 2026-12-25 ตอบ ก) (CORE-N34) รูปแบบลิงก์: (ก) **[แนะนำ]** `https://<ร้าน>/th/promo/<CODE>` (+ `?to=/products/<handle>` ไปหน้าสินค้า — `to` ไม่มี country code แบบ `/r/<code>`; แก้ถ้อยคำตาม review #1097 ไม่เปลี่ยนคำตอบ) — route แบบลิงก์ affiliate `/r/<code>` เดิม ไม่ชนอะไร ·
+  (ข) `?promo=<CODE>` ต่อท้ายหน้าใดก็ได้ ผ่าน middleware (ต้องแก้ middleware ทุก request + redirect ตัด param) · (ค) `?code=<CODE>` ตามตัวอย่าง — **ชน LIFF**: LINE ส่ง `?code=` (OAuth) กลับมาที่ `/th` หลัง login (ไม่แนะนำ)
+- ☑ **Q-R76-3** (owner 2026-12-25 ตอบ ก) (CORE-N34) อายุ cookie โค้ดที่รอใช้: (ก) **[แนะนำ]** 24 ชม.; ล้างเมื่อใช้แล้ว/ใช้ไม่ได้/กด "ไม่ใช้โค้ดนี้"/logout/JWT หมด; คงไว้ตอน login (flow ต้องใช้หลัง login) ·
+  (ข) 7 วัน (ลูกค้ากลับมาซื้อทีหลัง — เครื่องใช้ร่วมเห็นโค้ดนานขึ้น) · (ค) session cookie (in-app browser ของ LINE ปิดบ่อย โค้ดหายง่าย)
+- ☑ **Q-R76-4** (owner 2026-12-25 ตอบ ก) (CORE-N33) ตะกร้าที่มีสินค้าราคาแฟลช: (ก) **[แนะนำ]** การ์ดกดได้แต่ต้องยืนยันใน dialog "ราคาแฟลชจะกลับเป็นราคาปกติ"; ลิงก์อัตโนมัติไม่ใส่เองให้ลูกค้ากดยืนยัน ·
+  (ข) ซ่อนรายการโค้ดทั้งหมดเมื่อมีสินค้าแฟลช · (ค) ปิดปุ่ม "ใช้โค้ด" เมื่อมีสินค้าแฟลช (ลูกค้ายังพิมพ์เองได้) — ตะกร้าที่มีโค้ดซื้อแบบกลุ่ม ปุ่มปิดเสมอ (Medusa ปฏิเสธอยู่แล้ว — ไม่ใช่คำถาม)
+- ☑ **Q-R76-5** (owner 2026-12-25 ตอบ ก) (CORE-N31) วิธีเปิดแสดงใน admin: (ก) **[แนะนำ]** widget สวิตช์ในคอลัมน์ข้างของหน้า promotion + ลิงก์แชร์พร้อมปุ่มคัดลอก (ตามที่ owner เสนอ) ·
+  (ข) ใช้ส่วน "Metadata" ที่ Medusa มีอยู่แล้ว (พิมพ์ key `storefront_public` ค่า `true`) ไม่ทำ widget — ตัด CORE-N31 (~270 LOC) แต่พิมพ์ผิดแล้วไม่แสดงโดยไม่รู้ตัว และไม่มีลิงก์แชร์
+- ☑ ADR-056 accepted (owner 2026-12-25) — ธงใน `promotion.metadata` แทน module ใหม่
