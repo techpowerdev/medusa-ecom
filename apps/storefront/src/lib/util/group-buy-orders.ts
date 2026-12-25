@@ -67,6 +67,16 @@ export function groupBuyMembershipView(m: GroupBuyMembership, nowMs: number): Gr
 }
 
 /**
+ * GB-N10 (spec 04 กฎข้อ 63a, Q-R73-3 = ก): แถวที่แสดงในส่วนซื้อกลุ่ม — ตัด `paid` ที่แปลงเป็น order ปกติแล้ว (อยู่ในรายการปกติ ไม่แสดงซ้ำ);
+ * `paid` ที่ order ยังเป็น draft และสถานะอื่น (รอกลุ่ม/รอจ่าย/หมดเวลา/กำลังยืนยัน/ยกเลิก) คงไว้ตามลำดับเดิม
+ */
+export const visibleGroupMemberships = (memberships: readonly GroupBuyMembership[], nowMs: number) =>
+  memberships.filter((m) => {
+    const view = groupBuyMembershipView(m, nowMs)
+    return !(view.kind === "paid" && view.orderDetails)
+  })
+
+/**
  * GB-12 (spec 04 กฎข้อ 32e + คำตัดสิน owner 2026-11-04): แสดง empty state (`no-orders-container`) ของหน้า orders
  * เฉพาะเมื่อไม่มี order ปกติ และ GB-8 ตอบสำเร็จว่าไม่มี membership — อ่าน GB-8 ล้ม (null) ไม่รู้ว่ามี order แบบกลุ่มหรือไม่ จึงไม่แสดง
  */

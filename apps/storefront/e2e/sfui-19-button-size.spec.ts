@@ -75,7 +75,6 @@ const BUTTON_VARIANT_LINKS = [
   '[data-testid="order-details-link"]',
   '[data-testid="continue-shopping-button"]',
   '[data-testid="group-order-pay-link"]',
-  '[data-testid="group-order-details-link"]',
   'a[data-slot="pagination-link"]',
 ].join(", ")
 

@@ -24,13 +24,24 @@ const OrderCard = ({ order }: OrderCardProps) => {
   }, [order])
 
   const { shown, moreCount } = orderPreview(order.items)
+  // order ของกลุ่มมี metadata นี้ตั้งแต่สร้าง draft order (GB-3) — มากับ response ของ list อยู่แล้ว ไม่ query เพิ่ม
+  const membershipId = order.metadata?.group_buy_membership_id
+  const isGroupBuyOrder = typeof membershipId === "string" && membershipId !== ""
 
   return (
     <div className="bg-white flex flex-col" data-testid="order-card">
       {/* CORE-N20 (spec 01 กฎข้อ 200c): สถานะ order — ยกเลิก = destructive, อื่นๆ = secondary */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <div className="uppercase text-base leading-6 font-semibold">
-          #<span data-testid="order-display-id">{order.display_id}</span>
+        {/* GB-N10 (spec 04 กฎข้อ 63d): ป้าย "ซื้อกลุ่ม" อยู่ข้างเลข order (flex ย่อยฝั่งซ้าย) — badge สถานะยังชิดขวา */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="uppercase text-base leading-6 font-semibold">
+            #<span data-testid="order-display-id">{order.display_id}</span>
+          </div>
+          {isGroupBuyOrder && (
+            <Badge variant="outline" data-testid="order-card-group-buy">
+              ซื้อกลุ่ม
+            </Badge>
+          )}
         </div>
         <Badge
           variant={order.status === "canceled" ? "destructive" : "secondary"}

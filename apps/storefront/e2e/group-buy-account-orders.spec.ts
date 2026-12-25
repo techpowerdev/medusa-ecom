@@ -206,11 +206,15 @@ test.describe("หน้า account → หน้าชำระเงิน —
     expect(order.is_draft_order).toBe(false)
     expect(order.payment_status).toBe("captured")
 
+    // GB-N10 (spec 04 กฎข้อ 63, AC-580): จ่ายและแปลงแล้ว → อยู่ในรายการปกติพร้อมป้าย "ซื้อกลุ่ม" ไม่แสดงซ้ำในส่วนซื้อกลุ่ม
     await page.goto(ordersPath)
-    const row = card(page, ctx)
-    await expect(row.getByTestId("group-order-status")).toHaveAttribute("data-status", "paid")
-    await expect(row.getByTestId("group-order-details-link")).toBeVisible()
-    await expectThai(page, ["group-order-status"])
+    const orderCard = page
+      .getByTestId("order-card")
+      .filter({ has: page.getByTestId("order-display-id").getByText(String(order.display_id), { exact: true }) })
+    await expect(orderCard).toHaveCount(1)
+    await expect(orderCard.getByTestId("order-card-group-buy")).toHaveText("ซื้อกลุ่ม")
+    await expect(card(page, ctx)).toHaveCount(0)
+    await expectThai(page, ["order-card-group-buy"])
     await evidence("03-account-group-paid")
   })
 

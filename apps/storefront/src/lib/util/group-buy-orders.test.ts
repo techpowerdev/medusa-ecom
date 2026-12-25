@@ -1,6 +1,19 @@
-import { describe, expect, it } from "vitest"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it, vi } from "vitest"
 
-import { GroupBuyMembership, groupBuyMembershipView, showOrdersEmptyState } from "./group-buy-orders"
+import AccountGroupOrders from "@modules/group-buy/components/account-group-orders"
+import {
+  GROUP_BUY_MEMBERSHIPS_LIMIT,
+  GroupBuyMembership,
+  groupBuyMembershipView,
+  showOrdersEmptyState,
+  visibleGroupMemberships,
+} from "./group-buy-orders"
+
+// render `AccountGroupOrders` ของจริง — mock เฉพาะ server action/router ของปุ่มออกจากกลุ่ม (ไม่มี I/O ใน test)
+vi.mock("@lib/data/group-buy", () => ({ leaveGroupBuyMembership: vi.fn() }))
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), useParams: () => ({ countryCode: "th" }) }))
 
 const NOW = Date.parse("2026-11-03T10:00:00Z")
 const LATER = "2026-11-04T10:00:00Z"
@@ -135,5 +148,54 @@ describe("showOrdersEmptyState", () => {
   it("มี order ปกติ → ไม่ใช่ empty state (OrderOverview แสดงรายการ)", () => {
     expect(showOrdersEmptyState([{ id: "order_1" }], none)).toBe(false)
     expect(showOrdersEmptyState([{ id: "order_1" }], null)).toBe(false)
+  })
+})
+
+// GB-N10 (spec 04 กฎข้อ 63 a–c, AC-579): membership ที่จ่ายและแปลงเป็น order ปกติแล้วอยู่ในรายการปกติ → ไม่แสดงซ้ำในส่วนซื้อกลุ่ม
+describe("visibleGroupMemberships", () => {
+  const withId = (id: string, opts: Opts) => ({ ...membership(opts), id })
+
+  it("ตัด paid ที่ order ไม่ใช่ draft แล้ว คง paid ที่ order ยังเป็น draft", () => {
+    const converted = withId("gbmem_converted", { status: "paid", is_draft_order: false })
+    const draft = withId("gbmem_draft", { status: "paid", is_draft_order: true })
+    expect(visibleGroupMemberships([converted, draft], NOW).map((m) => m.id)).toEqual(["gbmem_draft"])
+  })
+
+  it("คง joined / awaiting_payment (รอจ่าย, หมดเวลา, กำลังยืนยัน) / cancelled ตามลำดับเดิม (Q-R73-3 = ก)", () => {
+    const list = [
+      withId("waiting", { status: "joined" }),
+      withId("pay", { status: "awaiting_payment", group: "succeeded", pay_deadline_at: LATER }),
+      withId("expired", { status: "awaiting_payment", group: "succeeded", pay_deadline_at: EARLIER }),
+      withId("processing", { status: "awaiting_payment", group: "succeeded", payment_status: "captured" }),
+      withId("cancelled", { status: "cancelled", group: "failed", payment_status: "refunded" }),
+    ]
+    expect(visibleGroupMemberships(list, NOW).map((m) => m.id)).toEqual(list.map((m) => m.id))
+  })
+})
+
+describe("AccountGroupOrders (GB-N10)", () => {
+  const render = (memberships: GroupBuyMembership[], count = memberships.length) =>
+    renderToStaticMarkup(createElement(AccountGroupOrders, { data: { memberships, count }, now: NOW }))
+
+  it("มีแต่ paid ที่แปลงแล้ว → ไม่ render ส่วน group-orders (กฎข้อ 63b)", () => {
+    expect(render([membership({ status: "paid", is_draft_order: false })])).not.toContain('data-testid="group-orders"')
+  })
+
+  it("ไม่มีลิงก์ group-order-details-link อีกต่อไป และแถว paid ที่ยังเป็น draft ยังแสดง", () => {
+    const html = render([membership({ status: "paid", is_draft_order: true })])
+    expect(html).toContain('data-testid="group-order-card"')
+    expect(html).not.toContain("group-order-details-link")
+  })
+
+  it("truncated ใช้ count ก่อนกรอง และข้อความไม่อ้างจำนวนที่แสดง", () => {
+    const html = render([membership({ status: "joined" }), { ...membership({ status: "paid", is_draft_order: false }), id: "x" }], 80)
+    const m = html.match(/data-testid="group-orders-truncated"[^>]*>([^<]*)</)
+    expect(m?.[1]).toBe(`แสดงเฉพาะ ${GROUP_BUY_MEMBERSHIPS_LIMIT} รายการล่าสุดของการซื้อกลุ่ม`)
+  })
+
+  it("count เท่ากับจำนวนที่ GB-8 ตอบ (ก่อนกรอง) → ไม่มี truncated แม้กรองแล้วเหลือน้อยกว่า", () => {
+    const html = render([membership({ status: "joined" }), { ...membership({ status: "paid", is_draft_order: false }), id: "x" }], 2)
+    expect(html).toContain('data-testid="group-orders"')
+    expect(html).not.toContain("group-orders-truncated")
   })
 })
