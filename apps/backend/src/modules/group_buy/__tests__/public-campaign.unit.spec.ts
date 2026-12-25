@@ -5,6 +5,8 @@ import {
   toPublicCampaign,
   toPublicGroup,
 } from "../utils/public-campaign"
+import { COUNTED_MEMBERSHIP_STATUSES } from "../service"
+import { ACTIVE_MEMBERSHIP_STATUSES } from "../../../workflows/group-buy/join-group"
 
 const rule = (attribute: string, values: string[], operator = "in") => ({
   attribute,
@@ -120,7 +122,8 @@ describe("toPublicCampaign / toPublicGroup", () => {
           currency_code: null,
           target_rules: [rule("items.product.id", ["prod_x"])],
         },
-      }
+      },
+      3
     )
     expect(Object.keys(campaign).sort()).toEqual(
       [
@@ -137,6 +140,7 @@ describe("toPublicCampaign / toPublicGroup", () => {
         "pay_within_hours",
         "discount",
         "product_id",
+        "sold_out",
       ].sort()
     )
     expect(campaign.product_id).toEqual("prod_x")
@@ -167,7 +171,70 @@ describe("toPublicCampaign / toPublicGroup", () => {
         "progress_orders",
         "progress_units",
         "progress_people",
+        "closed_early",
       ].sort()
     )
+  })
+})
+
+// spec 04 กฎข้อ 73 (GB-N20): sold_out = ตั้ง max_total_orders และ membership ที่ active ทั้งแคมเปญ >= เพดาน — ไม่คืนยอด/เพดาน
+describe("toPublicCampaign sold_out", () => {
+  const source = (max_total_orders: number | null) => ({
+    id: "gbcamp_1",
+    name: "A",
+    target_type: "orders",
+    target_value: 3,
+    group_mode: "both",
+    max_people_per_group: null,
+    max_units_per_person: null,
+    max_total_orders,
+    team_duration_hours: 24,
+    pay_within_hours: 24,
+  })
+
+  it.each([
+    ["no cap", null, 100, false],
+    ["below the cap", 5, 4, false],
+    ["at the cap", 5, 5, true],
+    ["above the cap", 5, 6, true],
+    ["no memberships", 1, 0, false],
+  ])("%s (cap %s, %s active memberships) → sold_out %s", (_label, max, count, expected) => {
+    const campaign = toPublicCampaign(source(max), null, count)
+    expect(campaign.sold_out).toBe(expected)
+    expect(JSON.stringify(campaign)).not.toMatch(/max_total_orders/)
+  })
+})
+
+// กฎข้อ 73a: method นับของ service ต้องใช้สถานะชุดเดียวกับที่ join ตัดสิน GB_MAX_TOTAL_ORDERS_REACHED
+describe("COUNTED_MEMBERSHIP_STATUSES", () => {
+  it("matches ACTIVE_MEMBERSHIP_STATUSES of joinGroupWorkflow", () => {
+    expect([...COUNTED_MEMBERSHIP_STATUSES].sort()).toEqual([...ACTIVE_MEMBERSHIP_STATUSES].sort())
+  })
+})
+
+// spec 04 กฎข้อ 74 (GB-N21): closed_early = failed และ failed_at < ends_at — failed_at ไม่อยู่ใน response
+describe("toPublicGroup closed_early", () => {
+  const endsAt = "2026-11-04T00:00:00Z"
+  const base = {
+    id: "gbgrp_1",
+    name: null,
+    join_token: "tok",
+    starts_at: "2026-11-03T00:00:00Z",
+    ends_at: endsAt,
+    progress_orders: 1,
+    progress_units: 1,
+    progress_people: 1,
+  }
+  it.each([
+    ["failed before ends_at (admin)", "failed", "2026-11-03T12:00:00Z", true],
+    ["failed after ends_at (job)", "failed", "2026-11-04T00:01:00Z", false],
+    ["failed exactly at ends_at", "failed", endsAt, false],
+    ["failed before r75 (failed_at null)", "failed", null, false],
+    ["succeeded", "succeeded", null, false],
+    ["open", "open", null, false],
+  ] as const)("%s (status %s, failed_at %s) → closed_early %s", (_, status, failedAt, expected) => {
+    const group = toPublicGroup({ ...base, status, failed_at: failedAt })
+    expect(group.closed_early).toBe(expected)
+    expect(group).not.toHaveProperty("failed_at")
   })
 })

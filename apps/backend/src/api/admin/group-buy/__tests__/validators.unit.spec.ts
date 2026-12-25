@@ -144,3 +144,47 @@ describe("AdminCreateGroupBuyCampaign — max units refine with a bad applicatio
     )
   })
 })
+
+// GB-N18 (spec 04 กฎข้อ 71b): ค่าที่ไม่มีทางครบเป้า → issue ต่อรายการที่ target_value; ค่าผิดรูปไม่ throw
+describe("AdminCreateGroupBuyCampaign — unreachable target (GB-N18)", () => {
+  it("people 6 + max_people_per_group 5 → issue ที่ target_value มี code และชื่อ field", () => {
+    const result = AdminCreateGroupBuyCampaign.safeParse(
+      body({ target_type: "people", target_value: 6, max_people_per_group: 5 })
+    )
+    expect(result.success).toBe(false)
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ["target_value"],
+        message: "GB_CAMPAIGN_TARGET_UNREACHABLE: target_value 6 can never be reached with max_people_per_group=5",
+      }),
+    ])
+  })
+
+  it("ขัดสองข้อ → สอง issue", () => {
+    const result = AdminCreateGroupBuyCampaign.safeParse(
+      body({ target_value: 100, max_total_orders: 5, max_people_per_group: 3, max_units_per_person: 1 })
+    )
+    const issues = (result.error?.issues ?? []).filter((i) => i.message.startsWith("GB_CAMPAIGN_TARGET_UNREACHABLE"))
+    expect(issues).toHaveLength(2)
+    expect(issues.every((i) => i.path.join(".") === "target_value")).toBe(true)
+  })
+
+  it("ค่าเท่ากัน → success", () => {
+    expect(
+      AdminCreateGroupBuyCampaign.safeParse(body({ target_type: "people", target_value: 5, max_people_per_group: 5 })).success
+    ).toBe(true)
+  })
+
+  it.each([
+    ["target_value 1.5", { target_value: 1.5, max_total_orders: 1 }],
+    ["target_value -3", { target_value: -3, max_total_orders: 1 }],
+    ["max_people_per_group 1.5", { target_type: "people", target_value: 9, max_people_per_group: 1.5 }],
+  ])("%s → ไม่ throw, ไม่มี issue ของ GB_CAMPAIGN_TARGET_UNREACHABLE", (_, extra) => {
+    let result: ReturnType<typeof AdminCreateGroupBuyCampaign.safeParse> | undefined
+    expect(() => {
+      result = AdminCreateGroupBuyCampaign.safeParse(body(extra))
+    }).not.toThrow()
+    expect(result?.success).toBe(false)
+    expect(JSON.stringify(result?.error?.issues)).not.toContain("GB_CAMPAIGN_TARGET_UNREACHABLE")
+  })
+})

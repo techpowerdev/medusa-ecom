@@ -8,6 +8,7 @@ import { SINGLE_PRODUCT_MESSAGE, singleProductIdOf } from "../../../modules/grou
 import { INT4_MAX } from "../../../lib/int4"
 import { isoDateTime } from "../../../lib/iso-datetime"
 import { isMaxUnitsWithinMaxQuantity, MAX_UNITS_MESSAGE } from "../../../modules/group_buy/utils/max-units"
+import { targetUnreachableMessages } from "../../../modules/group_buy/utils/target-reachable-error"
 
 // GB-17 (กฎข้อ 40): ทุก field ที่ใช้ตัวนี้ลง column integer (int4)
 const positiveInt = z.number().int().positive().max(INT4_MAX)
@@ -60,6 +61,12 @@ export const AdminCreateGroupBuyCampaign = z
   .refine((c) => isMaxUnitsWithinMaxQuantity(c.max_units_per_person, c.application_method.max_quantity), {
     message: MAX_UNITS_MESSAGE,
     path: ["max_units_per_person"],
+  })
+  // GB-N18 (กฎข้อ 71b): ค่าที่ไม่มีทางครบเป้า — issue ต่อรายการ; update ตรวจใน updateGroupBuyCampaignStep (รวมค่าเดิม)
+  .superRefine((c, ctx) => {
+    for (const message of targetUnreachableMessages(c)) {
+      ctx.addIssue({ code: "custom", message, path: ["target_value"] })
+    }
   })
 export type AdminCreateGroupBuyCampaign = z.infer<typeof AdminCreateGroupBuyCampaign>
 

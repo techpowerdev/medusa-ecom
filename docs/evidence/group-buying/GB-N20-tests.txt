@@ -1,0 +1,59 @@
+# GB-N20 evidence (spec 04 กฎข้อ 73, AC-614, AC-615) — base origin/develop fe4f5c92
+
+## RED — บน develop ก่อนแก้ (ล้มด้วยสาเหตุที่ถูก)
+unit public-campaign.unit.spec.ts: allow-list ไม่มี sold_out + sold_out undefined
+  ✕ returns exactly the allow-listed keys / ✕ toPublicCampaign sold_out ×5 — Tests: 6 failed, 20 passed, 26 total
+modules service.spec.ts: TypeError: service.countActiveMembershipsByCampaign is not a function — Tests: 2 failed, 20 passed, 22 total
+integration http group-buy-public.spec.ts: AC-45/46 ขาด key sold_out; AC-614 sold_out undefined; spy หา method ไม่เจอ — Tests: 5 failed, 5 total
+
+## GREEN — unit (pnpm --filter backend test:unit ทั้งชุด)
+Test Suites: 165 passed, 165 total
+Tests:       3224 passed, 3224 total
+
+## GREEN — unit src/modules/group_buy/__tests__/public-campaign.unit.spec.ts (ส่วนที่เกี่ยว)
+    ✓ returns exactly the allow-listed keys
+  toPublicCampaign sold_out
+    ✓ no cap (cap null, 100 active memberships) → sold_out false
+    ✓ below the cap (cap 5, 4 active memberships) → sold_out false
+    ✓ at the cap (cap 5, 5 active memberships) → sold_out true
+    ✓ above the cap (cap 5, 6 active memberships) → sold_out true
+    ✓ no memberships (cap 1, 0 active memberships) → sold_out false
+    ✓ matches ACTIVE_MEMBERSHIP_STATUSES of joinGroupWorkflow
+Tests:       27 passed, 27 total
+
+## GREEN — integration:modules src/modules/group_buy/__tests__/service.spec.ts
+      ✓ creates a campaign with defaults (status=draft, pay_within_hours=24, nullable limits)
+      ✓ rejects an unknown target_type
+      ✓ rejects an unknown group_mode
+      ✓ rejects an unknown status
+      ✓ rejects non-positive target_value at the database level
+      ✓ rejects non-positive max_total_orders at the database level
+      ✓ rejects non-positive max_units_per_person at the database level
+      ✓ rejects non-positive max_people_per_group at the database level
+      ✓ rejects non-positive team_duration_hours at the database level
+      ✓ rejects non-positive pay_within_hours at the database level
+      ✓ creates an open group with zeroed progress counters
+      ✓ requires a unique join_token
+      ✓ rejects negative progress counters at the database level
+      ✓ lists groups by campaign with the campaign relation
+      ✓ has a (customer_id, joined_at) index on group_buy_membership
+      ✓ creates a joined membership linked to its group and campaign
+      ✓ allows the same customer to hold several memberships in one group
+      ✓ rejects a second membership for the same order_id
+      ✓ rejects an unknown status and non-positive units
+      ✓ filters memberships of a customer across a campaign (campaign_id, customer_id)
+      ✓ counts active memberships per campaign in one GROUP BY query (missing → 0, cancelled/deleted excluded)
+      ✓ returns {} for an empty list without querying
+Tests:       22 passed, 22 total
+
+## GREEN — integration:http integration-tests/http/group-buy-public.spec.ts
+    ✓ AC-45: campaigns/active without a customer token → only live, single-product campaigns with open, unexpired pools; allow-list keys, no PII/codes
+    ✓ AC-46: groups/:token of a team → group + campaign from the group's own promotion; allow-list keys, no PII; same body with a customer token; succeeded; 404; join still 401
+      ✓ AC-614: campaigns/active → sold_out true at the cap (still listed with pool_groups), false without a cap, after leave, and ignoring cancelled
+      ✓ AC-614: campaigns/active → one count call and 2 query.graph calls for 1 or 3 capped campaigns; no count call without caps
+      ✓ AC-615: groups/:token in a full campaign → campaign.sold_out true, group.status open unchanged; count called at most once
+Tests:       5 passed, 5 total
+
+## lint + typecheck
+pnpm lint && pnpm typecheck → exit 0 (0 errors; warning เดิมของ storefront)
+backend build (pnpm --filter backend build) → exit 0

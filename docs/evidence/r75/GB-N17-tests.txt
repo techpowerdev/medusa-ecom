@@ -1,0 +1,47 @@
+GB-N17 — ผล test (spec 04 กฎ 70, AC-608–609; ADR-009 ภาคผนวก r75) · 2026-12-25 · ฐาน origin/develop fe4f5c92
+
+## Red (ก่อนแก้โค้ด — บน develop)
+jest src/modules/group_buy/__tests__/join.unit.spec.ts src/api/__tests__/error-handler.unit.spec.ts → 5 failed / 67 passed
+- target people/orders/units reached → คาด 409 GB_GROUP_TARGET_REACHED แต่ไม่ throw (3 ข้อ)
+- ครบเป้า + max_people_per_group เต็ม → ได้ GB_GROUP_FULL แทน GB_GROUP_TARGET_REACHED
+- BUSINESS_CONFLICT_CODES ไม่มี GB_GROUP_TARGET_REACHED
+jest integration-tests/http/gb-n17-join-target-reached.spec.ts → 1 failed / 1 passed (Expected: 409, Received: 201)
+
+## Green — unit backend (AC-608)
+jest src/modules/group_buy/__tests__/join.unit.spec.ts (describe "target reached (GB-N17, AC-608)")
+    target reached (GB-N17, AC-608)
+      ✓ target people reached → 409 GB_GROUP_TARGET_REACHED for a new person and an existing member
+      ✓ target orders reached → 409 GB_GROUP_TARGET_REACHED for a new person and an existing member (1 ms)
+      ✓ target units reached → 409 GB_GROUP_TARGET_REACHED for a new person and an existing member
+      ✓ target people one short of the target → allowed
+      ✓ target orders one short of the target → allowed
+      ✓ target units one short of the target → allowed
+      ✓ only the progress field of the target type counts
+      ✓ target reached and max_people_per_group full → GB_GROUP_TARGET_REACHED (before GB_GROUP_FULL)
+      ✓ a member of another group gets GB_ALREADY_IN_OTHER_GROUP first (order)
+Tests: 36 passed, 36 total (join.unit.spec.ts) · error-handler.unit.spec.ts รวม: 73 passed
+
+## Green — integration http (AC-609)
+    ✓ progress_people = target_value on an open group (no max_people_per_group) → 409 for a new customer and an existing member, nothing created (3686 ms)
+    ✓ below the target → 201 (2773 ms)
+Tests:       2 passed, 2 total
+regression: integration-tests/http/group-buy-join.spec.ts → Tests:       40 passed, 40 total
+
+## Green — storefront contract (AC-609)
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinErrorMessage > ทุก code ในกฎข้อ 29f + GB_CAMPAIGN_SINGLE_PRODUCT_REQUIRED มีข้อความไทย และไม่ซ้ำกัน (รวม 400/อื่นๆ/401) 1ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinErrorMessage > ข้อความตามกฎข้อ 29f/30a 0ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinErrorMessage > GB_UNITS_LIMIT_EXCEEDED แสดงจำนวนสูงสุดต่อคนเมื่อรู้ค่า 0ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinErrorCode — ตัดสินจาก code ของ MedusaApiError (CORE-84) > code ที่รู้จัก → code นั้น ไม่ว่าข้อความเป็นอะไร; ไม่มี code → null 0ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinErrorCode — ตัดสินจาก code ของ MedusaApiError (CORE-84) > contract: code ที่ backend throw ใน join.ts/single-product.ts/shipping-profile.ts อยู่ใน map ครบ 1ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinFailure + groupJoinActionMessage (GB-7a2) > code ที่รู้จัก → code นั้น และข้อความเดียวกับ groupJoinErrorMessage 0ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinFailure + groupJoinActionMessage (GB-7a2) > 401 → unauthorized; 400/403/404 → closed; อื่นๆ → failed 0ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinFailure + groupJoinActionMessage (GB-7a2) > 400 GB_CART_EMPTY → empty_cart ข้อความไทยของตัวเอง ไม่ซ้ำกับข้อความอื่น 0ms
+ ✓ src/lib/util/group-join-error.test.ts > groupJoinFailure + groupJoinActionMessage (GB-7a2) > ผลเป็น object ธรรมดา (ส่งข้าม boundary ของ server action ได้) 0ms
+ ✓ src/lib/util/group-join-error.test.ts > GB_SHIPPING_PROFILE_NOT_COVERED (GB-14) > 400 ที่มี code นี้ → code นั้น (ไม่ใช่ closed); ชื่อ code อยู่แค่ในข้อความ → closed (CORE-84 ไม่อ่านข้อความ) 0ms
+ ✓ src/lib/util/group-join-error.test.ts > GB_SHIPPING_PROFILE_NOT_COVERED (GB-14) > ข้อความไทยของ code นี้ต่างจากข้อความของทุก code อื่น 0ms
+      Tests  11 passed (11)
+
+## ชุดรวมในเครื่อง
+pnpm --filter backend test:unit → Test Suites: 165 passed, 165 total · Tests:       3228 passed, 3228 total
+storefront vitest run → Test Files 246 passed (246) · Tests 3462 passed (3462)
+pnpm lint && pnpm typecheck → ผ่าน

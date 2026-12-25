@@ -5,6 +5,7 @@ import {
   MedusaService,
 } from "@medusajs/framework/utils"
 import type { Context } from "@medusajs/framework/types"
+import type { SqlEntityManager } from "@medusajs/framework/mikro-orm/knex"
 import GroupBuyCampaign from "./models/group-buy-campaign"
 import GroupBuyGroup from "./models/group-buy-group"
 import GroupBuyMembership from "./models/group-buy-membership"
@@ -39,12 +40,38 @@ const progressOf = (g: GroupBuyProgress): GroupBuyProgress => ({
   progress_people: g.progress_people,
 })
 
+// สถานะที่นับเป็นการเข้าร่วม — ชุดเดียวกับ ACTIVE_MEMBERSHIP_STATUSES ของ join-group.ts (unit test ตรวจว่าตรงกัน)
+export const COUNTED_MEMBERSHIP_STATUSES = ["joined", "awaiting_payment", "paid"]
+
 // logic ข้าม module (promotion, draft order, lock) อยู่ใน workflow — ที่นี่มีแค่ CRUD + การเขียนที่ต้องอยู่ใน transaction เดียว
 class GroupBuyModuleService extends MedusaService({
   GroupBuyCampaign,
   GroupBuyGroup,
   GroupBuyMembership,
 }) {
+  // spec 04 กฎข้อ 73a (GB-N20): membership ที่ active ต่อแคมเปญใน query เดียว (GROUP BY — ไม่นับทีละแคมเปญ)
+  // ค่าเดียวกับ campaignMembershipCount ของ validateJoinStep; id ที่ไม่มีแถว → 0; array ว่าง → {} ไม่ยิง query
+  @InjectManager()
+  async countActiveMembershipsByCampaign(
+    campaignIds: string[],
+    @MedusaContext() sharedContext: Context<SqlEntityManager> = {}
+  ): Promise<Record<string, number>> {
+    if (!campaignIds.length) {
+      return {}
+    }
+    const rows = await sharedContext.manager!.execute<{ campaign_id: string; count: string }[]>(
+      `SELECT campaign_id, count(*) AS count FROM group_buy_membership
+       WHERE campaign_id IN (?) AND status IN (?) AND deleted_at IS NULL
+       GROUP BY campaign_id`,
+      [campaignIds, COUNTED_MEMBERSHIP_STATUSES]
+    )
+    const counts: Record<string, number> = Object.fromEntries(campaignIds.map((id) => [id, 0]))
+    for (const row of rows) {
+      counts[row.campaign_id] = Number(row.count)
+    }
+    return counts
+  }
+
   // spec 04 joinGroupWorkflow ขั้น 4: membership + ตัวนับของกลุ่มใน transaction เดียว (ล้มกลางทาง → ไม่มีอะไรค้าง)
   @InjectManager()
   async addGroupMembership(

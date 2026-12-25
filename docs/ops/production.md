@@ -350,6 +350,12 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
   ขึ้นต้นด้วย `Found <n> fixed shipping promotion(s)` พร้อม id → ops เปิดแต่ละ promotion ใน admin แล้ว**ปิดใช้งาน** (status inactive) จากนั้นเปลี่ยนเป็น percentage
   (จำเป็นก่อนเปิดใช้งานกลับ) หรือลบ ตาม `docs/guides/admin-promotions.md`; ไม่มี warn = ไม่มีรายการต้องแก้
 - `promotion-tax-inclusive-note-layout.ts` (CORE-N28, spec 01 กฎ 208): ตั้ง default layout ให้ widget VAT ขึ้นบนสุด — รายละเอียดและวิธีแก้ layout ส่วนตัวอยู่ในหัวข้อ "หลัง go-live"
+- `group-buy-unreachable-target.ts` (GB-N18 follow-up r75, spec 04 กฎ 71d): **อ่านอย่างเดียว ไม่แก้** — แคมเปญซื้อกลุ่ม `draft`/`active` ที่สร้างก่อน validator ของกฎ 71
+  และไม่มีทางครบเป้า (เช่นเป้า 6 คน แต่ `max_people_per_group` 5) จะ log `warn` บรรทัดละแคมเปญ ขึ้นต้นด้วย `Group buy campaign <id> "<name>" (<status>)` พร้อมข้อความ
+  `GB_CAMPAIGN_TARGET_UNREACHABLE: …` ที่ระบุ field/ค่าที่ขัดกัน แล้วสรุป `Found <n> group buy campaign(s) with an unreachable target`
+  → แอดมินเปิดแต่ละแคมเปญใน admin แล้วตัดสินเอง: `active` แก้คอนฟิกไม่ได้ (กฎ 2) ให้**จบแคมเปญ** (status `ended`) แล้วสร้างใหม่ด้วยค่าที่ถูก;
+  `draft` แก้ค่าเป้า/ข้อจำกัดให้ไม่ขัดกัน (`POST /admin/group-buy/campaigns/:id`) หรือลบ — ระหว่างที่ยังขัดกัน การแก้ใดๆ ของแคมเปญนั้นตอบ 400 จนกว่าค่าที่ส่งจะทำให้ไม่ขัด;
+  ไม่มี warn = ไม่มีรายการต้องแก้ · ตรวจว่ารันแล้ว `SELECT script_name, finished_at FROM script_migrations WHERE script_name LIKE '%group-buy-unreachable-target%';`
 
 ## อัปเกรด/ย้อนกลับ Medusa
 ใช้ทุกครั้งที่ bump `@medusajs/*` (ADR-039 ข้อ 5, spec 07 กฎข้อ 29) ต่อจากหัวข้อ "ลำดับ release"

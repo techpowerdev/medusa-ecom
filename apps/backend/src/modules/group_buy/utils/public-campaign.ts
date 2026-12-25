@@ -69,15 +69,18 @@ export type PublicCampaignSource = {
   group_mode: string
   max_people_per_group: number | null
   max_units_per_person: number | null
+  max_total_orders?: number | null
   team_duration_hours: number | null
   pay_within_hours: number
   campaign?: ({ starts_at?: DateLike; ends_at?: DateLike } & Record<string, unknown>) | null
 } & Record<string, unknown>
 
 // promotion = ต้นแบบ (รายการแคมเปญ) หรือ promotion ของกลุ่ม (หน้ากลุ่ม) ตามกฎข้อ 28e
+// activeMemberships = ผลของ countActiveMembershipsByCampaign (กฎข้อ 73) — คืนแค่ sold_out ไม่คืนยอด/เพดาน
 export const toPublicCampaign = (
   c: PublicCampaignSource,
-  promotion: ({ application_method?: PublicApplicationMethod | null } & Record<string, unknown>) | null | undefined
+  promotion: ({ application_method?: PublicApplicationMethod | null } & Record<string, unknown>) | null | undefined,
+  activeMemberships: number
 ) => ({
   id: c.id,
   name: c.name,
@@ -92,6 +95,8 @@ export const toPublicCampaign = (
   pay_within_hours: c.pay_within_hours,
   discount: publicDiscount(promotion?.application_method),
   product_id: publicCampaignProductId(promotion?.application_method),
+  // เกณฑ์เดียวกับ GB_MAX_TOTAL_ORDERS_REACHED ของ assertJoinAllowed
+  sold_out: !!c.max_total_orders && activeMemberships >= c.max_total_orders,
 })
 
 export type PublicGroupSource = {
@@ -104,7 +109,15 @@ export type PublicGroupSource = {
   progress_orders: number
   progress_units: number
   progress_people: number
+  failed_at?: DateLike
 } & Record<string, unknown>
+
+// กฎข้อ 74 (GB-N21): ร้านปิดก่อน = fail ก่อน ends_at (job ตัดสินหลัง ends_at เสมอ); failed_at null (ก่อน r75) → false
+const closedEarly = (g: PublicGroupSource) =>
+  g.status === "failed" &&
+  !!g.failed_at &&
+  !!g.ends_at &&
+  new Date(g.failed_at).getTime() < new Date(g.ends_at).getTime()
 
 export const toPublicGroup = (g: PublicGroupSource) => ({
   id: g.id,
@@ -116,6 +129,7 @@ export const toPublicGroup = (g: PublicGroupSource) => ({
   progress_orders: g.progress_orders,
   progress_units: g.progress_units,
   progress_people: g.progress_people,
+  closed_early: closedEarly(g),
 })
 
 // field ของ application_method ที่ทั้งสอง route อ่าน (prefix = path ของ promotion ใน query.graph)
@@ -138,6 +152,7 @@ export const CAMPAIGN_CONFIG_FIELDS = [
   "group_mode",
   "max_people_per_group",
   "max_units_per_person",
+  "max_total_orders",
   "team_duration_hours",
   "pay_within_hours",
   "campaign.starts_at",
@@ -155,4 +170,5 @@ export const GROUP_FIELDS = [
   "progress_orders",
   "progress_units",
   "progress_people",
+  "failed_at",
 ]

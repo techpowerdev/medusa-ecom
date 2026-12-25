@@ -1,0 +1,29 @@
+GB-N16 — สร้างกลุ่ม: แคมเปญเต็ม / อยู่กลุ่มอื่น → 409 (spec 04 กฎข้อ 69, AC-606–607)
+base: origin/develop fe4f5c92
+
+== Red (ก่อนแก้ create-group.ts) — integration-tests/http/gb-n16-create-group-guards.spec.ts
+  ✕ team (store) และ pool (admin) → 409 GB_MAX_TOTAL_ORDERS_REACHED ... (Expected: 409, Received: 201)
+  ✓ ไม่ตั้ง max_total_orders → สร้างได้ (201) ทั้ง team และ pool
+  ✕ membership joined → 409 GB_ALREADY_IN_OTHER_GROUP ... (Expected: 409, Received: 201)
+  ✓ membership cancelled อย่างเดียว → 201
+  ✕ กฎ 69c: ครบ max_total_orders และอยู่กลุ่มอื่น → GB_MAX_TOTAL_ORDERS_REACHED ก่อน (Expected: 409, Received: 201)
+Tests: 3 failed, 2 passed, 5 total
+
+== Green — integration-tests/http/gb-n16-create-group-guards.spec.ts (AC-606)
+      ✓ team (store) และ pool (admin) → 409 GB_MAX_TOTAL_ORDERS_REACHED, กลุ่มไม่เพิ่ม; member leave แล้ว → 201 (3866 ms)
+      ✓ ไม่ตั้ง max_total_orders → สร้างได้ (201) ทั้ง team และ pool (2852 ms)
+      ✓ membership joined → 409 GB_ALREADY_IN_OTHER_GROUP, กลุ่มไม่เพิ่ม (1629 ms)
+      ✓ membership cancelled อย่างเดียว → 201 (2193 ms)
+      ✓ กฎ 69c: ครบ max_total_orders และอยู่กลุ่มอื่น → GB_MAX_TOTAL_ORDERS_REACHED ก่อน (2889 ms)
+Test Suites: 1 passed, 1 total
+Tests:       5 passed, 5 total
+
+== AC-607 (regression ผ่านบน develop อยู่แล้ว) — apps/storefront/src/lib/util/home-campaigns.test.ts
+  ✓ teamCreateFailure 409 GB_MAX_TOTAL_ORDERS_REACHED → ข้อความไทยของ code ≠ fallback
+  ✓ teamCreateFailure 409 GB_ALREADY_IN_OTHER_GROUP → ข้อความไทยของ code ≠ fallback
+Test Files 1 passed (1), Tests 12 passed (12)
+
+== ชุดอื่น
+backend test:unit: Test Suites 165 passed, Tests 3218 passed
+storefront vitest: Test Files 246 passed, Tests 3464 passed
+pnpm lint: ผ่าน (exit 0) · pnpm typecheck: ผ่าน (exit 0) · pnpm --filter backend build: ผ่าน
