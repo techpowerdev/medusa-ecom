@@ -39,7 +39,8 @@ const badgeText = (discount: NonNullable<ActiveGroupBuyCampaign["discount"]>) =>
 
 /**
  * กฎข้อ 65b: `flashAbsent` = ผลของ `flashPriceAbsent` (spec 03 กฎ 55b/55f) ที่ผู้เรียกตัดสินแล้ว — helper นี้ไม่ตรวจข้อมูลแฟลชเอง
- * ไล่ `campaigns` ตามลำดับ API แล้วใช้ตัวแรกที่ผ่านทุกข้อ (ยังไม่เลย `ends_at`, โหมดเข้าร่วมได้, `0 < ราคากลุ่ม < ราคาเดิม`); ไม่มี → null
+ * ไล่ `campaigns` ตามลำดับ API แล้วใช้ตัวแรกที่ผ่านทุกข้อ (ไม่ `sold_out` — กฎ 75, ยังไม่เลย `ends_at`, โหมดเข้าร่วมได้,
+ * `0 < ราคากลุ่ม < ราคาเดิม`); ไม่มี → null
  */
 export function cardGroupPrice({
   campaigns,
@@ -56,7 +57,7 @@ export function cardGroupPrice({
 }): CardGroupPrice | null {
   if (!flashAbsent) return null
   for (const c of campaigns ?? []) {
-    if (!c.ends_at || !(Date.parse(c.ends_at) > now) || !joinableMode(c, now)) continue
+    if (c.sold_out === true || !c.ends_at || !(Date.parse(c.ends_at) > now) || !joinableMode(c, now)) continue
     const after = groupDiscountedAmount(amount, currencyCode, c.discount)
     if (after === null || !(after > 0 && after < amount)) continue
     return {

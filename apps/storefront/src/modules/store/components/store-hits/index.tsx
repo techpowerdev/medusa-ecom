@@ -1,19 +1,23 @@
 "use client"
 
 import type { Hit } from "instantsearch.js"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useHits, useInstantSearch } from "react-instantsearch"
 
-import { getActiveFlashSales } from "@lib/data/flash-sales"
+import { getActiveFlashSalesForCards } from "@lib/data/flash-sales"
 import { listVariantIdsByProduct } from "@lib/data/products"
 import useSearchSettled from "@lib/hooks/use-search-settled"
-import { type CardFlash, cardFlashPrices } from "@lib/util/flash-sale"
+import { indexedCurrency } from "@lib/search-client"
+import { cardGroupPrice, groupCampaignsByProduct } from "@lib/util/card-group-price"
+import { type CardFlash, cardFlashPrices, flashPriceAbsent } from "@lib/util/flash-sale"
+import type { ActiveGroupBuyCampaign } from "@lib/util/home-campaigns"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { CardGroupBadge, CardGroupPriceView, CardGroupTarget } from "@modules/products/components/card-group-price"
 import { CardFlashView } from "@modules/products/components/flash-sale"
 import Thumbnail from "@modules/products/components/thumbnail"
 import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
 import SearchPagination from "./pagination"
-import HitPrice, { HitPricing } from "./price"
+import HitPrice, { HitPricing, hitMinPrice } from "./price"
 
 type ProductHit = Hit<
   {
@@ -27,14 +31,32 @@ type StoreHitsProps = {
   hitsPerPage: number
   currencyCode: string
   regionId: string
+  /** GB-N15 (spec 04 กฎข้อ 68a): แคมเปญกลุ่มที่หน้า `/store` ดึงครั้งเดียวจาก server — ไม่ส่ง = ไม่มีป้ายกลุ่ม */
+  groupCampaigns?: ActiveGroupBuyCampaign[]
 }
 
-const StoreHits = ({ hitsPerPage, currencyCode, regionId }: StoreHitsProps) => {
+const StoreHits = ({ hitsPerPage, currencyCode, regionId, groupCampaigns }: StoreHitsProps) => {
   const { items } = useHits<ProductHit>()
-  const flashPrices = useHitFlashPrices(
+  const { prices: flashPrices, absent: flashAbsent } = useHitFlashPrices(
     regionId,
     items.map((hit) => hit.objectID)
   )
+  const groupsByProduct = useMemo(() => groupCampaignsByProduct(groupCampaigns ?? []), [groupCampaigns])
+  // GB-N15 (กฎข้อ 68b–c): ตัดสินฝั่ง client ด้วยเวลาเดียวต่อ render — ราคาฐาน = `min_price` ที่ `HitPrice` แสดง (ช่วงราคาใช้ min)
+  // eslint-disable-next-line react-hooks/purity
+  const now = Date.now()
+  const groupPriceOf = (hit: ProductHit) => {
+    const amount = hitMinPrice(hit, currencyCode)
+    return amount === null
+      ? null
+      : cardGroupPrice({
+          campaigns: groupsByProduct.get(hit.objectID),
+          amount,
+          currencyCode: indexedCurrency(currencyCode),
+          flashAbsent: flashAbsent.has(hit.objectID),
+          now,
+        })
+  }
   // catchError: InstantSearch โยน error ของ search ออกเป็น uncaught (pageerror) เมื่อไม่มีใครรับ — ที่นี่แสดง products-error แทน
   const { status, indexUiState } = useInstantSearch({ catchError: true })
   const { isSearching, hasNoResultsYet } = useSearchSettled()
@@ -82,15 +104,23 @@ const StoreHits = ({ hitsPerPage, currencyCode, regionId }: StoreHitsProps) => {
           className="grid grid-cols-2 w-full small:grid-cols-3 medium:grid-cols-4 gap-x-6 gap-y-8"
           data-testid="products-list"
         >
-          {items.map((hit) =>
-            hit.handle ? (
+          {items.map((hit) => {
+            const group = groupPriceOf(hit)
+            return hit.handle ? (
               <li key={hit.objectID}>
                 <LocalizedClientLink
                   href={`/products/${hit.handle}`}
                   className="group"
                 >
                   <div data-testid="product-wrapper">
-                    <Thumbnail thumbnail={hit.thumbnail} size="full" />
+                    {group ? (
+                      <div className="relative">
+                        <CardGroupBadge group={group} />
+                        <Thumbnail thumbnail={hit.thumbnail} size="full" />
+                      </div>
+                    ) : (
+                      <Thumbnail thumbnail={hit.thumbnail} size="full" />
+                    )}
                     {/* qa D-1 #148: ชื่อยาว/ราคา flash คู่ราคาขีดฆ่าบนจอแคบ → ราคาขึ้นบรรทัดใหม่ ไม่ล้นการ์ด */}
                     <div className="flex flex-wrap text-sm leading-5 mt-4 justify-between gap-x-2">
                       <p
@@ -100,19 +130,24 @@ const StoreHits = ({ hitsPerPage, currencyCode, regionId }: StoreHitsProps) => {
                         {hit.title}
                       </p>
                       <div className="flex flex-wrap items-center gap-x-2">
-                        <CardFlashView
-                          flash={flashPrices[hit.objectID]}
-                          fallback={
-                            <HitPrice hit={hit} currencyCode={currencyCode} />
-                          }
-                        />
+                        {group ? (
+                          <CardGroupPriceView group={group} />
+                        ) : (
+                          <CardFlashView
+                            flash={flashPrices[hit.objectID]}
+                            fallback={
+                              <HitPrice hit={hit} currencyCode={currencyCode} />
+                            }
+                          />
+                        )}
                       </div>
+                      {group && <CardGroupTarget group={group} />}
                     </div>
                   </div>
                 </LocalizedClientLink>
               </li>
             ) : null
-          )}
+          })}
         </ul>
       )}
       <SearchPagination />
@@ -121,6 +156,10 @@ const StoreHits = ({ hitsPerPage, currencyCode, regionId }: StoreHitsProps) => {
 }
 
 const NO_PRICES: Record<string, CardFlash> = {}
+const NO_IDS: ReadonlySet<string> = new Set()
+
+type HitFlash = { prices: Record<string, CardFlash>; absent: ReadonlySet<string> }
+const NO_FLASH: HitFlash = { prices: NO_PRICES, absent: NO_IDS }
 
 const pick = (prices: Record<string, CardFlash>, productIds: string[]) =>
   Object.fromEntries(
@@ -133,21 +172,27 @@ const pick = (prices: Record<string, CardFlash>, productIds: string[]) =>
  * FS-N1 (กฎข้อ 53): ระหว่างรอข้อมูลของชุดใหม่ การ์ดที่ยังอยู่คงราคาที่แสดงอยู่ (∩ id ของชุดปัจจุบัน) สินค้าที่เพิ่งเข้ามาแสดงราคาปกติ;
  * ข้อมูลชุดใหม่มา → ใช้ทั้งหมด — ไม่ใช้ `useCardFlashPrices` เพราะ hook นั้นไม่บอกว่า `prices` ที่คืนเป็นของชุดไหน
  * (ระหว่างรอคืนผลของ request ก่อน → สินค้าที่หลุดจากชุดก่อนได้ราคาของชุดที่เก่ากว่า)
+ * GB-N15 (กฎข้อ 55f): `absent` = สินค้าที่ "ยืนยันว่าไม่มีราคาแฟลชให้ซื้อ" — ผลของชุดนี้ (variant สำเร็จ + สินค้าอยู่ในผล + action `complete`
+ * + `flashPriceAbsent`) หรือระหว่างรอ: สินค้าที่ชุดก่อนยืนยันแล้ว ∩ ชุดนี้ (คงสถานะแบบเดียวกับราคา — ป้ายไม่กระพริบ)
  */
-function useHitFlashPrices(regionId: string, productIds: string[]) {
+function useHitFlashPrices(regionId: string, productIds: string[]): HitFlash {
   const idsKey = productIds.join(",")
   const key = `${regionId}|${idsKey}`
-  // kept = ราคาที่การ์ดแสดงอยู่ตอนชุดเปลี่ยน; fresh = ข้อมูลของชุดนี้ (null = ยังไม่ตอบ)
+  // kept = ราคา/สถานะที่การ์ดแสดงอยู่ตอนชุดเปลี่ยน; fresh = ข้อมูลของชุดนี้ (null = ยังไม่ตอบ)
   const [state, setState] = useState<{
     key: string
-    kept: Record<string, CardFlash>
-    fresh: Record<string, CardFlash> | null
-  }>({ key, kept: NO_PRICES, fresh: null })
+    kept: HitFlash
+    fresh: HitFlash | null
+  }>({ key, kept: NO_FLASH, fresh: null })
 
   if (state.key !== key) {
+    const shown = state.fresh ?? state.kept
     setState({
       key,
-      kept: pick(state.fresh ?? state.kept, productIds),
+      kept: {
+        prices: pick(shown.prices, productIds),
+        absent: new Set(productIds.filter((id) => shown.absent.has(id))),
+      },
       fresh: null,
     })
   }
@@ -160,25 +205,33 @@ function useHitFlashPrices(regionId: string, productIds: string[]) {
     let alive = true
     // FS-18 (กฎข้อ 23c): ยิงข้อมูล flash ด้วย variant ของชุดนี้เท่านั้น 1 ครั้ง; ชุดที่ถูกแทนแล้ว (alive = false) ไม่ยิง/ไม่ใช้ผล
     listVariantIdsByProduct(idsKey.split(","))
-      .then(async (byProduct) => {
+      .then(async (byProduct): Promise<HitFlash | null> => {
         if (!alive) {
           return null
         }
-        // ไม่พบสินค้าของชุดนี้ → รู้แล้วว่าไม่มีราคา flash (ไม่ยิง action เปล่า และไม่ค้างราคาที่คงไว้)
-        return Object.keys(byProduct).length
-          ? cardFlashPrices(
-              await getActiveFlashSales(
-                regionId,
-                Object.values(byProduct).flat()
-              ),
-              byProduct,
-              Date.now()
-            )
-          : NO_PRICES
+        // กฎข้อ 55f: ล้ม (null) → ไม่มีสินค้าใดยืนยัน; ไม่พบสินค้าของชุดนี้ → ไม่มีราคา flash (ไม่ยิง action เปล่า และไม่ค้างราคาที่คงไว้)
+        if (!byProduct || !Object.keys(byProduct).length) {
+          return NO_FLASH
+        }
+        const { data, complete } = await getActiveFlashSalesForCards(
+          regionId,
+          Object.values(byProduct).flat()
+        )
+        const prices = cardFlashPrices(data, byProduct, Date.now())
+        return {
+          prices,
+          absent: complete
+            ? new Set(
+                Object.keys(byProduct).filter((id) =>
+                  flashPriceAbsent({ ready: true, prices }, id)
+                )
+              )
+            : NO_IDS,
+        }
       })
       // FS-N2 (กฎข้อ 54): การเรียก action จาก browser ล้ม (เช่น Failed to fetch) = ไม่มีราคา flash เหมือน backend ล่ม
       // → ทุกการ์ดราคาปกติ ไม่คงราคาที่ยืนยันไม่ได้ และไม่ปล่อย unhandled rejection; ชุดที่ถูกแทนแล้วไม่แตะ state
-      .catch(() => NO_PRICES)
+      .catch(() => NO_FLASH)
       .then((fresh) => {
         if (alive && fresh) {
           setState((s) => (s.key === key ? { ...s, fresh } : s))
@@ -189,7 +242,7 @@ function useHitFlashPrices(regionId: string, productIds: string[]) {
     }
   }, [regionId, idsKey, key])
 
-  return state.key === key ? state.fresh ?? state.kept : NO_PRICES
+  return state.key === key ? state.fresh ?? state.kept : NO_FLASH
 }
 
 export default StoreHits

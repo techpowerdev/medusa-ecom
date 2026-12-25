@@ -8,6 +8,7 @@ import {
   searchClient,
   storeStateMapping,
 } from "@lib/search-client"
+import type { ActiveGroupBuyCampaign } from "@lib/util/home-campaigns"
 import StoreHits from "@modules/store/components/store-hits"
 import StoreRefinements from "@modules/store/components/store-refinements"
 import StoreSearchBox from "@modules/store/components/store-search-box"
@@ -17,9 +18,11 @@ const PRODUCT_LIMIT = 12
 const StoreTemplate = ({
   currencyCode,
   regionId,
+  groupCampaigns,
 }: {
   currencyCode: string
   regionId: string
+  groupCampaigns?: ActiveGroupBuyCampaign[]
 }) => {
   return (
     <div className="py-6 content-container" data-testid="category-container">
@@ -43,6 +46,7 @@ const StoreTemplate = ({
               hitsPerPage={PRODUCT_LIMIT}
               currencyCode={currencyCode}
               regionId={regionId}
+              groupCampaigns={groupCampaigns}
             />
           </div>
         </InstantSearch>
