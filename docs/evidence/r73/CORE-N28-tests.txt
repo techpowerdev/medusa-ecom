@@ -1,0 +1,44 @@
+# CORE-N28 — ผล test (spec 01 กฎข้อ 208, AC-588–589) บน origin/develop bf1eb3f9 (มี CORE-N26 #1080)
+# migration script `promotion-tax-inclusive-note-layout.ts` ตั้ง system default layout ของ zone promotion.list + promotion.details
+# ให้ `widget:promotion-tax-inclusive-note` = { order: -1 } โดยเก็บ entry อื่น และข้าม zone ที่มี key นี้อยู่แล้ว (idempotent)
+# helper `withWidgetFirst(widgets, key)` (src/lib/widget-layout.ts) ใช้ร่วมกับ PAY-10 (`withRefundBlockedWidgetFirst` เรียกต่อ)
+
+## Red (ก่อนเขียนโค้ด)
+$ TEST_TYPE=unit jest src/lib/__tests__/promotion-tax-inclusive-note-layout.unit.spec.ts
+  Test Suites 1 failed — Cannot find module '../widget-layout'
+$ TEST_TYPE=integration:http jest integration-tests/http/core-n28-promotion-note-layout.spec.ts
+  Test Suites 1 failed — Cannot find module '../../src/migration-scripts/promotion-tax-inclusive-note-layout'
+$ playwright test e2e/core-n26-promotion-tax-note.spec.ts (NODE_ENV=production build, medusa start :9102, ลบแถว layout ของ promotion.* = สภาพ develop + #1080)
+  1 failed — หน้า /app/promotions: "note อยู่สูงกว่า element อ้างอิง" Expected > 0, Received -316.5 (note อยู่ใต้ตาราง)
+  (มีเฉพาะ layout ของ promotion.list) 1 failed — หน้า detail fixed items: Expected > 0, Received -928 (note อยู่ใต้ section สุดท้าย)
+
+## Green (หลังแก้)
+$ TEST_TYPE=unit jest src/lib/__tests__/promotion-tax-inclusive-note-layout.unit.spec.ts src/admin/lib/__tests__/order-refund-blocked.unit.spec.ts
+    ✓ targets the promotion list/details zones and the widget id declared in the widget config
+    ✓ withWidgetFirst: puts the widget first when no layout exists (undefined/null)
+    ✓ withWidgetFirst: keeps the other entries of an existing default layout
+    ✓ withWidgetFirst: does not override a placement the admin already chose for the widget (→ null)
+    + order-refund-blocked.unit.spec.ts เดิม 8 ตัวผ่านโดยไม่แก้ค่าที่คาด
+  Tests  12 passed (12)
+$ TEST_TYPE=integration:http jest --forceExit integration-tests/http/core-n28-promotion-note-layout.spec.ts   (--listTests = 1 ไฟล์)
+    ✓ ไม่มี default layout → ทั้ง promotion.list และ promotion.details ได้ widget VAT { order: -1 }
+    ✓ default layout ที่มี entry อื่น → entry เดิมคงอยู่ครบ และเพิ่ม widget VAT
+    ✓ zone ที่กำหนด widget VAT ไว้แล้ว ({ hidden: true }) → ไม่ทับ ส่วน zone ที่ยังไม่มีถูกตั้ง (log info 1 บรรทัดเฉพาะ promotion.details)
+    ✓ รันซ้ำ → configuration ไม่เปลี่ยน และไม่มี log info ครั้งที่สอง
+  Tests  4 passed (4)
+$ pnpm --filter backend db:migrate   (DB ใหม่)
+  info: Placed the promotion-tax-inclusive-note widget first in the default "promotion.list" layout
+  info: Placed the promotion-tax-inclusive-note widget first in the default "promotion.details" layout
+$ playwright test e2e/core-n26-promotion-tax-note.spec.ts e2e/pay-10-refund-blocked-widget.spec.ts --project=chromium   (production build :9102, lng=en, 1280×800)
+  ✓ AC-583 + AC-589: หน้า list และ detail ของ promotion แสดงข้อความยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT
+    - /app/promotions: note y < y ของตาราง (role table ใน main), scrollY = 0, toBeInViewport({ ratio: 1 })
+    - detail fixed items: note y < y ของ heading = code (PromotionGeneralSection), scrollY = 0, toBeInViewport({ ratio: 1 })
+    - assert เดิมของ AC-583 (ข้อความ en, percentage ไม่มี note, fixed ค่าส่งแสดงข้อความกฎ 205) ผ่าน
+  ✓ AC-23 (PAY-10 — helper ที่ generalize ใช้ร่วม)
+  2 passed
+$ pnpm --filter backend test:unit
+  Test Suites  165 passed (165) · Tests  3218 passed (3218)
+$ pnpm lint && pnpm typecheck
+  0 errors (warning เดิมของ storefront 25 — ไม่มีในไฟล์ที่ task นี้แตะ) · typecheck ผ่านทั้ง backend/storefront
+$ NODE_ENV=production pnpm --filter backend build
+  Backend build completed successfully · Frontend build completed successfully
