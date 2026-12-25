@@ -341,7 +341,7 @@ describe("AC-593 หน้า PaginatedProducts และ SearchPage ของ�
   for (const [name, renderPage] of Object.entries(pages)) {
     describe(name, () => {
       it("ready = false → ไม่มีป้าย; listActiveGroupBuyCampaigns 1 ครั้ง", async () => {
-        flashState.value = { ready: false, prices: {} }
+        flashState.value = { ready: false, prices: {}, sales: {} }
         const host = await renderPage()
         expect(host.querySelectorAll('[data-testid="product-wrapper"]')).toHaveLength(2)
         expect(byTestId(host, "group-price-badge")).toBeNull()
@@ -349,7 +349,7 @@ describe("AC-593 หน้า PaginatedProducts และ SearchPage ของ�
       })
 
       it("ready = true ไม่มีแฟลช → P1 มีป้าย, P2 การ์ดเดิม", async () => {
-        flashState.value = { ready: true, prices: {} }
+        flashState.value = { ready: true, prices: {}, sales: {} }
         const host = await renderPage()
         expectGroupCard(cardOf(host, "p1"))
         expectNoGroup(cardOf(host, "p2"))
@@ -358,7 +358,7 @@ describe("AC-593 หน้า PaginatedProducts และ SearchPage ของ�
       })
 
       it("P1 มีราคาแฟลช → ไม่มีป้าย มี flash-price", async () => {
-        flashState.value = { ready: true, prices: { p1: cardFlashPrices(flashData(false), BY_PRODUCT, Date.now()).p1 } }
+        flashState.value = { ready: true, prices: { p1: cardFlashPrices(flashData(false), BY_PRODUCT, Date.now()).p1 }, sales: {} }
         const host = await renderPage()
         expect(byTestId(host, "group-price-badge")).toBeNull()
         expect(byTestId(cardOf(host, "p1"), "flash-price")).not.toBeNull()
