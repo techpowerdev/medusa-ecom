@@ -1,0 +1,64 @@
+# GB-N11 — ผล test (spec 04 กฎข้อ 64, AC-586–587, ADR-016 ภาคผนวก 2026-12-25) — 2026-12-25 บน origin/develop a594972b
+
+## Red (ก่อนเขียนโค้ด)
+- integration `integration-tests/http/group-buy-store-memberships.spec.ts` → 3 failed / 14 passed:
+  GB-22 allow-list (ขาด "items"), AC-586 ×2 (`order.items` = undefined)
+- vitest `src/lib/util/group-buy-orders.test.ts` → 1 failed / 33 passed: ไม่มี `order-items-preview` ใน `group-order-card`
+  (เคส "ไม่มี items / order null" ผ่านบน develop อยู่แล้ว — ล็อกพฤติกรรมเดิม)
+
+## AC-586 integration http (jest in-band, ไฟล์เดียว)
+    ✓ AC-39: migration adds a (customer_id, joined_at) index on group_buy_membership
+      ✓ AC-38: lists only the caller's memberships (joined + cancelled), newest first
+      ✓ GB-22: order keys = allow-list (+ payment_status); not_paid before payment
+      ✓ AC-586: order.items = [{ id, title, thumbnail, quantity }] from the draft order line item
+      ✓ AC-586: product without a thumbnail at join → item.thumbnail null, quantity = units
+      ✓ GB-22: payment_status captured after the collection is paid
+      ✓ AC-38: limit=1&offset=1 → 1 membership, count=2
+      ✓ AC-38: limit=101 → 400
+      ✓ AC-38: limit=0 → 400
+      ✓ AC-38: offset=-1 → 400
+      ✓ AC-38: no token → 401
+      ✓ AC-39: returns the caller's draft order with items, payment collection and group deadline
+      ✓ AC-205: order has the price-breakdown fields of rule 162c and exactly the allowed keys
+      ✓ AC-39: another customer's order, unknown order and a non group-buy order → 404 not_found
+      ✓ AC-39: no token → 401
+      ✓ AC-39: payment session data exposes only id, client_secret, status
+      ✓ AC-40: still readable after the draft order is converted to a regular order
+Tests:       17 passed, 17 total
+
+## AC-587 unit (Vitest) — src/lib/util/group-buy-orders.test.ts
+ Test Files  1 passed (1)
+      Tests  34 passed (34)
+storefront test:unit ทั้งชุด:
+ Test Files  245 passed (245)
+      Tests  3449 passed (3449)
+
+## AC-587 e2e (Playwright chromium, prod build — backend medusa start :9103, storefront next start :8103)
+  ✓  1 [chromium] › e2e/gb-n11-group-order-product.spec.ts › AC-587: แถวซื้อกลุ่มแสดงชื่อและรูปสินค้า 64px ใต้ชื่อแคมเปญ ที่ 390 และ 1280
+  1 passed
+
+## e2e ทุกไฟล์ที่อ้าง path `account/orders` หรือ `group-order-card`/`group-orders` (51 ไฟล์, 2 workers — รวม sfui-19-button-size,
+## sfui-9e-font, core-78-orders-page-cleanup, group-buy-account-orders, group-buy-ui-polish, gb-n10-paid-group-order-once, core-n27-order-card-thumbnail)
+core-102-stale-jwt-401 core-103-login-return-to core-107-long-email core-108-pagination-chip core-20-return-request core-20c-return-window
+core-20d-return-window core-22-account-fixes core-23-profile-order core-23b-account-progress core-52-checkout-guards core-55-return-receive
+core-65-order-item-unit-price core-68-orders-pagination core-71-return-contact-store core-78-orders-page-cleanup core-95-payment-received-notice
+core-n20-order-list-status core-n27-order-card-thumbnail core-store fs-34-split-rows fs-37-flash-text-fixes gb-34-draft-order-details-redirect
+gb-n10-paid-group-order-once gb-n11-group-order-product group-buy-account-orders group-buy-join group-buy-ui-polish pay-12-cart-error-notice
+pay-29-promptpay-session-expired pay-31-order-pay-decline pay-32-completed-cart-cookie payments-order-pay sfui-12c-feature-forms sfui-16-select
+sfui-18-thai-address sfui-19-button-size sfui-19c-search-pagination sfui-20-address sfui-21-heading sfui-24a-cart-totals sfui-24c-line-rows
+sfui-24d-discount-heading-group-pay sfui-25b-manual-findings sfui-26-feature-field-errors sfui-5d-account-order sfui-9d-font sfui-9e-font
+sfui-mobile-390 thai-ui-account thai-ui-cart-order
+  12 skipped
+  185 passed (8.7m)
+(12 skipped = test ที่ต้องใช้ Stripe จริง — ไม่มี key ในเครื่อง รอ CI)
+
+## project unit ของ storefront: sfui-21-consistency + sfui-n5-networkidle
+  20 passed
+
+## backend test:unit
+Test Suites: 1 failed, 164 passed, 165 total
+Tests:       1 failed, 3217 passed, 3218 total
+(1 failed = redact-pii.unit.spec.ts "ไม่ quadratic" จับเวลา < 200ms ได้ 275ms ขณะรัน e2e พร้อมกัน — รันไฟล์นั้นซ้ำเดี่ยว: 514 passed; ไม่เกี่ยวกับ task)
+
+## lint / typecheck
+pnpm lint → 0 errors (warning เดิมของ repo) · pnpm typecheck → ผ่าน

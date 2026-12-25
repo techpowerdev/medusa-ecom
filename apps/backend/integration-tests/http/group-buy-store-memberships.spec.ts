@@ -6,6 +6,7 @@ import {
   convertDraftOrderWorkflow,
   createCartWorkflow,
   markPaymentCollectionAsPaid,
+  updateProductsWorkflow,
 } from "@medusajs/medusa/core-flows"
 import seedThailand from "../../src/scripts/seed"
 import { getPublishableKey } from "../../src/scripts/print-publishable-key"
@@ -23,6 +24,8 @@ import { registerCustomer, storeHeadersFor } from "../helpers/customer"
 jest.setTimeout(240 * 1000)
 
 const HOUR = 60 * 60 * 1000
+// GB-N11 (AC-586): รูปที่ตั้งให้สินค้าของแคมเปญก่อน join — line item เก็บ snapshot ตอน join
+const THUMB = "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png"
 
 // SDK `stripe` ตัวเดียวกับที่ @medusajs/payment-stripe ใช้ (แบบเดียวกับ payment-session-guard.spec.ts) — mock เฉพาะ network
 const stripeSdkPath = require.resolve("stripe", {
@@ -69,6 +72,10 @@ medusaIntegrationTestRunner({
     let m1: Member
     let m2: Member
     let m3: Member
+    let productId: string
+    let productTitle: string
+    let variantId: string
+    let regionId: string
 
     beforeAll(async () => {
       const container = getContainer()
@@ -87,10 +94,17 @@ medusaIntegrationTestRunner({
       })
       const { data: products } = await query.graph({
         entity: "product",
-        fields: ["id", "variants.id"],
+        fields: ["id", "title", "variants.id"],
         filters: { handle: "t-shirt" },
       })
       const product = products[0]
+      productId = product.id
+      productTitle = product.title
+      variantId = product.variants[0].id
+      regionId = regions[0].id
+      await updateProductsWorkflow(container).run({
+        input: { selector: { id: product.id }, update: { thumbnail: THUMB } },
+      })
 
       const { result: campaign } = await createGroupBuyCampaignWorkflow(container).run({
         input: {
@@ -222,10 +236,44 @@ medusaIntegrationTestRunner({
         expect(res.status).toEqual(200)
         for (const row of res.data.memberships) {
           expect(Object.keys(row.order).sort()).toEqual(
-            ["currency_code", "display_id", "id", "is_draft_order", "payment_status", "status", "total"].sort(),
+            ["currency_code", "display_id", "id", "is_draft_order", "items", "payment_status", "status", "total"].sort(),
           )
           expect(row.order.payment_status).toEqual("not_paid")
         }
+      })
+
+      // GB-N11 (spec 04 กฎข้อ 64a, AC-586, ADR-016 ภาคผนวก 2026-12-25): order.items เฉพาะ 4 key (call เดียวกับ query.graph เดิม)
+      it("AC-586: order.items = [{ id, title, thumbnail, quantity }] from the draft order line item", async () => {
+        const res = await get(LIST)
+        expect(res.status).toEqual(200)
+        expect(res.data.memberships).toHaveLength(2)
+        for (const row of res.data.memberships) {
+          expect(row.order.items).toHaveLength(1)
+          const item = row.order.items[0]
+          expect(Object.keys(item).sort()).toEqual(["id", "quantity", "thumbnail", "title"])
+          expect(item.id).toEqual(expect.any(String))
+          expect(item.title).toEqual(productTitle)
+          expect(item.quantity).toEqual(row.units)
+          expect(item.thumbnail).toEqual(THUMB)
+        }
+      })
+
+      it("AC-586: product without a thumbnail at join → item.thumbnail null, quantity = units", async () => {
+        const container = getContainer()
+        await updateProductsWorkflow(container).run({
+          input: { selector: { id: productId }, update: { thumbnail: null } },
+        })
+        const { result: cart } = await createCartWorkflow(container).run({
+          input: { region_id: regionId, customer_id: aId, items: [{ variant_id: variantId, quantity: 2 }] },
+        })
+        const { result: joined } = await joinGroupWorkflow(container).run({
+          input: { join_token: joinToken, cart_id: cart.id, customer_id: aId },
+        })
+        const res = await get(LIST)
+        expect(res.status).toEqual(200)
+        const row = res.data.memberships.find((m: any) => m.id === joined.id)
+        expect(row.units).toEqual(2)
+        expect(row.order.items).toEqual([{ id: expect.any(String), title: productTitle, thumbnail: null, quantity: 2 }])
       })
 
       it("GB-22: payment_status captured after the collection is paid", async () => {

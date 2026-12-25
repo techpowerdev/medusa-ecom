@@ -307,8 +307,14 @@ export const STOCKED_HANDLE_PREFIX = "gb22-"
 /**
  * GB-22: สินค้าของ test เอง (manage_inventory, stock ตามที่กำหนด) — แก้ stock ได้โดยไม่กระทบ test อื่นที่ใช้ seed
  * ผู้เรียกต้องลบใน `finally` (`DELETE /admin/products/<productId>` ผ่าน `deleteAllThenExpectOk` — spec 03 กฎข้อ 23b)
+ * GB-N11: `thumbnail` = รูปของสินค้า (ไม่ส่ง = ไม่มีรูปแบบเดิม)
  */
-export async function stockedProduct(request: APIRequestContext, admin: Headers, stock: number): Promise<StockedProduct> {
+export async function stockedProduct(
+  request: APIRequestContext,
+  admin: Headers,
+  stock: number,
+  { thumbnail }: { thumbnail?: string } = {}
+): Promise<StockedProduct> {
   const run = `${Date.now()}${Math.floor(Math.random() * 1e6)}`
   const handle = `${STOCKED_HANDLE_PREFIX}${run}`
   const get = async (path: string) => ok(await request.get(`${BACKEND_URL}${path}`, { headers: admin }), path)
@@ -321,6 +327,7 @@ export async function stockedProduct(request: APIRequestContext, admin: Headers,
       data: {
         title: `GB-22 ${handle}`,
         handle,
+        ...(thumbnail ? { thumbnail } : {}),
         status: "published",
         shipping_profile_id: shipping_profiles[0].id,
         sales_channels: [{ id: sales_channels[0].id }],
