@@ -72,7 +72,7 @@ export default async function PaginatedProducts({
   const totalPages = Math.ceil(count / PRODUCT_LIMIT)
 
   // FS-13 (spec 03 กฎข้อ 18): ราคา flash บนการ์ด — ดึงครั้งเดียวต่อหน้า (หน้า PLP เป็น dynamic อยู่แล้ว)
-  const flashPrices = await getCardFlashPrices(region.id, products)
+  const flash = await getCardFlashPrices(region.id, products)
 
   return (
     <>
@@ -86,7 +86,7 @@ export default async function PaginatedProducts({
               <ProductPreview
                 product={p}
                 region={region}
-                flashPrice={flashPrices[p.id]}
+                flashPrice={flash.prices[p.id]}
               />
             </li>
           )

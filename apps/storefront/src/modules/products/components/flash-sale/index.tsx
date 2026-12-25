@@ -1,11 +1,12 @@
 "use client"
 
-import { getActiveFlashSales, getProductFlash } from "@lib/data/flash-sales"
+import { getActiveFlashSalesForCards, getProductFlash } from "@lib/data/flash-sales"
 import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
 import type { FlashAllowance, FlashCartLine } from "@lib/util/flash-allowance"
 import {
   type ActiveFlashSales,
   type CardFlash,
+  type CardFlashState,
   type FlashOffer,
   type FlashVariantPrice,
   FLASH_CARD_SOLD_OUT_TEXT,
@@ -106,14 +107,17 @@ const isServer = () => false
 
 /**
  * FS-14 (กฎข้อ 19): ราคา flash ของการ์ดที่ดึงฝั่ง client (หน้าแรกเป็น static, `/store` มาจาก search hit) — no-store ตามกฎข้อ 4
- * ยังไม่ได้ข้อมูลหรือ request ล้ม → {} (การ์ดแสดงราคาปกติ ไม่ค้าง skeleton)
+ * FS-N3 (กฎข้อ 55d): คืน `CardFlashState` — `ready` เฉพาะเมื่อ response ของ key ปัจจุบันตอบแล้วและ `complete`;
+ * ยังไม่ตอบ/`complete = false`/action reject → `ready = false` (ราคาของชุดที่สำเร็จยังแสดง; reject → ไม่มีราคา, ไม่มี unhandled rejection)
+ * ไม่คืนข้อมูลของ key ก่อนหน้า; ไม่มีสินค้า → `{ ready: true, prices: {} }` ไม่ยิง server action เปล่า
  */
 export function useCardFlashPrices(
   regionId: string,
   variantIdsByProduct: Record<string, string[]>
-): Record<string, CardFlash> {
-  const [prices, setPrices] = useState<Record<string, CardFlash>>({})
+): CardFlashState {
+  const [answer, setAnswer] = useState<{ key: string; state: CardFlashState } | null>(null)
   const key = JSON.stringify(variantIdsByProduct)
+  const requestKey = `${regionId}:${key}`
 
   useEffect(() => {
     const byProduct: Record<string, string[]> = JSON.parse(key)
@@ -121,21 +125,30 @@ export function useCardFlashPrices(
       return
     }
     let alive = true
-    getActiveFlashSales(regionId, Object.values(byProduct).flat()).then(
-      (res) => alive && setPrices(cardFlashPrices(res, byProduct, Date.now()))
-    )
+    getActiveFlashSalesForCards(regionId, Object.values(byProduct).flat())
+      .then(
+        (res): CardFlashState => ({
+          ready: res.complete,
+          prices: cardFlashPrices(res.data, byProduct, Date.now()),
+        })
+      )
+      .catch((): CardFlashState => NOT_READY)
+      .then((state) => alive && setAnswer({ key: requestKey, state }))
     return () => {
       alive = false
     }
-  }, [regionId, key])
+  }, [regionId, key, requestKey])
 
-  // ไม่มีสินค้า → ไม่ยิง server action เปล่า และไม่คืนราคาของชุดก่อนหน้า
-  return key === "{}" ? NO_PRICES : prices
+  if (key === "{}") {
+    return NO_PRODUCTS
+  }
+  return answer?.key === requestKey ? answer.state : NOT_READY
 }
 
-const NO_PRICES: Record<string, CardFlash> = {}
+const NOT_READY: CardFlashState = { ready: false, prices: {} }
+const NO_PRODUCTS: CardFlashState = { ready: true, prices: {} }
 
-const CardFlashPricesContext = createContext<Record<string, CardFlash>>({})
+const CardFlashPricesContext = createContext<CardFlashState>(NOT_READY)
 
 /** FS-14: ดึงราคา flash ครั้งเดียวต่อรายการการ์ด (rail หน้าแรก) ให้ `CardFlashPrice` ของแต่ละการ์ดอ่าน */
 export function CardFlashPricesProvider({
@@ -147,9 +160,9 @@ export function CardFlashPricesProvider({
   variantIdsByProduct: Record<string, string[]>
   children: ReactNode
 }) {
-  const prices = useCardFlashPrices(regionId, variantIdsByProduct)
+  const state = useCardFlashPrices(regionId, variantIdsByProduct)
   return (
-    <CardFlashPricesContext.Provider value={prices}>
+    <CardFlashPricesContext.Provider value={state}>
       {children}
     </CardFlashPricesContext.Provider>
   )
@@ -157,7 +170,12 @@ export function CardFlashPricesProvider({
 
 /** FS-44 (spec 03 กฎข้อ 49c): ข้อมูล flash ของสินค้าจาก `CardFlashPricesProvider` ที่ใกล้ที่สุด — ยังไม่ได้ข้อมูล/ไม่อยู่ในแคมเปญ → undefined */
 export function useCardFlashPrice(productId: string): CardFlash | undefined {
-  return useContext(CardFlashPricesContext)[productId]
+  return useContext(CardFlashPricesContext).prices[productId]
+}
+
+/** FS-N3 (กฎข้อ 55d): ข้อมูล flash ของ `CardFlashPricesProvider` ที่ใกล้ที่สุดพร้อมหรือยัง — ไม่มี Provider → false */
+export function useCardFlashReady(): boolean {
+  return useContext(CardFlashPricesContext).ready
 }
 
 /** FS-14: ราคา flash ของการ์ดจาก `CardFlashPricesProvider`; ไม่มีราคา flash → `fallback` (ราคาปกติ) */

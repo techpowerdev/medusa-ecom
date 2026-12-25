@@ -171,7 +171,7 @@ test("AC-40 (a) แทน AC-28 (b): ซื้อครบสิทธิ์แ�
     await expect(reached).toHaveText(THAI)
     await expect(reached).toHaveText(FLASH_LIMIT_USED_TEXT)
     await expect(page.getByTestId("flash-customer-limit")).toContainText("0")
-    await expect(page.getByTestId("flash-price")).toHaveCount(0)
+    await expect(page.getByTestId("product-container").getByTestId("flash-price")).toHaveCount(0)
     await expect(page.getByTestId("add-product-button")).toBeEnabled()
     await evidence("02-pdp-customer-limit-reached")
   })

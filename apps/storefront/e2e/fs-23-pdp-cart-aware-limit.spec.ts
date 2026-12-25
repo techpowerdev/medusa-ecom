@@ -166,6 +166,6 @@ test("AC-30 (c) + AC-40 (a): login limit 2 มีของในตะกร้�
     await page.reload()
     await expect(page.getByTestId("flash-customer-limit-reached")).toBeVisible()
     await expect(page.getByTestId("add-product-button")).toBeEnabled()
-    await expect(page.getByTestId("flash-price")).toHaveCount(0)
+    await expect(page.getByTestId("product-container").getByTestId("flash-price")).toHaveCount(0)
   })
 })

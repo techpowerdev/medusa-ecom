@@ -76,6 +76,19 @@ export function cardFlashOffer(
 /** FS-16 (กฎข้อ 21c): ข้อมูล flash ของการ์ด — ราคา flash หรือแคมเปญ sold out (การ์ดแสดงป้าย + ราคาปกติ) */
 export type CardFlash = FlashVariantPrice | { sold_out: true }
 
+/** FS-N3 (spec 03 กฎข้อ 55b): ราคา flash ของการ์ด + `ready` = ข้อมูล flash ของทุกสินค้าในรายการมาครบ (ยังไม่ตอบ/ล้ม/ล้มบางชุด → false) */
+export type CardFlashState = { ready: boolean; prices: Record<string, CardFlash> }
+
+/**
+ * FS-N3 (กฎข้อ 55b): "ไม่มีราคาแฟลชให้ซื้อ" — ข้อมูลพร้อม และสินค้าไม่มี entry หรือ entry เป็น `{ sold_out: true }`
+ * (สิทธิ์หมดนับว่าไม่มีราคาแฟลช — แฟลชชนะเฉพาะตอนที่ยังมีราคาแฟลชให้ซื้อ) ใช้ตัดสินที่นี่ที่เดียว (ยกเว้น `/store` — กฎข้อ 55f)
+ * entry สิทธิ์หมดยังอยู่ใน `prices` จึงห้ามแทนด้วย `!(productId in prices)`
+ */
+export const flashPriceAbsent = (state: CardFlashState, productId: string): boolean => {
+  const entry = state.prices[productId]
+  return state.ready && (entry === undefined || "sold_out" in entry)
+}
+
 /**
  * FS-13/FS-14: ราคา flash ต่อสินค้าของการ์ด (key = product id; ไม่มี key = แสดงราคาปกติ)
  * FS-16: ไม่มี variant ที่ขายราคา flash ได้แต่มีแคมเปญ sold out (ยังไม่เลย `ends_at`) → `{ sold_out: true }`

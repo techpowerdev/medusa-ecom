@@ -58,7 +58,8 @@ describe("SearchPage ค้นขนานกับ getRegion (กฎ 123a)", ()
     unhandled.mockReset()
     searchRaw = undefined
     process.on("unhandledRejection", unhandled)
-    getCardFlashPrices.mockResolvedValue({})
+    // FS-N3 (spec 03 กฎข้อ 55c): getCardFlashPrices คืน CardFlashState
+    getCardFlashPrices.mockResolvedValue({ ready: true, prices: {} })
   })
 
   afterEach(() => {
