@@ -32,6 +32,8 @@ const CAMPAIGN_KEYS = [
   "pay_within_hours",
   "discount",
   "product_id",
+  // GB-N20 (กฎข้อ 73): boolean เท่านั้น — ไม่มี max_total_orders/ยอด
+  "sold_out",
 ].sort()
 const GROUP_KEYS = [
   "id",
@@ -323,6 +325,120 @@ medusaIntegrationTestRunner({
 
       const join = await settle(api.post(`/store/group-buy/groups/${t1.join_token}/join`, { cart_id: "cart_x" }, anon))
       expect(join.status).toEqual(401)
+    })
+
+    // GB-N20 (spec 04 กฎข้อ 73, AC-614–615): sold_out = เพดาน max_total_orders เต็ม (นับเหมือน validateJoinStep)
+    describe("sold_out (GB-N20)", () => {
+      const active = async () => {
+        const res = await settle(api.get("/store/group-buy/campaigns/active", anon))
+        expect(res.status).toEqual(200)
+        return res.data.campaigns as { id: string; sold_out: boolean; pool_groups: { id: string }[] }[]
+      }
+      const byId = (rows: { id: string }[], id: string) => rows.find((r) => r.id === id) as any
+
+      // จำนวนครั้งที่ route เรียก count method และ query.graph ของ entity group_buy ระหว่าง request เดียว
+      // (middleware ของ Medusa เช่น publishable key ก็เรียก query.graph — ไม่ใช่ของ route จึงไม่นับ)
+      async function countCalls<T>(fn: () => Promise<T>) {
+        const count = jest.spyOn(groupBuy(), "countActiveMembershipsByCampaign")
+        const graph = jest.spyOn(query(), "graph")
+        try {
+          const result = await fn()
+          const entities = graph.mock.calls.map(([config]) => (config as { entity: string }).entity)
+          return { result, count: count.mock.calls, graph: entities.filter((e) => e.startsWith("group_buy_")).length, entities }
+        } finally {
+          count.mockRestore()
+          graph.mockRestore()
+        }
+      }
+
+      it("AC-614: campaigns/active → sold_out true at the cap (still listed with pool_groups), false without a cap, after leave, and ignoring cancelled", async () => {
+        const full = await createCampaign("full", { max_total_orders: 1 })
+        const uncapped = await createCampaign("uncapped")
+        const cancelledOnly = await createCampaign("cancelled only", { max_total_orders: 1 })
+        const pool = await createGroup(full.id, "pool")
+        const pool2 = await createGroup(uncapped.id, "pool")
+        const pool3 = await createGroup(cancelledOnly.id, "pool")
+        const buyer = await registerCustomer(api, pk, `gbn20-a+${Date.now()}@example.com`, "gbn20-password")
+        const { membership } = await groupBuy().addGroupMembership({
+          id: "gbmem_gbn20_full",
+          group_id: pool.id,
+          campaign_id: full.id,
+          customer_id: buyer.customerId,
+          order_id: "order_gbn20_full",
+          units: 1,
+          isNewPerson: true,
+        })
+        await member(pool2.id, uncapped.id, buyer.customerId, 1, 2)
+        await member(pool3.id, cancelledOnly.id, buyer.customerId, 1, 3)
+        await groupBuy().updateGroupBuyMemberships({
+          id: (await groupBuy().listGroupBuyMemberships({ group_id: pool3.id }))[0].id,
+          status: "cancelled",
+        })
+
+        const rows = await active()
+        const soldOut = byId(rows, full.id)
+        expect(soldOut.sold_out).toBe(true)
+        expect(soldOut.pool_groups.map((g: { id: string }) => g.id)).toEqual([pool.id])
+        expect(byId(rows, uncapped.id).sold_out).toBe(false)
+        expect(byId(rows, cancelledOnly.id).sold_out).toBe(false)
+        for (const c of rows) {
+          const { pool_groups, ...rest } = c
+          expect(Object.keys(rest).sort()).toEqual(CAMPAIGN_KEYS)
+        }
+        expect(JSON.stringify(rows)).not.toMatch(/max_total_orders|membership_count/)
+
+        // leave (service ของ leaveGroupWorkflow) → ต่ำกว่าเพดาน → false เอง (กฎข้อ 73c)
+        await groupBuy().cancelGroupMembership({ membership_id: membership.id, group_id: pool.id, isLastMembership: true })
+        expect(byId(await active(), full.id).sold_out).toBe(false)
+      })
+
+      it("AC-614: campaigns/active → one count call and 2 query.graph calls for 1 or 3 capped campaigns; no count call without caps", async () => {
+        await createCampaign("uncapped only")
+        const none = await countCalls(active)
+        expect(none.result).toHaveLength(1)
+        expect(none.count).toHaveLength(0)
+        expect(none.graph).toEqual(2)
+        // นอกจาก route แล้วจำนวนเท่าเดิมทุกกรณี (ไม่ยิงต่อแถว)
+        const others = none.entities.length - none.graph
+
+        const c1 = await createCampaign("capped 1", { max_total_orders: 5 })
+        const one = await countCalls(active)
+        expect(one.result).toHaveLength(2)
+        expect(one.count).toEqual([[[c1.id]]])
+        expect(one.graph).toEqual(2)
+        expect(one.entities.length - one.graph).toEqual(others)
+
+        const c2 = await createCampaign("capped 2", { max_total_orders: 5 })
+        const c3 = await createCampaign("capped 3", { max_total_orders: 5 })
+        const three = await countCalls(active)
+        expect(three.result).toHaveLength(4)
+        expect(three.count).toHaveLength(1)
+        expect([...three.count[0][0]].sort()).toEqual([c1.id, c2.id, c3.id].sort())
+        expect(three.graph).toEqual(one.graph)
+        expect(three.entities.length - three.graph).toEqual(others)
+      })
+
+      it("AC-615: groups/:token in a full campaign → campaign.sold_out true, group.status open unchanged; count called at most once", async () => {
+        const full = await createCampaign("full", { max_total_orders: 1 })
+        const pool = await createGroup(full.id, "pool")
+        const buyer = await registerCustomer(api, pk, `gbn20-b+${Date.now()}@example.com`, "gbn20-password")
+        await member(pool.id, full.id, buyer.customerId, 1, 1)
+
+        const { result: res, count } = await countCalls(() =>
+          settle(api.get(`/store/group-buy/groups/${pool.join_token}`, anon))
+        )
+        expect(res.status).toEqual(200)
+        expect(res.data.campaign.sold_out).toBe(true)
+        expect(res.data.group.status).toEqual("open")
+        expect(Object.keys(res.data.campaign).sort()).toEqual(CAMPAIGN_KEYS)
+        expect(count.length).toBeLessThanOrEqual(1)
+
+        const uncapped = await createCampaign("uncapped")
+        const pool2 = await createGroup(uncapped.id, "pool")
+        const free = await countCalls(() => settle(api.get(`/store/group-buy/groups/${pool2.join_token}`, anon)))
+        expect(free.result.data.campaign.sold_out).toBe(false)
+        expect(free.count).toHaveLength(0)
+      })
     })
   },
 })

@@ -240,5 +240,36 @@ moduleIntegrationTestRunner<GroupBuyModuleService>({
         expect(rows.map((r) => r.group_id)).toEqual([g1.id])
       })
     })
+
+    // GB-N20 (spec 04 กฎข้อ 73a, AC-614): นับแบบเดียวกับ validateJoinStep — status joined/awaiting_payment/paid, ไม่นับ cancelled/ลบแล้ว
+    describe("countActiveMembershipsByCampaign", () => {
+      it("counts active memberships per campaign in one GROUP BY query (missing → 0, cancelled/deleted excluded)", async () => {
+        const a = await createCampaign({ name: "A" })
+        const b = await createCampaign({ name: "B" })
+        const c = await createCampaign({ name: "C" })
+        const ga = await createGroup(a.id)
+        const gb = await createGroup(b.id)
+        const gc = await createGroup(c.id)
+        const [, , , , deleted] = await service.createGroupBuyMemberships([
+          membership(a.id, ga.id, { status: "joined" }),
+          membership(a.id, ga.id, { status: "awaiting_payment" }),
+          membership(a.id, ga.id, { status: "cancelled" }),
+          membership(b.id, gb.id, { status: "cancelled" }),
+          membership(a.id, ga.id, { status: "paid" }),
+          membership(c.id, gc.id, { status: "paid" }),
+        ])
+        await service.softDeleteGroupBuyMemberships(deleted.id)
+
+        expect(await service.countActiveMembershipsByCampaign([a.id, b.id])).toEqual({ [a.id]: 2, [b.id]: 0 })
+        expect(await service.countActiveMembershipsByCampaign([c.id])).toEqual({ [c.id]: 1 })
+      })
+
+      it("returns {} for an empty list without querying", async () => {
+        const execute = jest.spyOn(MikroOrmWrapper.forkManager().constructor.prototype, "execute")
+        expect(await service.countActiveMembershipsByCampaign([])).toEqual({})
+        expect(execute).not.toHaveBeenCalled()
+        execute.mockRestore()
+      })
+    })
   },
 })
