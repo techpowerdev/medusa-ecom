@@ -1841,10 +1841,10 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
         (data function คืน `{ product } | { error }` แยกสองกรณี); ทั้งสองไม่มีฟอร์ม join · ใช้กับหน้ารายการ (กฎ 77c) ด้วย helper เดียวกัน
 
 ### Acceptance criteria (r75)
-- AC-606 (GB-N16, กฎ 69) integration http ใหม่ `integration-tests/http/gb-n16-create-group-guards.spec.ts`: แคมเปญ `both` `max_total_orders: 1` + 1 join → `POST /store/group-buy/groups` ลูกค้าอื่น 409 `code` `GB_MAX_TOTAL_ORDERS_REACHED`
+- ☑ AC-606 (GB-N16, กฎ 69) integration http ใหม่ `integration-tests/http/gb-n16-create-group-guards.spec.ts`: แคมเปญ `both` `max_total_orders: 1` + 1 join → `POST /store/group-buy/groups` ลูกค้าอื่น 409 `code` `GB_MAX_TOTAL_ORDERS_REACHED`
   และ `POST /admin/.../groups` 409 code เดียวกัน, จำนวนกลุ่มไม่เพิ่ม (query); member leave แล้ว → 201; ลูกค้าที่มี membership `joined` สร้างทีม → 409 `GB_ALREADY_IN_OTHER_GROUP`; membership `cancelled` อย่างเดียว → 201;
   ไม่ตั้ง `max_total_orders` → 201 — **ล้มบน develop** ก่อน
-- AC-607 (GB-N16, กฎ 69d) **regression test** (ผ่านบน develop อยู่แล้ว — ล็อกพฤติกรรมเดิมไม่ให้หลุด ไม่ต้องเริ่ม red) unit storefront `teamCreateFailure` กับ `{ status: 409, code }` ทั้งสอง code
+- ☑ AC-607 (GB-N16, กฎ 69d) **regression test** (ผ่านบน develop อยู่แล้ว — ล็อกพฤติกรรมเดิมไม่ให้หลุด ไม่ต้องเริ่ม red) unit storefront `teamCreateFailure` กับ `{ status: 409, code }` ทั้งสอง code
   → ข้อความไทยตาม map (ค่าที่คาดจาก `groupJoinActionMessage`, ≠ ข้อความ fallback)
 - AC-608 (GB-N17, กฎ 70) unit `assertJoinAllowed`: progress ถึงเป้า (people/orders/units) ลูกค้าใหม่ → 409 `GB_GROUP_TARGET_REACHED`; สมาชิกเดิม → code เดียวกัน (ก); ต่ำกว่าเป้า 1 → ผ่าน;
   ลูกค้าในกลุ่มอื่น + ครบเป้า → `GB_ALREADY_IN_OTHER_GROUP` (ลำดับ); ครบเป้า + `max_people` เต็ม → `GB_GROUP_TARGET_REACHED`
@@ -1913,7 +1913,7 @@ GB-N25 = ส่วนแคมเปญ (390 ก่อน/หลังปัด,
 ### Tasks (r75)
 | ID | Task | ไฟล์หลัก | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| GB-N16 | ☐ สร้างกลุ่ม: แคมเปญเต็ม / อยู่กลุ่มอื่น → 409 (กฎ 69) | `workflows/group-buy/create-group.ts`, test | ~50 + ~180 | AC-606–607 | PR เอกสาร r75 | — |
+| GB-N16 | ☑ สร้างกลุ่ม: แคมเปญเต็ม / อยู่กลุ่มอื่น → 409 (กฎ 69) | `workflows/group-buy/create-group.ts`, test | ~50 + ~180 | AC-606–607 | PR เอกสาร r75 | — |
 | GB-N17 | ☐ join ปิดรับเมื่อครบเป้า ใต้ lock (กฎ 70) | `utils/join.ts`, `join-group.ts` (`validateJoinStep`), `errors.ts`, `error-handler` allow-list, storefront `group-join-error.ts`, test | ~40 + ~180 | AC-608–609 | PR เอกสาร | — |
 | GB-N18 | ☑ ค่าที่ไม่มีทางครบเป้า → 400 (สร้าง/แก้) + migration script log (กฎ 71) | ใหม่ `utils/target-reachable.ts`, `validators.ts`, `campaign.ts`, ใหม่ `migration-scripts/group-buy-unreachable-target.ts`, `docs/ops/production.md`, test | ~110 + ~250 | AC-610–612 | PR เอกสาร | — |
 | GB-N19 | ☐ ฟอร์ม admin แสดง error ใต้ช่องที่ขัดกัน (กฎ 72) | `admin/lib/group-buy-form.ts`, `create-campaign.tsx`, `admin/i18n/json/{en,th}`, test | ~60 + ~150 | AC-613 | GB-N18 | ✓ admin 390+1280 |
