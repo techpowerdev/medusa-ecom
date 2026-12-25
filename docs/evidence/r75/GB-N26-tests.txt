@@ -35,3 +35,8 @@ e2e ทุก spec ที่อ้าง /g/ หรือ testid group-* (23 ไ
   - core-102-stale-jwt-401 (8) + core-103-login-return-to (1): precondition ของ test ล้ม — backend `medusa develop` ในเครื่องตอบ 400 แทน 401
     สำหรับ token ที่เซ็นด้วย secret อื่น (ก่อนถึงหน้าเว็บ; PR นี้ไม่แตะ backend) — รอ CI (`medusa start`)
 หลังแก้: group-buy-join + gb-n26 + group-buy-group-page + sfui-26l-group-join-layout → 14 passed / 14
+
+## หลัง merge origin/develop 577ea7b5 (ก่อน push)
+pnpm lint && pnpm typecheck → ผ่าน · pnpm --filter storefront test:unit → Test Files 260 passed / 260, Tests 3638 passed / 3638
+playwright --project=unit → 431 passed / 431 · pnpm --filter storefront build → ผ่าน
+e2e gb-n26-group-page-edge + gb-n23-group-list + group-buy-join → 12 passed / 12
