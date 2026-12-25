@@ -228,3 +228,11 @@ TypeError: flashRemainingText is not a function
 
 ## lint / typecheck
 pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน
+
+## หลัง merge origin/develop (รวม train #1114 GB-N13/N15/N22) — build ใหม่
+- unit ทั้งชุด: Test Files 256 passed (256), Tests 3581 passed (3581) · typecheck ผ่าน
+- e2e (workers=1): fs-n6-campaign-remaining-live, fs-44-flash-campaign-card, fs-n5-campaign-quota-full, flash-sale-fs14,
+  group-buy-home-campaigns, gb-n14-group-card-flash, fs-43-flash-campaign-page, gb-n12-card-group-price, gb-n13-static-card-group-price
+  → 30 passed, 1 failed + 1 did not run (gb-n12 1280px category: รูป lazy ไม่ complete ภายใน 5 วิ ในเครื่อง — หน้า category ไม่ผ่านโค้ดของ FS-N6
+  เพราะไม่มี flashCampaignId) → รัน gb-n12 ซ้ำทั้งไฟล์: 3 passed
+- AC-663 (5) หลัง merge: total = 4, ที่ส่ง variant ของ F = 2 (เท่ากับ develop ก่อนแก้)
