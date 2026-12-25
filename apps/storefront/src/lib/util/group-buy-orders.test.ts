@@ -199,3 +199,41 @@ describe("AccountGroupOrders (GB-N10)", () => {
     expect(html).not.toContain("group-orders-truncated")
   })
 })
+
+describe("AccountGroupOrders — สินค้าของแถว (GB-N11, spec 04 กฎข้อ 64, AC-587)", () => {
+  const render = (m: GroupBuyMembership) =>
+    renderToStaticMarkup(createElement(AccountGroupOrders, { data: { memberships: [m], count: 1 }, now: NOW }))
+  const ITEM = { id: "ordli_1", title: "เสื้อยืด GB-N11", thumbnail: "https://example.com/tee.png", quantity: 2 }
+
+  it("order.items 1 รายการ → มี order-items-preview + item-title = ชื่อ ใต้ชื่อแคมเปญ ก่อนแถว meta", () => {
+    const base = membership()
+    const html = render({ ...base, order: { ...base.order!, items: [ITEM] } })
+    expect(html).toContain('data-testid="order-items-preview"')
+    expect(html.match(/data-testid="item-title"[^>]*>([^<]*)</)?.[1]).toBe(ITEM.title)
+    expect(html.match(/data-testid="item-quantity"[^>]*>([^<]*)</)?.[1]).toBe("2")
+    expect(html).toContain('data-testid="order-item-thumbnail"')
+    const campaign = html.indexOf('data-testid="group-order-campaign"')
+    const preview = html.indexOf('data-testid="order-items-preview"')
+    const displayId = html.indexOf('data-testid="group-order-display-id"')
+    expect(campaign).toBeGreaterThan(-1)
+    expect(campaign).toBeLessThan(preview)
+    expect(preview).toBeLessThan(displayId)
+  })
+
+  it("ไม่มี items → ไม่มี order-items-preview และ group-order-campaign ยังอยู่", () => {
+    const html = render(membership())
+    expect(html).not.toContain('data-testid="order-items-preview"')
+    expect(html).toContain('data-testid="group-order-campaign"')
+  })
+
+  it("items ว่าง → ไม่มี order-items-preview", () => {
+    const base = membership()
+    expect(render({ ...base, order: { ...base.order!, items: [] } })).not.toContain('data-testid="order-items-preview"')
+  })
+
+  it("order null → ไม่มี order-items-preview และ group-order-campaign ยังอยู่", () => {
+    const html = render({ ...membership(), order: null })
+    expect(html).not.toContain('data-testid="order-items-preview"')
+    expect(html).toContain('data-testid="group-order-campaign"')
+  })
+})
