@@ -1,0 +1,28 @@
+# GB-N10 — ผล test (spec 04 กฎข้อ 63, AC-579–580, Q-R73-3 = ก) — 2026-12-25 บน origin/develop 2854491f
+
+## Red (ก่อนเขียนโค้ด)
+vitest src/lib/util/group-buy-orders.test.ts → 4 failed: visibleGroupMemberships ไม่มี (2), render AccountGroupOrders ที่มีแต่ paid แปลงแล้วยังมี group-orders,
+  ข้อความ truncated เดิม "แสดง 2 รายการล่าสุดจากทั้งหมด 80 รายการ"
+vitest src/gb-n10-order-card-group-buy.test.ts → 1 failed: ไม่มี order-card-group-buy
+e2e/gb-n10-paid-group-order-once.spec.ts บน source ของ develop (build ใหม่) → failed: group-order-card ของ order ที่แปลงแล้ว Expected 0 Received 1
+
+## AC-579 unit (Vitest) — src/lib/util/group-buy-orders.test.ts + src/gb-n10-order-card-group-buy.test.ts
+ Test Files  2 passed (2)
+      Tests  36 passed (36)
+(showOrdersEmptyState test เดิมผ่านโดยไม่แก้)
+
+## AC-580 e2e (Playwright chromium, backend medusa develop :9105, storefront next start :8105) — e2e/gb-n10-paid-group-order-once.spec.ts
+  ✓ AC-580: กลุ่มที่จ่ายแล้วอยู่ในรายการปกติครั้งเดียวพร้อมป้ายซื้อกลุ่ม; สมาชิกที่รอจ่ายยังเห็นการ์ดกลุ่ม (1280 + 390: ป้ายแถวเดียวกับเลข order, ไม่ล้นจอ)
+  1 passed
+
+## e2e ที่อ้างหน้า /account/orders, order-card, group-order-* (รันในเครื่อง, 2 workers)
+gb-n10-paid-group-order-once, group-buy-account-orders, core-102-stale-jwt-401, core-108-pagination-chip, core-22-account-fixes, core-23b-account-progress,
+core-68-orders-pagination, core-78-orders-page-cleanup, core-95-payment-received-notice, core-n20-order-list-status, core-store, group-buy-ui-polish,
+pay-12-cart-error-notice, pay-29-promptpay-session-expired, sfui-19-button-size, sfui-19c-search-pagination, sfui-21-heading, sfui-5d-account-order,
+sfui-9d-font, sfui-9e-font, sfui-mobile-390, thai-ui-account, thai-ui-cart-order
+  59 passed, 6 skipped (Stripe test mode — ไม่มี key ในเครื่อง; รวม AC-2 ของ group-buy-account-orders ที่แก้ตามกฎ 63 → รอ CI), 0 failed
+project unit: sfui-baseline.unit + sfui-21-consistency.unit → 24 passed
+
+## ชุดอื่น
+- pnpm --filter storefront test:unit: Test Files 244 passed · Tests 3434 passed
+- pnpm lint: 0 errors (warning เดิม) · pnpm typecheck: ผ่าน · pnpm --filter storefront build: ผ่าน
