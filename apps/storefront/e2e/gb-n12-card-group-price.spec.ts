@@ -3,13 +3,14 @@ import { APIRequestContext, Locator, Page } from "@playwright/test"
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { createFlashCampaign, endFlashCampaign } from "./support/flash-sale"
-import { groupCampaignFor } from "./support/group-buy"
-import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, createCustomer, ok, placeOrder, publishableKey, variantOf } from "./support/medusa"
+import { groupCampaignFor, joinAsNewCustomer } from "./support/group-buy"
+import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, createCustomer, ok, placeOrder, publishableKey, statusDetail, variantOf } from "./support/medusa"
 import { THAI } from "./support/thai-text"
 
 // GB-N12 (spec 04 กฎข้อ 65 d–h, AC-594): ป้าย "ซื้อแบบกลุ่ม" + ราคากลุ่มบนการ์ดสินค้าของหน้า category, collection และ /search
 // สินค้าของ test เอง ฿590: P1 (team, -10%, 5 คน), P2 (both, -฿50, 3 ชิ้น), P3 (pool ไม่มีกลุ่มเปิด), P4 (กลุ่ม + แฟลชที่ยังซื้อได้),
-// P5 (แฟลช F2 `total_cap: 1` ขายครบ + กลุ่ม -10%), P6 (แฟลช F2 ขายครบ ไม่มีกลุ่ม) — ขายครบด้วย manual payment (ไม่ใช้ Stripe)
+// P5 (แฟลช F2 `total_cap: 1` ขายครบ + กลุ่ม -10%), P6 (แฟลช F2 ขายครบ ไม่มีกลุ่ม) — ขายครบด้วย manual payment (ไม่ใช้ Stripe),
+// P7 (GB-N22 กฎ 75, AC-617: team -10% `max_total_orders: 1` ที่ลูกค้า 1 คน join แล้ว → `sold_out` → ไม่มีป้ายกลุ่ม)
 // รายการแคมเปญกลุ่ม cache ≤ ~90 วินาที (ADR-017) → reload จนเห็นป้าย; หน้า "ดูทั้งหมด" ของ F2 ไม่มีป้ายกลุ่ม (กฎ 65f ข้อยกเว้น)
 // หา element ด้วย data-testid (ADR-014); afterAll ปิดแคมเปญ ยกเลิก order และลบข้อมูลของ test
 test.use({ evidenceTarget: { feature: "r74", taskId: "GB-N12" } })
@@ -21,7 +22,7 @@ const VIEWPORTS = [
   { width: 390, height: 844 },
   { width: 1280, height: 800 },
 ]
-const KEYS = ["p1", "p2", "p3", "p4", "p5", "p6"] as const
+const KEYS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"] as const
 type Key = (typeof KEYS)[number]
 
 let admin: Headers
@@ -81,6 +82,28 @@ test.beforeAll(async ({ request }) => {
   for (const key of KEYS) await createProduct(request, key, seed.thumbnail)
 
   const pct10 = { type: "percentage", value: 10 } as const
+  // P7 ก่อนแคมเปญอื่น: เห็นป้าย P1 (openUntilBadge) = รายการแคมเปญถูกอ่านหลัง P7 เต็มแล้ว — ไม่มีป้ายเพราะ sold_out ไม่ใช่ cache เก่า
+  const p7Campaign = await groupCampaignFor(request, products.p7.id, {
+    mode: "team",
+    discount: pct10,
+    target_type: "units",
+    target_value: 3,
+    max_total_orders: 1,
+  })
+  groupIds.push(p7Campaign)
+  const store = { "x-publishable-api-key": pk }
+  const creator = await createCustomer(request, pk)
+  const teamRes = await request.post(`${BACKEND_URL}/store/group-buy/groups`, {
+    headers: { ...store, authorization: `Bearer ${creator.token}` },
+    data: { campaign_id: p7Campaign },
+  })
+  expect(teamRes.status(), await statusDetail(teamRes, "create team P7", 201)).toBe(201)
+  const { group } = await teamRes.json()
+  const { regions } = await ok(await request.get(`${BACKEND_URL}/store/regions`, { headers: store }), "regions")
+  const region = regions.find((r: { countries: { iso_2: string }[] }) => r.countries.some((c) => c.iso_2 === CC))
+  await joinAsNewCustomer(request, { admin, pk, variantId: products.p7.variantId, regionId: region.id, groupId: group.id, token: group.join_token })
+  const { campaigns } = await ok(await request.get(`${BACKEND_URL}/store/group-buy/campaigns/active`, { headers: store }), "active campaigns")
+  expect(campaigns.find((c: { id: string }) => c.id === p7Campaign)?.sold_out, "แคมเปญ P7 อยู่ในรายการและ sold_out").toBe(true)
   groupIds.push(await groupCampaignFor(request, products.p1.id, { mode: "team", discount: pct10, target_type: "people", target_value: 5 }))
   groupIds.push(
     await groupCampaignFor(request, products.p2.id, {
@@ -226,6 +249,8 @@ async function expectAllCards(page: Page) {
   await expect(cardIn(page, "p6").getByTestId("price")).toBeVisible()
   await expect(cardIn(page, "p6").getByTestId("group-price-badge")).toHaveCount(0)
   await expect(cardIn(page, "p6").locator('[data-testid^="flash-"]')).toHaveCount(0)
+  await expect(cardIn(page, "p7").getByTestId("price")).toBeVisible()
+  await expect(cardIn(page, "p7").getByTestId("group-price-badge")).toHaveCount(0)
   await expectStyles(page, cardIn(page, "p1"))
   await expectLayout(page)
 }
@@ -255,7 +280,7 @@ for (const viewport of VIEWPORTS) {
     await page.setViewportSize(viewport)
     const w = viewport.width
     for (const p of PAGES) {
-      await step(`${w}px ${p.label}: P1–P6 ตามกฎ 65`, async () => {
+      await step(`${w}px ${p.label}: P1–P7 ตามกฎ 65 + 75`, async () => {
         await openUntilBadge(page, p.path())
         await expectAllCards(page)
         if (p.label === "category") {

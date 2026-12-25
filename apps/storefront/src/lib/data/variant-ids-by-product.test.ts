@@ -35,7 +35,7 @@ describe("listVariantIdsByProduct (FS-14)", () => {
       })),
     })
 
-    const map = await listVariantIdsByProduct(ids(24))
+    const map = (await listVariantIdsByProduct(ids(24)))!
 
     expect(fetch).toHaveBeenCalledTimes(1)
     const [path, init] = fetch.mock.calls[0]
@@ -68,8 +68,8 @@ describe("listVariantIdsByProduct (FS-14)", () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it("request ล้ม → คืน {} (การ์ดแสดงราคาปกติ ไม่ทำให้หน้าพัง)", async () => {
+  it("request ล้ม → คืน null แยกจากไม่พบสินค้า (การ์ดแสดงราคาปกติ ไม่ทำให้หน้าพัง — GB-N15 spec 03 กฎข้อ 55f)", async () => {
     fetch.mockRejectedValue(new Error("boom"))
-    expect(await listVariantIdsByProduct(["prod_1"])).toEqual({})
+    expect(await listVariantIdsByProduct(["prod_1"])).toBeNull()
   })
 })

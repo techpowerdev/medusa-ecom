@@ -101,11 +101,11 @@ export const listProducts = async ({
 /**
  * FS-14 (spec 03 กฎข้อ 19): variant id ต่อสินค้า (key = product id) สำหรับการ์ดที่มาจาก search hit (hit ไม่มี variant id)
  * `GET /store/products` ของ Medusa หนึ่ง request ต่อชุด hit ของหน้า — limit เท่าจำนวน id (default ของ Medusa คือ 20)
- * ล้มเหลว → {} (การ์ดแสดงราคาปกติ)
+ * ล้มเหลว → null (การ์ดแสดงราคาปกติ; แยกจากไม่พบสินค้า = {} — GB-N15 spec 03 กฎข้อ 55f)
  */
 export const listVariantIdsByProduct = async (
   productIds: string[]
-): Promise<Record<string, string[]>> => {
+): Promise<Record<string, string[]> | null> => {
   const ids = Array.from(new Set(productIds))
   if (!ids.length) {
     return {}
@@ -126,7 +126,8 @@ export const listVariantIdsByProduct = async (
         products.map((p) => [p.id, (p.variants ?? []).map((v) => v.id)])
       )
     )
-    .catch(() => ({}))
+    // GB-N15 (spec 03 กฎข้อ 55f): ล้ม → null แยกจาก "ไม่พบสินค้า" ({}) — `/store` ไม่ยืนยันว่าไม่มีราคาแฟลช
+    .catch(() => null)
 }
 
 /**

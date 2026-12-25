@@ -24,6 +24,7 @@ const campaign: ActiveGroupBuyCampaign = {
   pay_within_hours: 24,
   discount: { type: "percentage", value: 10, currency_code: null },
   product_id: "prod_1",
+  sold_out: false,
   pool_groups: [],
 }
 
