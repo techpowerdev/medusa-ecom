@@ -24,6 +24,8 @@ vi.mock("@lib/search-client", () => ({
 }))
 vi.mock("@lib/data/products", () => ({ listProducts: (...a: unknown[]) => listProducts(...a) }))
 vi.mock("@lib/data/flash-card-prices", () => ({ getCardFlashPrices: (...a: unknown[]) => getCardFlashPrices(...a) }))
+// GB-N12 (spec 04 กฎข้อ 65f): /search ดึงแคมเปญกลุ่มพร้อมราคา flash
+vi.mock("@lib/data/group-buy", () => ({ listActiveGroupBuyCampaigns: async () => [] }))
 vi.mock("next/navigation", () => ({ notFound: () => notFound() }))
 // ProductPreview เป็น async server component และ SearchForm เป็น client component (useRouter) — render แทนด้วยของง่ายเพื่อตรวจเฉพาะ page
 vi.mock("@modules/products/components/product-preview", () => ({
