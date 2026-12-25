@@ -421,7 +421,7 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 |---|---|---|---|---|---|---|---|
 | CORE-N18 | 01 | promotion fixed (items/order/buy-get) สกุลรวมภาษี → `is_tax_inclusive: true` เสมอ + migration script (กฎ 198, ADR-011 ภาคผนวก accepted) | AC-566–567 | — | 100+230 | — | ☑ |
 | CORE-N25 | 01 | (test-first) ส่วนลดค่าส่ง fixed: probe → หักเกิน = 400 ให้ใช้ % + script log ของเดิม / ไม่เกิน = ✕ (กฎ 205) | AC-581–582 | CORE-N18 | 60+150 | — | ☑ |
-| CORE-N26 | 01 | widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" list + detail (กฎ 206) | AC-583 | CORE-N18 | 50+80 | ✓ admin | ☐ |
+| CORE-N26 | 01 | widget admin "ยอดส่วนลดแบบจำนวนเงินเป็นยอดรวม VAT" list + detail (กฎ 206) | AC-583 | CORE-N18 | 50+80 | ✓ admin | ☑ |
 | CORE-N19 | 01 | `/checkout` ไม่มี JWT → login + `return_to` (กฎ 199) | AC-568 | — | 10+60 | ✓ | ☑ |
 | CORE-N20 | 01 | "ยกเลิกแล้ว" หน้า detail + badge สถานะในรายการ order (กฎ 200) | AC-569–570 | — | 50+120 | ✓ | ☑ |
 | CORE-N21 | 01 | `/buy` ผิด → `/cart?error=buy_*` ข้อความไทยไม่มีรหัส (กฎ 201) | AC-571 | — | 50+120 | ✓ | ☑ |

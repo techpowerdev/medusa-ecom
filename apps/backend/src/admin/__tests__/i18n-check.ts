@@ -270,6 +270,8 @@ export const LATIN_TOKENS = ["THB", "CSV", "URL", "ID"]
 export const RETURN_ALLOWLIST: Record<string, string[]> = {
   // AI18N-3: `PoolStockState` (ค่า enum ภายใน — ข้อความแสดงผลอยู่ใน ecom-evoucher `stock.*`)
   "lib/evoucher-pool-delete.ts": ["no_codes", "low", "ok"],
+  // CORE-N26: `PromotionTaxNote` (ค่า enum ภายใน — ข้อความแสดงผลอยู่ใน ecom-common `promotionTaxNote.*`)
+  "lib/promotion-tax-note.ts": ["fixed", "fixedShipping"],
 }
 
 const TEXT_PROPS = new Set([
