@@ -1607,7 +1607,7 @@ Admin: none · Storefront: การ์ด `ProductPreview` ของ หมว�
   `fs-44-flash-campaign-card`, `fs-n2-store-action-error`, `fs-n3-related-flash`, `fs-n4-card-sold-out-regular-price` (FS-N4 ลบ `fs-41-*`/`core-109-*` แล้ว), `fs-n5-campaign-quota-full`, `core-15-store-search-error`, `core-30-login-return`, `group-buy-home-campaigns`, `sfui-5b-catalog`, `sfui-6-parity`,
   `sfui-9b-font`, `sfui-21e-action-errors`, `store-thb-price` (ปรับตามกฎ 65j) + static `sfui-21-consistency.unit` และรายการ testid (`sfui-baseline.json`) + unit
   `src/sfui-n9-search-page-parallel.test.ts` (ปรับ: mock `@lib/data/group-buy` เพิ่ม — `/search` เรียก `listActiveGroupBuyCampaigns` แล้ว) — รายการไฟล์ใน `docs/evidence/r74/GB-N12-tests.txt`
-- AC-596 (GB-N13, กฎ 66 b–c) unit Vitest ใหม่ `src/gb-n13-live-card-group-price.test.tsx` (render `CardFlashPricesProvider` + `ProductPreview` ทาง `liveFlash` ของจริง, action deferred): ก่อนข้อมูลแฟลชตอบ →
+- ☑ AC-596 (GB-N13, กฎ 66 b–c) unit Vitest ใหม่ `src/gb-n13-live-card-group-price.test.tsx` (render `CardFlashPricesProvider` + `ProductPreview` ทาง `liveFlash` ของจริง, action deferred): ก่อนข้อมูลแฟลชตอบ →
   มี `price` ไม่มี `group-price-badge`; ตอบ `complete` ไม่มีแฟลช → ป้าย + `group-price`; ตอบมีราคาแฟลช → `flash-price` ไม่มีป้าย; **ตอบแคมเปญแฟลช sold out** (ข้อมูลของ action ไม่ใช่ literal) + มีแคมเปญกลุ่ม
   → ป้าย + `group-price` ไม่มี `flash-price`; sold out ไม่มีแคมเปญกลุ่ม → `price` เท่านั้น (ไม่มี `group-price-badge` และไม่มี `data-testid` ขึ้นต้น `flash-`); `complete: false`/reject → ไม่มีป้าย;
   `ends_at` ระหว่างเวลาที่ server render กับเวลาที่ตอบ (mock `Date.now`) → ไม่มีป้าย; `ProductRail` ไม่เรียก `listActiveGroupBuyCampaigns` (ได้จาก prop) — **ล้มบน develop** ก่อน

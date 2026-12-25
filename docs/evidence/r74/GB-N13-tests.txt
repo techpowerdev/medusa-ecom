@@ -1,0 +1,84 @@
+GB-N13 — ผล test (spec 04 กฎข้อ 66 a–c, AC-596; ส่วนที่ 1/2) · 2026-12-26 · ฐาน origin/develop c61b9700 (หลัง GB-N12 #1105)
+stack ในเครื่อง: backend medusa develop :9213 (DB medusa_gbn13, Redis db 2) + storefront next build/start :8213 (Stripe key ปลอม — ไม่มี e2e ที่ใช้ Stripe)
+
+## Red (ก่อนแก้โค้ด — บน develop c61b9700)
+npx vitest run src/gb-n13-live-card-group-price.test.tsx → Tests 4 failed | 5 passed (9)
+  ล้ม: complete ไม่มีแฟลช → ไม่มี group-price-badge (ProductPreview ทาง liveFlash ไม่รับ groupCampaigns), แฟลช sold out + กลุ่ม → ไม่มีป้าย,
+  ProductRail ไม่มีป้าย (ไม่รับ prop groupCampaigns), RelatedProducts ไม่เรียก listActiveGroupBuyCampaigns (0 ครั้ง)
+  (5 ข้อที่ผ่านบน develop = กรณี "ไม่มีป้าย" ซึ่งเป็นพฤติกรรมเดิม)
+
+## Green (branch feat/GB-N13-rail-related-group-price)
+npx vitest run src/gb-n13-live-card-group-price.test.tsx
+  Test Files  1 passed (1) · Tests  9 passed (9)  (AC-596)
+npx vitest run (storefront ทั้งชุด)
+  Test Files  253 passed (253) · Tests  3547 passed (3547)  (รวม gb-n12, gb-n14, fs-n3, fs-n4, fs-n5 เดิม ผ่านโดยไม่แก้)
+playwright --project=unit (static ทั้งชุด รวม sfui-baseline, sfui-21-consistency, hygiene, evidence-budget)
+  430 passed
+pnpm lint (0 errors) && pnpm typecheck (backend + storefront Done)
+
+e2e ใหม่ของ AC-597 (`e2e/gb-n13-static-card-group-price.spec.ts`) อยู่ใน PR ส่วนที่ 2 (แยกเพราะ diff รวมเกิน ~400 บรรทัด)
+
+e2e เดิมที่อ้างหน้าแรก/PDP/การ์ด (grep product-rail, related-products, product-wrapper, goto หน้าแรก) — group-buy-home-campaigns รันก่อน
+(ให้ seed t-shirt มีแคมเปญกลุ่มค้างตามกรณีเลวร้ายของ shard) แล้วชุดที่เหลือ --workers=2 --retries=0:
+  ✓ [chromium] › e2e/group-buy-home-campaigns.spec.ts:176:5 › AC-48: การ์ด group buy 2 แบบ + การ์ด flash บนหน้าแรก ข้อความไทย
+  ✓ [chromium] › e2e/group-buy-home-campaigns.spec.ts:210:5 › AC-48: login แล้ว dblclick สร้างทีม → POST ครั้งเดียว ไปหน้าทีมใหม่ที่มีลิงก์แชร์ ไม่ join อัตโนมัติ
+  ✓ [chromium] › e2e/group-buy-home-campaigns.spec.ts:238:5 › AC-48: ยังไม่ login กดสร้างทีม → หน้า login และไม่สร้างทีม
+  ✓ [chromium] › e2e/group-buy-home-campaigns.spec.ts:248:5 › 375px: การ์ดแคมเปญไม่ทำให้หน้าเลื่อนแนวนอน
+  ✓ [chromium] › e2e/group-buy-home-campaigns.spec.ts:258:5 › AC-48: POST สร้างทีมตอบ 400 (ต้นแบบถูกแก้เป็น 2 สินค้า) → group-create-team-error ไทย ไม่เปลี่ยนหน้า
+  5 passed (32.8s)
+  ✓ [chromium] › e2e/flash-sale-fs13.spec.ts:134:5 › AC-19: การ์ดสินค้าบน PLP (desktop) แสดงราคา flash + ราคาขีดฆ่า
+  ✓ [chromium] › e2e/core-30-login-return.spec.ts:30:5 › AC-123: หน้ากลุ่ม — ไม่ login กด join → login พร้อม return_to → กลับหน้ากลุ่ม ไม่มี membership ใหม่
+  ✓ [chromium] › e2e/flash-sale-fs13.spec.ts:146:5 › AC-19: PDP ที่ 375×812 แถบล่างแสดงราคา flash
+  ✓ [chromium] › e2e/core-30-login-return.spec.ts:52:5 › AC-123: return_to ถูกแก้เป็น URL ภายนอก → login แล้วอยู่ที่ /th/account
+  ✓ [chromium] › e2e/core-30-login-return.spec.ts:61:5 › AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม
+  ✓ [chromium] › e2e/flash-sale-fs13.spec.ts:163:5 › AC-40 (b) แทน AC-19: แคมเปญ sold out → add-product-button กดได้ (ราคาปกติ) และเห็น flash-sold-out
+  ✓ [chromium] › e2e/flash-sale-fs14.spec.ts:165:5 › AC-20: /store (search hit) การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง
+  ✓ [chromium] › e2e/flash-sale-fs14.spec.ts:188:5 › AC-20: /search?q=<ชื่อ X> การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง
+  ✓ [chromium] › e2e/flash-sale-fs14.spec.ts:203:5 › AC-20: 375×812 ราคา flash อยู่ในกรอบการ์ดบน /store, /search และ PLP
+  ✓ [chromium] › e2e/flash-sale-fs14.spec.ts:260:5 › AC-20: rail หน้าแรก การ์ด X แสดงราคา flash, การ์ด Y ไม่แสดง
+  ✓ [chromium] › e2e/flash-sale-fs14.spec.ts:294:5 › AC-25: /store ค้นใหม่ → ข้อมูล flash ยิงด้วย variant ของผลค้นล่าสุดเท่านั้น 1 ครั้ง
+  ✓ [chromium] › e2e/flash-sale-fs16.spec.ts:142:5 › AC-23: แคมเปญไม่ sold out → product-price ขีดฆ่า (text-decoration-line: line-through)
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 1280px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม
+  ✓ [chromium] › e2e/flash-sale-fs16.spec.ts:157:5 › AC-23: route ของ flash ตอบ 500 → ปุ่มกลับมากดได้ภายใน 5 วินาที
+  ✓ [chromium] › e2e/flash-sale-fs16.spec.ts:180:5 › AC-23 + AC-40 (b): แคมเปญ sold out + route ของ flash หน่วง 3 วินาที → ปุ่มรอ แล้วกดได้ (ราคาปกติ) พร้อม flash-sold-out
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 1280px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว"
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 1280px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection ราคาปกติ ไม่มี flash-*
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 1280px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit
+  ✓ [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:101:5 › AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + ราคา flash + ดูทั้งหมด; F2 1 ชิ้นไม่มีลิงก์; F3 (ne) การ์ดเดิม
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:90:7 › (a) 375px: ใช้สิทธิ์ครบ → ปุ่มกดได้ ราคาปกติ + flash-customer-limit-reached; เพิ่มแล้วตะกร้าราคาเต็ม
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:152:7 › (a) 375px: ตะกร้ามีครบสิทธิ์แล้ว (แทน AC-30 c) → ปุ่มกดได้ + ข้อความ "อยู่ในตะกร้าแล้ว"
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:174:7 › (b) 375px: แคมเปญ sold_out + สต็อกมี → flash-sold-out ข้อความใหม่ ปุ่มกดได้; การ์ด collection ราคาปกติ ไม่มี flash-*
+  ✓ [chromium] › e2e/fs-33-pdp-regular-price.spec.ts:216:7 › (c)(d) 375px: S = 1 เลือก 3 → flash-qty-split ปุ่มกดได้; เลือก 1 → ไม่มี; ไม่ login → ราคา flash + flash-customer-limit
+  ✓ [chromium] › e2e/fs-n3-related-flash.spec.ts:67:5 › AC-591: สินค้าที่เกี่ยวข้องบน PDP แสดงราคา flash ของการ์ด B และราคาปกติเมื่อขายครบ
+  ✓ [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:96:5 › positive control: ก่อนขายครบ การ์ด X ใน collection มี flash-price
+  ✓ [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:104:7 › AC-603 390px: สิทธิ์แฟลชหมด → การ์ด X ราคาปกติไม่มีป้ายใน collection, /search, สินค้าที่เกี่ยวข้อง; PDP ยังแจ้งสิทธิ์หมด
+  ✓ [chromium] › e2e/fs-n4-card-sold-out-regular-price.spec.ts:104:7 › AC-603 1280px: สิทธิ์แฟลชหมด → การ์ด X ราคาปกติไม่มีป้ายใน collection, /search, สินค้าที่เกี่ยวข้อง; PDP ยังแจ้งสิทธิ์หมด
+  ✓ [chromium] › e2e/fs-n5-campaign-quota-full.spec.ts:234:5 › AC-605 positive control: ก่อนขายครบ การ์ด F หน้าแรกมีราคาแฟลช ไม่มีสิทธิ์หมดแล้ว
+  ✓ [chromium] › e2e/fs-n5-campaign-quota-full.spec.ts:244:5 › AC-605 (1)–(3): สิทธิ์หมด → หน้าแรก/ดูทั้งหมด การ์ดจาง + ราคาแฟลช + สิทธิ์หมดแล้ว คลิกเข้า PDP ได้; collection ราคาปกติ
+  ✓ [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:159:5 › AC-220 (d): 375px แถวสินค้า 2×2 อยู่ในการ์ด ไม่เลื่อนแนวนอน
+  ✓ [chromium] › e2e/fs-44-flash-campaign-card.spec.ts:201:5 › AC-221 (กฎข้อ 57): แคมเปญ sold out → ไม่มีป้ายระดับแคมเปญ, ชิ้นสินค้าราคาแฟลชสี muted + สิทธิ์หมดแล้ว
+  ✓ [chromium] › e2e/gb-n12-card-group-price.spec.ts:249:7 › AC-594 390px: ป้าย/ราคากลุ่มบนการ์ด category, collection, /search; แฟลชที่ยังซื้อได้ชนะ; สิทธิ์แฟลชหมด → ป้ายกลุ่มได้
+  ✓ [chromium] › e2e/gb-n14-group-card-flash.spec.ts:123:7 › AC-599 (390px): Q มีราคาแฟลช → ไม่มีการ์ด G2; G1 แสดงราคากลุ่ม; R ยังมีสิทธิ์แฟลช → ไม่มีการ์ด G3
+  ✓ [chromium] › e2e/gb-n12-card-group-price.spec.ts:249:7 › AC-594 1280px: ป้าย/ราคากลุ่มบนการ์ด category, collection, /search; แฟลชที่ยังซื้อได้ชนะ; สิทธิ์แฟลชหมด → ป้ายกลุ่มได้
+  ✓ [chromium] › e2e/gb-n12-card-group-price.spec.ts:278:5 › AC-594 320px: ป้ายของ P1, P2 บรรทัดเดียวและอยู่ในกรอบรูป (หน้า category)
+  ✓ [chromium] › e2e/sfui-21e-action-errors.spec.ts:45:5 › AC-71 (2): PDP เลือกจำนวนเกิน stock แล้วกดเพิ่ม (แนว core-24 qa D-1) → add-to-cart-error เป็น Alert
+  ✓ [chromium] › e2e/sfui-21e-action-errors.spec.ts:78:5 › AC-306 (PAY-36): server action เพิ่มลงตะกร้าตอบ 500 → add-to-cart-error = ADD_TO_CART_RETRY ไม่ใช่ ADD_TO_CART_FAILED
+  ✓ [chromium] › e2e/sfui-21e-action-errors.spec.ts:170:5 › AC-71 (2): POST สร้างทีมตอบ 400 (แนว group-buy-home-campaigns AC-48) → group-create-team-error เป็น Alert
+  ✓ [chromium] › e2e/sfui-21e-action-errors.spec.ts:202:5 › AC-71 (2): /cart?error=refunded → cart-error-notice เป็น Alert variant default สีเท่าข้อความปกติของหน้า
+  ✓ [chromium] › e2e/sfui-21e-action-errors.spec.ts:223:5 › AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว flash-sale-fs15) → flash-qty-split เป็น FieldError (FS-33); PDP และแถวตะกร้าไม่ล้นแนวนอน
+  ✓ [chromium] › e2e/sfui-5b-catalog.spec.ts:17:5 › AC-15: หน้าแรก, store, PDP และหน้าค้นหาคงขนาดตัวอักษร/ระยะบรรทัดเดิมหลังย้ายไป shadcn
+  ✓ [chromium] › e2e/sfui-6-parity.spec.ts:28:5 › AC-16 (กฎ 19): thumbnail และ image gallery พื้นขาว padding 16px เท่า develop
+  ✓ [chromium] › e2e/gb-n14-group-card-flash.spec.ts:123:7 › AC-599 (1280px): Q มีราคาแฟลช → ไม่มีการ์ด G2; G1 แสดงราคากลุ่ม; R ยังมีสิทธิ์แฟลช → ไม่มีการ์ด G3
+  ✓ [chromium] › e2e/gb-n14-group-card-flash.spec.ts:145:5 › AC-599: ลิงก์กลุ่มของ pool G2 ยังเปิดหน้ากลุ่มได้
+  ✓ [chromium] › e2e/gb-n14-group-card-flash.spec.ts:152:5 › AC-599: ขาย R ครบ total_cap → การ์ด G3 แสดง; จบแฟลช F → การ์ด G2 กลับมา
+  ✓ [chromium] › e2e/sfui-6-parity.spec.ts:49:5 › AC-16 (กฎ 19): ตารางตะกร้า — เซลล์ตัดบรรทัดได้ (white-space normal) และหัวตารางสูง 48px เท่า develop
+  ✓ [chromium] › e2e/sfui-9b-font.spec.ts:51:5 › AC-21: store, category, collection, PDP และหน้าค้นหาคงขนาด/ระยะบรรทัด/น้ำหนักเดิม
+  ✓ [chromium] › e2e/sfui-6-parity.spec.ts:92:5 › AC-16 (กฎ 21): ชื่อบนการ์ดที่อยู่ (address-name) 24px/32px/600 เท่า develop
+  ✓ [chromium] › e2e/store-content.spec.ts:46:5 › AC-61, AC-67: ไม่มีข้อความ/ลิงก์ของ starter; hero และ footer เป็นภาษาไทย
+  ✓ [chromium] › e2e/sfui-9b-font.spec.ts:95:5 › AC-21: PDP ของสินค้า flash — banner 14px/24px/600, ราคา flash 24px/36px/600, นับถอยหลังและจำนวนคงเหลือ 12px/20px/400
+  ✓ [chromium] › e2e/sfui-9b-font.spec.ts:130:7 › viewport 390×844 › AC-21: แถบปุ่มมือถือ (mobile-actions) 16px/24px/400
+  ✓ [chromium] › e2e/store-content.spec.ts:88:5 › AC-61, AC-74: title/description ของหน้า login และ profile ใช้ชื่อร้าน ไม่มีชื่อ starter
+  ✓ [chromium] › e2e/store-thb-price.spec.ts:9:5 › AC-28: การ์ดสินค้าทุกใบบน /th/store แสดงราคาเป็น ฿
+  ✓ [chromium] › e2e/thai-ui-shell.spec.ts:10:5 › AC-46, AC-48, AC-50: หน้าแรกและ layout shell เป็นภาษาไทย ไม่มีตัวเลือกภาษา ใช้ Noto Sans Thai
+  ✓ [chromium] › e2e/thai-ui-shell.spec.ts:61:5 › AC-48: หน้า not-found ของ (main) เป็นภาษาไทย
+  55 passed (4.3m)

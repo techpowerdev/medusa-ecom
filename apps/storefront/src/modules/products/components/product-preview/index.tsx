@@ -4,6 +4,7 @@ import { cardGroupPrice } from "@lib/util/card-group-price"
 import { type CardFlash, campaignCardPrice, flashPriceAbsent } from "@lib/util/flash-sale"
 import type { ActiveGroupBuyCampaign } from "@lib/util/home-campaigns"
 import { CardGroupBadge, CardGroupPriceView, CardGroupTarget } from "../card-group-price"
+import { LiveCardGroup } from "../card-group-price/live"
 import { CampaignFlashView, CardFlashPrice, CardFlashView } from "../flash-sale"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "../thumbnail"
@@ -31,7 +32,10 @@ export default async function ProductPreview({
    * สิทธิ์หมด → การ์ดจาง (รูป opacity, ข้อความสี muted) แต่ยังเป็นลิงก์ที่คลิกได้; ไม่ส่ง = พฤติกรรมเดิม
    */
   flashCampaignId?: string
-  /** GB-N12 (spec 04 กฎข้อ 65e): แคมเปญกลุ่มของสินค้านี้ (จาก `groupCampaignsByProduct`) — ไม่ส่ง = การ์ดเดิม */
+  /**
+   * GB-N12 (spec 04 กฎข้อ 65e): แคมเปญกลุ่มของสินค้านี้ (จาก `groupCampaignsByProduct`) — ไม่ส่ง = การ์ดเดิม;
+   * GB-N13 (กฎข้อ 66b): คู่กับ `liveFlash` → ตัดสินฝั่ง client ด้วย `LiveCardGroup` (ไม่ใช้ `flashReady`)
+   */
   groupCampaigns?: ActiveGroupBuyCampaign[]
   /** GB-N12: `ready` ของ `CardFlashState` (ข้อมูลแฟลชครบ) — ไม่ส่ง = false → ไม่มีป้ายกลุ่ม (fail-safe) */
   flashReady?: boolean
@@ -48,9 +52,47 @@ export default async function ProductPreview({
   const { cheapestPrice } = getProductPrice({
     product,
   })
+  const thumbnail = (
+    <Thumbnail
+      thumbnail={product.thumbnail}
+      images={product.images}
+      alt={product.title}
+      size="full"
+      isFeatured={isFeatured}
+    />
+  )
+  const title = (
+    <p
+      className="text-sm leading-[1.4rem] text-muted-foreground min-w-0 break-words"
+      data-testid="product-title"
+    >
+      {product.title}
+    </p>
+  )
+
+  // GB-N13 (กฎข้อ 66b): หน้า static (rail หน้าแรก, สินค้าที่เกี่ยวข้อง) ตัดสินราคา/ป้ายกลุ่มฝั่ง client
+  if (liveFlash && groupCampaigns && cheapestPrice && !flashCampaignId) {
+    return (
+      <LocalizedClientLink href={`/products/${product.handle}`} className="group">
+        <div data-testid="product-wrapper">
+          <LiveCardGroup
+            productId={product.id}
+            groupCampaigns={groupCampaigns}
+            amount={cheapestPrice.calculated_price_number}
+            currencyCode={cheapestPrice.currency_code}
+            thumbnail={thumbnail}
+            title={title}
+            fallback={<PreviewPrice price={cheapestPrice} />}
+          />
+        </div>
+      </LocalizedClientLink>
+    )
+  }
+
   // GB-N12 (กฎข้อ 65e): ตัดสิน "ไม่มีราคาแฟลชให้ซื้อ" ด้วย helper ของ spec 03 กฎ 55b (entry สิทธิ์หมดนับว่าไม่มี) แล้วคำนวณครั้งเดียวต่อการ์ด
   const group =
-    groupCampaigns && cheapestPrice
+    // หน้า "ดูทั้งหมด" ของแคมเปญแฟลช (`flashCampaignId`) ไม่มีป้ายกลุ่ม (กฎ 65f) — ส่วนรูป/ราคาใช้ลำดับเดียวกัน
+    groupCampaigns && cheapestPrice && !flashCampaignId
       ? cardGroupPrice({
           campaigns: groupCampaigns,
           amount: cheapestPrice.calculated_price_number,
@@ -65,15 +107,6 @@ export default async function ProductPreview({
         })
       : null
   const quotaFull = !!flashCampaignId && campaignCardPrice(flashPrice, flashCampaignId)?.quotaFull === true
-  const thumbnail = (
-    <Thumbnail
-      thumbnail={product.thumbnail}
-      images={product.images}
-      alt={product.title}
-      size="full"
-      isFeatured={isFeatured}
-    />
-  )
 
   return (
     <LocalizedClientLink href={`/products/${product.handle}`} className="group">
@@ -90,16 +123,9 @@ export default async function ProductPreview({
         )}
         {/* qa D-1 #148: ชื่อยาว/ราคา flash คู่ราคาขีดฆ่าบนจอแคบ → ราคาขึ้นบรรทัดใหม่ ไม่ล้นการ์ด */}
         <div className="flex flex-wrap text-sm leading-5 mt-4 justify-between gap-x-2">
-          <p
-            className="text-sm leading-[1.4rem] text-muted-foreground min-w-0 break-words"
-            data-testid="product-title"
-          >
-            {product.title}
-          </p>
+          {title}
           <div className="flex flex-wrap items-center gap-x-2">
-            {group ? (
-              <CardGroupPriceView group={group} />
-            ) : flashCampaignId ? (
+            {flashCampaignId ? (
               <CampaignFlashView
                 flash={flashPrice}
                 campaignId={flashCampaignId}
@@ -107,6 +133,8 @@ export default async function ProductPreview({
                   cheapestPrice && <PreviewPrice price={cheapestPrice} />
                 }
               />
+            ) : group ? (
+              <CardGroupPriceView group={group} />
             ) : flashPrice ? (
               <CardFlashView
                 flash={flashPrice}
