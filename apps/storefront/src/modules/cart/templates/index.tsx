@@ -9,6 +9,7 @@ import FlashEndedRefresh from "../components/flash-ended-refresh"
 import { CartFlashAllocations, StaleFlashPromotion, flashUnitsByLine } from "@lib/util/flash-sale"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
+import type { PublicPromotionCode } from "@lib/util/public-promotion"
 
 const CartTemplate = ({
   cart,
@@ -18,6 +19,7 @@ const CartTemplate = ({
   errorNotice,
   flashMaybeEnded,
   flashAllocation,
+  publicCodes,
   shippingOptions,
   stockCaps,
 }: {
@@ -34,6 +36,8 @@ const CartTemplate = ({
   /** FS-35 (กฎข้อ 40b): allocation ของ cart (route กฎข้อ 37) — `stale` → ให้ Medusa คำนวณ cart ใหม่ครั้งเดียว;
    *  FS-34 (กฎข้อ 39): หน่วยราคา flash ต่อ line ของแถวแยก (แทนคำเตือนเกินโควตา/สิทธิ์ของกฎข้อ 20b, 26b) */
   flashAllocation?: CartFlashAllocations | null
+  /** CORE-N32 (spec 01 กฎข้อ 214a): โค้ดสาธารณะ (อ่านครั้งเดียวต่อหน้า) → `Summary` → `DiscountCode` */
+  publicCodes?: PublicPromotionCode[]
   /** EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้วสำหรับแถวค่าจัดส่งของ `Summary` */
   shippingOptions?: { id: string }[]
   /** CORE-N22 (spec 01 กฎข้อ 202c): variant id → เพดานตามสต็อก */
@@ -74,7 +78,7 @@ const CartTemplate = ({
                   <>
                     <FlashCodeNotice cart={cart} />
                     <div className="bg-white py-6">
-                      <Summary cart={cart} shippingOptions={shippingOptions} />
+                      <Summary cart={cart} shippingOptions={shippingOptions} publicCodes={publicCodes} />
                     </div>
                   </>
                 )}

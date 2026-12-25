@@ -1,0 +1,80 @@
+# CORE-N32 — ผลทดสอบ (spec 01 กฎ 213–214, AC-645–647) — การ์ดโค้ดสาธารณะใน /cart + checkout
+
+## unit storefront (Vitest): src/core-n32-public-promo-terms.test.ts src/core-n32-public-promo-list.test.ts + guard/ฟอร์มเดิมที่แตะ
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > percentage items/order → ลด {value}%
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > percentage ค่าส่ง 100 → ส่งฟรี; 50 → ลดค่าส่ง 50%
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > fixed 100 THB order → ลด + convertToLocale
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > fixed items each max 2 → ต่อชิ้น + สูงสุด 2 ชิ้น
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > max_quantity ของ allocation across ไม่แสดง
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > limited_items → เฉพาะสินค้าที่ร่วมรายการ; ends_at → ใช้ได้ถึง + formatDateTime
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodeTerms (CORE-N32 กฎข้อ 213, AC-645) > ทุก headline/detail ไม่มีอักษรละติน ≥ 2 ตัวติดกัน (ยกเว้นในเงิน)
+ ✓ src/core-n32-public-promo-terms.test.ts > publicCodesForCart (กฎข้อ 213c) > ตัดการ์ด fixed ที่ currency ≠ cart; percentage คงไว้
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listCollections ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > getCollectionByHandle ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listProducts ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listVariantIdsByProduct ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listCategories ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > getCategoryByHandle ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listRegions ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > retrieveRegion ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > retrieveCollection ไม่มี cookie → next.revalidate เป็นตัวเลข ≤ 60
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listCollections มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > getCollectionByHandle มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listProducts มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listVariantIdsByProduct มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listCategories มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > getCategoryByHandle มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > listRegions มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > retrieveRegion มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > retrieveCollection มี cookie → มีทั้ง revalidate และ tag <ชื่อ>-<cacheId>
+ ✓ src/lib/data/catalog-revalidate.test.ts > catalog fetch revalidate (FS-17 AC-24, FS-18 AC-25) > data function ของ /store กับชุด hit ว่าง → ไม่เรียก fetch
+ ✓ src/lib/data/catalog-revalidate.test.ts > lib/data ไม่มี force-cache ที่ไม่มี revalidate (FS-18, AC-25) > ทุกรายการที่เหลือมีเหตุผลใน FORCE_CACHE_WITHOUT_REVALIDATE
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > GET /store/promotion-codes ด้วย force-cache + revalidate ของแคตตาล็อก ไม่ส่ง JWT
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > fetch ล้ม → [] (ไม่บล็อกหน้า)
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > body ผิดรูป → []
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > publicCodes=[] → ไม่มี public-promo-list (AC-647)
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > ไม่ส่ง publicCodes → ไม่มี public-promo-list
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > การ์ดของ fixed สกุลอื่นถูกตัด; หัวข้อ + code/headline/detail ต่อการ์ด
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > โค้ดที่อยู่ใน cart แล้ว (ไม่สนตัวพิมพ์) → ปุ่ม ใช้แล้ว disabled
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > กดใช้โค้ด → ส่งชุดเดิม + code; ระหว่างส่งปุ่มทุกใบ + ฟอร์ม disabled, ปุ่มที่กด aria-busy; คลิกซ้ำไม่ส่งซ้ำ
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > Medusa ไม่ใส่โค้ด → public-promo-error ใต้การ์ดนั้น = PROMOTION_NOT_APPLICABLE
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > action ล้ม → PROMOTION_FAILED ใต้การ์ด; กดการ์ดอื่น → error เดิมหาย
+ ✓ src/core-28-promotion-error.test.ts > CORE-28: promotion-error เห็นได้แม้ช่องใส่โค้ดปิด (AC-121) > ช่องปิด + ลบโค้ดได้ unauthorized → promotion-error = SIGN_IN_AGAIN_MESSAGE โดยไม่ต้องเปิดช่อง
+ ✓ src/core-34-remove-promotion-error.test.ts > CORE-34: ลบโค้ดส่วนลดล้าง error เดิมก่อนส่ง (AC-128) > ระหว่างรอผลการลบไม่มี promotion-error; ลบสำเร็จแล้วก็ยังไม่มี
+ ✓ src/core-34-remove-promotion-error.test.ts > CORE-34: ลบโค้ดส่วนลดล้าง error เดิมก่อนส่ง (AC-128) > ระหว่างรอไม่มี promotion-error; ลบได้ unauthorized → SIGN_IN_AGAIN_MESSAGE
+ ✓ src/core-28-promotion-error.test.ts > CORE-28: promotion-error เห็นได้แม้ช่องใส่โค้ดปิด (AC-121) > ใส่โค้ดที่ใช้ไม่ได้แล้วปิดช่อง → promotion-error ยังมีข้อความ; ลบโค้ดสำเร็จ → ว่าง
+ ✓ src/core-28-promotion-error.test.ts > CORE-28: comment ใน e2e core-19c ตรงกับพฤติกรรมหลัง CORE-14g > ไม่มีวลี 'ก่อนถึง action'
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > กดสองครั้งใน act เดียว → เรียก applyPromotions ครั้งเดียว; disabled + aria-busy ระหว่างรอ; resolve แล้วกดได้อีก
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ลบล้มแบบ reject → ข้อความไทยเฉพาะการลบ ไม่เท่ากับ PROMOTION_FAILED
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ลบได้ { error: 'failed' } → PROMOTION_REMOVE_FAILED
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ลบได้ unauthorized → SIGN_IN_AGAIN_MESSAGE
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ใส่โค้ดล้ม (failed) → ยังเป็น PROMOTION_FAILED เดิม
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบค้าง → ปุ่มใส่โค้ด disabled และส่งฟอร์มไม่ยิง action; resolve แล้วกดได้
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบสำเร็จด้วย codes: [] โดยไม่ re-render prop (cart ยังมี SAVE10) แล้วใส่ B → ส่ง [B] ไม่มีโค้ดที่ลบ
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบล้ม (failed) → ใส่ B ครั้งถัดไปส่ง [SAVE10, B] (โค้ดเดิมยังอยู่)
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบสำเร็จ (จำ codes: []) แล้ว cart prop refresh เป็น array ใหม่ [SAVE10, X] → ใส่ B ใช้ prop: [SAVE10, X, B]
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ส่งฟอร์มช่องว่าง → ล้าง error ของรอบก่อน และไม่ยิง action (พฤติกรรมเดิมก่อน CORE-40)
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ใส่โค้ดค้าง → ทุก remove-discount-button disabled และคลิกไม่ยิง action เพิ่ม
+ Test Files  5 passed (5)
+      Tests  54 passed (54)
+
+## unit storefront ทั้งชุด (pnpm --filter storefront test:unit)
+ Test Files  250 passed (250)
+      Tests  3498 passed (3498)
+
+## e2e prod build (next build + next start, backend medusa develop): e2e/core-n32-public-promo-list.spec.ts
+  ✓  1 [chromium] › e2e/core-n32-public-promo-list.spec.ts:73:5 › AC-646: การ์ดโค้ดสาธารณะใน /cart (390, 1280) + ใช้โค้ด + error ใต้การ์ด + checkout
+  1 passed
+
+## e2e ที่อ้าง discount-*/cart-summary-*/promotion-error (/cart, /checkout) — รันขณะมีโค้ดสาธารณะ 2 ตัวในรายการ (การ์ดแสดงจริง)
+files: core-14g, core-40, core-44, core-47, core-4g, core-4j, core-60, core-65, core-66, core-42, flash-sale-storefront, pay-27, pay-28, sfui-12b, sfui-19, sfui-21-forms, sfui-21d, sfui-23, sfui-24c, sfui-24d, sfui-26f, sfui-26g, thai-ui-cart-order, thai-ui-checkout, core-n32
+  14 skipped
+  61 passed
+(skipped 14 = test ที่ต้องใช้ Stripe test key จริง — รอ CI)
+
+## e2e project unit (กฎ evidence/baseline/hygiene)
+  430 passed
+
+## pnpm lint && pnpm typecheck
+lint: 0 errors (warning เดิมใน src/lib/data/cart.ts, checkout payment/shipping — ไม่ใช่ไฟล์ที่ task นี้เพิ่ม)
+typecheck: storefront + backend Done

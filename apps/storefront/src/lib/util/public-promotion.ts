@@ -1,0 +1,49 @@
+import { formatDateTime } from "./date"
+import { convertToLocale } from "./money"
+
+/** CORE-N29 (spec 01 "API routes (r76)"): หนึ่งแถวของ `GET /store/promotion-codes` */
+export type PublicPromotionCode = {
+  code: string
+  type: "percentage" | "fixed"
+  /** fixed = บาทรวม VAT (กฎข้อ 198), percentage = % */
+  value: number
+  currency_code: string | null
+  target: "items" | "order" | "shipping_methods"
+  allocation: "each" | "across" | null
+  max_quantity: number | null
+  limited_items: boolean
+  ends_at: string | null
+}
+
+/** CORE-N32 (spec 01 กฎข้อ 213a–b): ข้อความเงื่อนไขของการ์ด — ไทยล้วน (ยกเว้นตัว code/เงิน); ไม่มีบรรทัด "ขั้นต่ำ" (Q-R76-1) */
+export function publicCodeTerms(code: PublicPromotionCode): { headline: string; details: string[] } {
+  let headline: string
+  if (code.type === "percentage") {
+    if (code.target !== "shipping_methods") {
+      headline = `ลด ${code.value}%`
+    } else {
+      headline = code.value >= 100 ? "ส่งฟรี" : `ลดค่าส่ง ${code.value}%`
+    }
+  } else {
+    const amount = convertToLocale({ amount: code.value, currency_code: code.currency_code ?? "" })
+    headline = code.target === "items" && code.allocation === "each" ? `ลด ${amount} ต่อชิ้น` : `ลด ${amount}`
+  }
+
+  const details: string[] = []
+  if (code.allocation === "each" && code.max_quantity !== null && code.max_quantity >= 1) {
+    details.push(`สูงสุด ${code.max_quantity} ชิ้น`)
+  }
+  if (code.limited_items) {
+    details.push("เฉพาะสินค้าที่ร่วมรายการ")
+  }
+  if (code.ends_at) {
+    details.push(`ใช้ได้ถึง ${formatDateTime(code.ends_at)}`)
+  }
+  return { headline, details }
+}
+
+/** CORE-N32 (กฎข้อ 213c): ตัดการ์ด fixed ที่สกุลเงินไม่ตรงกับ cart (ไม่แสดง) */
+export function publicCodesForCart(codes: PublicPromotionCode[], cartCurrency: string | undefined) {
+  const currency = cartCurrency?.toLowerCase()
+  return codes.filter((code) => code.type !== "fixed" || code.currency_code?.toLowerCase() === currency)
+}
