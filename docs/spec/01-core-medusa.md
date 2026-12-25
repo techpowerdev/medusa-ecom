@@ -1357,7 +1357,7 @@ Out of scope: กฎข้อ 84/AC-120 (CORE-14g ☑ #234 — ไม่แก�
 none — ADR-019 ทางเลือก B (accepted) ใช้ `POST /store/customers/me` และ `GET /store/carts/:id` ของ Medusa
 
 ### Business rules
-85. (CORE-28 — qa #222 O-2) `promotion-error` ใน `modules/checkout/components/discount-code` render **นอก** `isOpen` — error ของการใส่/ลบโค้ด (รวม `SIGN_IN_AGAIN_MESSAGE`) เห็นทันทีไม่ว่าช่องใส่โค้ดเปิดหรือปิด
+85. (**r76b: ช่องใส่โค้ดอยู่ใน dialog — "ช่องปิด" = dialog ปิด; ส่วนแสดงผลตามกฎข้อ 217g**) (CORE-28 — qa #222 O-2) `promotion-error` ใน `modules/checkout/components/discount-code` render **นอก** `isOpen` — error ของการใส่/ลบโค้ด (รวม `SIGN_IN_AGAIN_MESSAGE`) เห็นทันทีไม่ว่าช่องใส่โค้ดเปิดหรือปิด
     และยังอยู่หลังกดปิดช่อง; การใส่/ลบครั้งถัดไปที่สำเร็จล้าง error (พฤติกรรมเดิม); comment ใน `e2e/core-19c-delete-button-error.spec.ts` (~180–181) แก้ให้ตรงกฎข้อ 84 (action ไม่ถูกล้าง cookie)
 86. (CORE-29 — รอบ 14b, **ADR-019 accepted ทางเลือก B — owner 2026-11-04**) กู้ตะกร้าหลัง login ใหม่:
     (a) ทุกจุดที่ตั้ง cookie `_medusa_cart_id` เป็น cart ใหม่ (`getOrSetCart` ใน `lib/data/cart.ts`, `activateCart` ใน `lib/util/server-cart.ts`, `app/api/payment-return/route.ts`) บันทึก
@@ -4804,7 +4804,8 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
 214. (CORE-N32) รายการโค้ดสาธารณะใน `/cart` และ checkout:
      (a) data function `listPublicPromotionCodes()` ใน `lib/data/promotions.ts`: `GET /store/promotion-codes` ด้วย `cache: "force-cache"` + `next.revalidate = CATALOG_REVALIDATE_SECONDS` (ADR-017; ไม่ส่ง JWT —
          ผลเหมือนกันทุกคน) — ล้ม/timeout → `[]` (ไม่แสดงส่วนนี้ ไม่บล็อกหน้า); หน้า cart/checkout (server) อ่านครั้งเดียวต่อหน้าแล้วส่ง prop `publicCodes` ผ่าน `Summary`/`CheckoutSummary` → `DiscountCode`
-     (b) `DiscountCode` แสดงส่วน testid `public-promo-list` ใต้ฟอร์มเพิ่มโค้ด เมื่อมีการ์ด ≥ 1 หลังกฎข้อ 213c: หัวข้อ "โค้ดส่วนลดที่ใช้ได้" + การ์ดละ 1 shadcn `Item` (`variant="outline"`)
+     (b) (**r76b: ตำแหน่งและหัวข้อ → กฎข้อ 217c–d (CORE-N35) — ส่วนนี้อยู่ใน dialog หัวข้อ "เลือกโค้ดของร้าน"; การ์ด/testid คงเดิม**)
+         `DiscountCode` แสดงส่วน testid `public-promo-list` ใต้ฟอร์มเพิ่มโค้ด เมื่อมีการ์ด ≥ 1 หลังกฎข้อ 213c: หัวข้อ "โค้ดส่วนลดที่ใช้ได้" + การ์ดละ 1 shadcn `Item` (`variant="outline"`)
          testid `public-promo-card` `data-code=<code>`: `Badge` code testid `public-promo-code`, `headline` testid `public-promo-headline`, `details` testid `public-promo-detail`, ปุ่ม "ใช้โค้ด" testid `public-promo-apply`
      (c) กด "ใช้โค้ด" → ใช้ `submitPromotionCodes([...knownCodes(), code], code, PROMOTION_FAILED, rememberCodes)` เดิม (กฎข้อ 72/98) และ `busyRef`/`removingCode` เดิมของ `DiscountCode`
          (ปุ่มทุกใบ + ฟอร์ม disabled ระหว่างส่ง — action โค้ดค้างได้ทีละหนึ่ง กฎข้อ 98a); ปุ่มที่กดมี `isLoading` (`aria-busy` — spec 09 กฎ 118); error → ข้อความใต้การ์ดนั้น testid `public-promo-error`
@@ -4817,7 +4818,8 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
          **ยอมรับการ degrade**: อ่าน allocation ล้ม (`flashAllocation` null → `flashUnits` ว่าง) → `null` = ไม่มี dialog แฟลช (การ์ดใช้โค้ดได้ทันที; ลิงก์ใส่เอง) —
          ไม่มีส่วนลดผิด (Medusa ตัดราคาแฟลชตาม ADR-009) และ notice `flash-not-combinable` เดิมยังแจ้งหลังใส่; ไม่ยิง request เพิ่มเพื่อกันกรณีนี้
      (b) `"group_buy"` → ปุ่ม `public-promo-apply` ทุกใบ disabled + ข้อความ testid `public-promo-conflict` "โค้ดส่วนลดใช้ร่วมกับราคาซื้อแบบกลุ่มไม่ได้" (spec 04 กฎข้อ 7a — Medusa ปฏิเสธอยู่แล้ว)
-     (c) `"flash"` → กด "ใช้โค้ด" เปิด `AlertDialog` testid `public-promo-confirm` หัวข้อ "ใช้โค้ดแทนราคาแฟลช?" เนื้อหา "สินค้าราคาแฟลชในตะกร้าจะกลับเป็นราคาปกติ เพราะใช้ร่วมกับโค้ดส่วนลดไม่ได้"
+     (c) (**r76b (Q-R76B-2 = ก owner 2026-12-26): CORE-N36 แทน `AlertDialog` ด้วยหน้ายืนยันในกล่อง `discount-dialog` — กฎข้อ 218; testid/ข้อความคงเดิม**)
+         `"flash"` → กด "ใช้โค้ด" เปิด `AlertDialog` testid `public-promo-confirm` หัวข้อ "ใช้โค้ดแทนราคาแฟลช?" เนื้อหา "สินค้าราคาแฟลชในตะกร้าจะกลับเป็นราคาปกติ เพราะใช้ร่วมกับโค้ดส่วนลดไม่ได้"
          ปุ่ม "ใช้โค้ด" testid `public-promo-confirm-apply` / "ยกเลิก" testid `public-promo-confirm-cancel`; ยกเลิก → ไม่มี request; ยืนยัน → ทางเดียวกับกฎข้อ 214c;
          หลังใส่สำเร็จ notice `flash-not-combinable` เดิมแสดงตามกฎเดิม (AC-8 g) — ไม่เพิ่มข้อความใหม่
      (d) ฟอร์มพิมพ์โค้ดเอง (`discount-input`) **ไม่เปลี่ยน** (ไม่เตือน — คงพฤติกรรม AC-8 g เดิม)
@@ -4829,7 +4831,8 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
          → `safeRedirectPath` คืน `"/"` → ไป `/<cc>` (หน้าแรก); ใช้ helper เดิมสองตัวโดยไม่แก้ (ไม่ทำ helper ใหม่); `Location` เป็น URL เต็ม (origin ของ request) และ pathname/query **ไม่มี code**
          (มีแค่ query ที่อยู่ใน `to`);
          header `Cache-Control: no-store` + `Referrer-Policy: no-referrer`; ไม่เรียก backend, ไม่อ่าน/เขียนข้อมูลลูกค้า, URL ไม่มีข้อมูลส่วนตัว (มีแค่ code ของร้าน)
-     (b) notice โค้ดที่รอใช้: server component `PendingPromoNotice` ในหน้า `/cart` (ทั้งตะกร้าว่าง/ไม่มี login) และ checkout อ่าน cookie → มีค่า → `Alert` testid `pending-promo-notice`:
+     (b) (**r76b: ตำแหน่ง notice เมื่อ login + มีสินค้า และปุ่ม `pending-promo-apply` ของกรณีแฟลช → กฎข้อ 219 (แทนส่วนที่ขัดกันใน (b)–(c))**)
+         notice โค้ดที่รอใช้: server component `PendingPromoNotice` ในหน้า `/cart` (ทั้งตะกร้าว่าง/ไม่มี login) และ checkout อ่าน cookie → มีค่า → `Alert` testid `pending-promo-notice`:
          ไม่มี JWT → "โค้ด {code} จะถูกใช้เมื่อเข้าสู่ระบบและมีสินค้าในตะกร้า" + `AccountLink` เดิม (CORE-103, กลับ `/cart`); มี JWT แต่ตะกร้าว่าง → "…จะถูกใช้เมื่อมีสินค้าในตะกร้า";
          ปุ่ม "ไม่ใช้โค้ดนี้" testid `pending-promo-dismiss` → server action ลบ cookie (ไม่มี request ไป backend)
      (c) ใช้อัตโนมัติ: client component `PendingPromoApplier` (ใน `PendingPromoNotice` เมื่อมี JWT + cart มี item) เรียก server action `applyPendingPromotion()` **ครั้งเดียวต่อ mount** (ref กัน StrictMode/re-render):
@@ -4880,7 +4883,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   ที่ `/th/checkout?step=…` มี `public-promo-list` เช่นกัน; 390: `document.documentElement.scrollWidth ≤ innerWidth`; e2e เดิมที่อ้าง `discount-input`/`discount-row`/`add-discount-button` ผ่าน (grep — builder ระบุรายชื่อใน PR)
 - ☑ AC-647 (CORE-N32, กฎ 214a) unit: `listPublicPromotionCodes` ใช้ `force-cache` + `revalidate: CATALOG_REVALIDATE_SECONDS` (guard `catalog-revalidate.test.ts` เดิมผ่าน) และ fetch ล้ม → `[]`; render `DiscountCode` ด้วย `publicCodes=[]` → ไม่มี `public-promo-list`
 - ☐ AC-648 (CORE-N33, กฎ 215a) unit `src/core-n33-promo-conflict.test.ts`: `GB-ABC` ใน promotions → `"group_buy"` (แม้มี flash); `flashUnits { l1: 1 }` → `"flash"`; `{ l1: 0 }`/ว่าง → `null`
-- ☐ AC-649 (CORE-N33, กฎ 215c) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (fixture แฟลชของ spec 03 — สินค้าในแคมเปญแฟลช active + `PUBTEN` มีธง): ตะกร้ามีสินค้าแฟลช → คลิก `public-promo-apply` → `public-promo-confirm` visible;
+- ☐ AC-649 (**r76b: CORE-N35/N36 ปรับไฟล์นี้ตาม AC-658/AC-660**) (CORE-N33, กฎ 215c) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (fixture แฟลชของ spec 03 — สินค้าในแคมเปญแฟลช active + `PUBTEN` มีธง): ตะกร้ามีสินค้าแฟลช → คลิก `public-promo-apply` → `public-promo-confirm` visible;
   `public-promo-confirm-cancel` → dialog ปิด, ไม่มี request `POST /store/carts/*` (route spy) และราคาแถวยังเป็นราคาแฟลช; คลิกอีกครั้ง → `public-promo-confirm-apply` → `discount-row` มี `PUBTEN` และ `flash-not-combinable` visible;
   ฟอร์ม `discount-input` + `discount-apply-button` ใส่โค้ดโดยไม่มี dialog (กฎ 215d)
 - ☐ AC-650 (CORE-N33, กฎ 215b) unit render `DiscountCode` (component จริง ไม่ mock `AlertDialog`/`Button` — บทเรียน PAY-16) cart promotions มี `GB-X` → ทุก `public-promo-apply` มี `disabled` และ `public-promo-conflict` มีข้อความกฎ 215b
@@ -4888,11 +4891,11 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   `GET /th/promo/PUBTEN?to=/products/<handle>` → 302, pathname = `/th/products/<handle>`, search ว่าง, `Location` ทั้งสายไม่มี `PUBTEN`;
   `Set-Cookie` `_pending_promo=PUBTEN` มี `HttpOnly`, `SameSite=Lax`, `Max-Age=86400`; ไม่มี `to` → pathname `/th`; `to=https://evil.example`, `to=//evil.example`, `to=/\evil` → pathname `/th` และ host = host ของ request;
   `GET /th/promo/SAVE%2010` → 302 ไม่มี `Set-Cookie` ของ `_pending_promo`; header `Cache-Control` มี `no-store` และ `Referrer-Policy: no-referrer`
-- ☐ AC-652 (CORE-N34, กฎ 216b–c, e) e2e ไฟล์เดียวกัน: (1) ไม่ login เปิดลิงก์ `PUBTEN` → `/th/cart` มี `pending-promo-notice` ข้อความมี `PUBTEN` และลิงก์เข้าสู่ระบบ; login (helper เดิม) + เพิ่มสินค้าที่ไม่ใช่แฟลช → `/th/cart` →
+- ☐ AC-652 (**r76b: ตำแหน่ง notice ตาม AC-661 (1)**) (CORE-N34, กฎ 216b–c, e) e2e ไฟล์เดียวกัน: (1) ไม่ login เปิดลิงก์ `PUBTEN` → `/th/cart` มี `pending-promo-notice` ข้อความมี `PUBTEN` และลิงก์เข้าสู่ระบบ; login (helper เดิม) + เพิ่มสินค้าที่ไม่ใช่แฟลช → `/th/cart` →
   `pending-promo-result` "ใช้โค้ด PUBTEN แล้ว" และ `discount-row` มี `PUBTEN`; reload → ไม่มี `pending-promo-notice` (cookie ถูกลบ); (2) ลิงก์ `NOSUCHCODE` (ไม่มีใน DB) → หลัง login + มีสินค้า ข้อความ = `PROMOTION_FAILED` แล้ว cookie หาย;
   ลิงก์ `ENDED` (campaign หมดเวลา) → `PROMOTION_NOT_APPLICABLE`; (2b) ตั้ง cookie `_pending_promo=bad%20code` เองผ่าน `context.addCookies` → `/th/cart` ไม่มี `pending-promo-notice` และ cookie หายหลังโหลด
   (ไม่มี request `POST /store/carts/*`); (3) มี cookie แล้วกด `pending-promo-dismiss` → notice หาย, cookie หาย, ไม่มี request ไป `/store/carts`; (4) มี cookie แล้ว logout → cookie หาย
-- ☐ AC-653 (CORE-N34, กฎ 216c) e2e ไฟล์เดียวกัน: ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → เปิด `/th/cart` → **ไม่มี** `PUBTEN` ใน `discount-row` (ไม่ใส่เอง), `pending-promo-apply` visible → คลิก → `public-promo-confirm` → ยืนยัน →
+- ☐ AC-653 (**r76b: แทนด้วย AC-661 — CORE-N34 ทำตาม AC-661 (2) แทนข้อนี้**) (CORE-N34, กฎ 216c) e2e ไฟล์เดียวกัน: ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → เปิด `/th/cart` → **ไม่มี** `PUBTEN` ใน `discount-row` (ไม่ใส่เอง), `pending-promo-apply` visible → คลิก → `public-promo-confirm` → ยืนยัน →
   `discount-row` มี `PUBTEN`
 - ☐ AC-654 (CORE-N34, กฎ 216c) unit `src/core-n34-apply-pending-promotion.test.ts` (mock `applyPromotions`/cookies): ไม่มี cookie → ไม่เรียก `applyPromotions`; unauthorized → cookie คง; ผลไม่มี code → cookie ถูกลบ + state `not_applicable`;
   `failed` → cookie ถูกลบ; ชุดที่ส่ง = โค้ดลูกค้าเดิมใน cart + code (ไม่รวม automatic/`GB-` ตาม `isCustomerCode` เดิม); conflict → ไม่เรียก `applyPromotions`
@@ -4923,9 +4926,9 @@ qa: CORE-N31 (widget 1280), CORE-N32 (การ์ด `/cart` + checkout 390/128
 | CORE-N31 | widget admin สวิตช์ "แสดงในรายการโค้ดของร้าน" + ลิงก์แชร์ (กฎ 212) | ใหม่ `src/admin/widgets/promotion-storefront-public.tsx`, ใหม่ `src/admin/lib/promotion-storefront-public.ts`, ใหม่ `src/api/admin/storefront-url/route.ts` (อ่าน `STOREFRONT_URL` runtime), `src/admin/i18n/json/{en,th}`, unit + integration + e2e admin ใหม่ — **ไม่แตะ** `Dockerfile`/`ci.yml`/`docker-compose*.yml`/`docs/ops/**` (ใช้ `STOREFRONT_URL` ที่ตั้งอยู่แล้ว: `Dockerfile:23`, `ci.yml:186,299`, `docker-compose.prod.yml:6`; prod บังคับโดย `prod-guards.ts:41`) | ~140 + ~180 test | AC-644 | **CORE-N30** (ข้อความ 400), Q-R76-5 | ✓ admin |
 | CORE-N32 | ข้อความเงื่อนไข + รายการการ์ดโค้ดสาธารณะใน `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | ใหม่ `lib/util/public-promotion.ts`, ใหม่ `lib/data/promotions.ts`, `checkout/components/discount-code/index.tsx`, `cart/templates/{index,summary}.tsx`, `checkout/templates/checkout-summary`, หน้า cart/checkout (ส่ง prop), unit + e2e ใหม่ | ~150 + ~230 test | AC-645–647 | **CORE-N29** (route) | ✓ 390/1280 |
 | CORE-N33 | เตือนก่อนใช้โค้ด: แฟลช = AlertDialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | `lib/util/public-promotion.ts` (`promoConflict`), `discount-code/index.tsx`, prop `flashUnits` ถึง `DiscountCode`, unit + e2e ใหม่ | ~70 + ~200 test | AC-648–650 | **CORE-N32**, Q-R76-4 | ✓ |
-| CORE-N34 | ลิงก์ `/<cc>/promo/<code>` + cookie `_pending_promo` + notice/ใช้อัตโนมัติหลัง login (กฎ 216) | ใหม่ `app/[countryCode]/promo/[code]/route.ts`, ใหม่ `lib/data/pending-promo.ts` (server action), ใหม่ `modules/cart/components/pending-promo-notice/`, `lib/data/customer.ts` (`signout`), `lib/data/session.ts` (`expireSession`), หน้า cart/checkout, unit + e2e ใหม่ | ~160 + ~240 test | AC-651–654 | **CORE-N33** (`promoConflict` + dialog), Q-R76-2, Q-R76-3 | ✓ |
+| CORE-N34 | ลิงก์ `/<cc>/promo/<code>` + cookie `_pending_promo` + notice/ใช้อัตโนมัติหลัง login (กฎ 216) | ใหม่ `app/[countryCode]/promo/[code]/route.ts`, ใหม่ `lib/data/pending-promo.ts` (server action), ใหม่ `modules/cart/components/pending-promo-notice/`, `lib/data/customer.ts` (`signout`), `lib/data/session.ts` (`expireSession`), หน้า cart/checkout, unit + e2e ใหม่ | ~160 + ~240 test | AC-651–654 (+ AC-661 แทน AC-653 — r76b) | **CORE-N36** (r76b กฎ 219; เดิม CORE-N33), Q-R76-2, Q-R76-3, Q-R76B-5 | ✓ |
 
-ขนาน: CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → CORE-N34) — สาย admin กับสาย storefront ขนานกันได้หลัง CORE-N29 ·
+ขนาน: CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → **CORE-N35 → CORE-N36 (r76b)** → CORE-N34) — สาย admin กับสาย storefront ขนานกันได้หลัง CORE-N29 ·
 ไฟล์ร่วม: `discount-code/index.tsx` CORE-N32 → N33 (→ N34 อ่าน dialog) · `src/api/middlewares.ts` + `group-buy-lock.ts` CORE-N30 (× feature `src/api/middlewares.ts` ตอน sync เก็บทั้งสองฝั่ง) ·
 `src/admin/i18n/json/*` CORE-N31 (× feature — เก็บทั้งสองฝั่ง) · หน้า `/cart`/checkout: ตัวหลังรัน e2e ทุก spec ที่อ้าง `discount-*`, `cart-summary-*`, `flash-not-combinable` และ path `/cart`, `/checkout` (grep ตาม path — บทเรียน r73) ·
 closure: CORE-N29/N30/N31 → `backend-tests` (+ admin e2e ของ N31); CORE-N32–N34 → storefront (`modules/cart/*`, `checkout`, `src/lib/*` อยู่ใน closure `refund_email` → CI รัน pay-19) ·
@@ -4946,3 +4949,159 @@ closure: CORE-N29/N30/N31 → `backend-tests` (+ admin e2e ของ N31); CORE-
 - ☑ **Q-R76-5** (owner 2026-12-25 ตอบ ก) (CORE-N31) วิธีเปิดแสดงใน admin: (ก) **[แนะนำ]** widget สวิตช์ในคอลัมน์ข้างของหน้า promotion + ลิงก์แชร์พร้อมปุ่มคัดลอก (ตามที่ owner เสนอ) ·
   (ข) ใช้ส่วน "Metadata" ที่ Medusa มีอยู่แล้ว (พิมพ์ key `storefront_public` ค่า `true`) ไม่ทำ widget — ตัด CORE-N31 (~270 LOC) แต่พิมพ์ผิดแล้วไม่แสดงโดยไม่รู้ตัว และไม่มีลิงก์แชร์
 - ☑ ADR-056 accepted (owner 2026-12-25) — ธงใน `promotion.metadata` แทน module ใหม่
+
+## Follow-up r76b — ย้ายรายการโค้ดสาธารณะเข้า dialog "โค้ดส่วนลด" (owner 2026-12-26)
+Status: approved (owner 2026-12-26 — Q-R76B-1..5 = ก) · ตรวจบน develop `2bf9fcd0` (หลัง train #1104: CORE-N30 + CORE-N32; CORE-N33 เข้าทาง train #1108 — CORE-N35 แตกจาก develop ที่มี N33 แล้ว) · ต่อจากกฎข้อ 216 · กฎ 217–219 ·
+AC-655–661 · task CORE-N35, CORE-N36 · ไม่มี ADR ใหม่ (เป็นการจัดวาง UI ภายใน ADR-030 — Dialog ของ shadcn ที่มีอยู่แล้ว)
+Goal (owner's words — ผ่าน session หลัก 2026-12-26): "แก้ที่ UI ให้เป็น dialog หรือ popup หรือที่เหมาะสม กดแล้วเด้งขึ้นมา ให้กรอกโค้ดที่รู้ หรือเลือกจากในรายการที่แสดงในนั้นแทน
+ไม่ต้องแสดงรายการโค้ดทั้งหมดในหน้าตลอด" — เดิม CORE-N32 แสดงการ์ดทุกใบใต้ช่องกรอกโค้ด หัวข้อ "โค้ดส่วนลดที่ใช้ได้" ซึ่งคล้าย "โค้ดส่วนลดที่ใช้:" จนสับสน
+Out of scope: เปลี่ยน backend/route `GET /store/promotion-codes` · ข้อความเงื่อนไขของการ์ด (กฎ 213 คงเดิม) · การลบโค้ด (คงในสรุปคำสั่งซื้อ) · i18n storefront (ADR-014)
+
+### สิ่งที่พบจากโค้ด (`2bf9fcd0`, path ใต้ `apps/storefront/src/`)
+- `DiscountCode` (`modules/checkout/components/discount-code/index.tsx`) ตัวเดียวใช้ทั้ง `/cart` (`cart/templates/summary.tsx:34`) และ checkout (`checkout-summary/index.tsx:37`);
+  ปุ่ม `add-discount-button` (Button `variant="link"` `-ml-4`, `:193-201`) สลับ `isOpen` เพื่อแสดงช่อง `discount-input` + `discount-apply-button` แบบ inline (`:208-252`);
+  `promotion-error` มีสองตำแหน่ง: `FieldError` ของช่อง (`:233-237`) และ `ErrorMessage` ระดับฟอร์ม = `removeError || (isOpen ? "" : codeError)` (`:185`, `:255` — กฎ 85);
+  แถวโค้ดที่ใช้แล้ว `discount-row` + `remove-discount-button` (`:258-331`); การ์ด `public-promo-list` อยู่ใต้แถวโค้ดตลอดเมื่อมีการ์ด ≥ 1 (`:333-387`)
+- `busyRef` ตัวเดียวกันทั้งใส่ (ฟอร์ม/การ์ด) และลบ (`:75`, `:97-179`); `busy` = `isPending || removingCode || applyingCode` (`:159`)
+- CORE-N33 (`promoConflict`, `public-promo-confirm`, `public-promo-conflict`) ไม่อยู่บน `2bf9fcd0` (grep ไม่พบ — เข้า develop ทาง train #1108; builder CORE-N35 อ่านโค้ด N33 จาก develop ล่าสุด) — ที่ `2bf9fcd0` `/cart` ยังไม่ส่ง `flashUnits` ให้ `Summary` (`cart/templates/index.tsx:81`)
+- shadcn ที่มีแล้ว: `dialog`, `sheet` (+ wrapper `components/sheet.tsx` มี `side="bottom"`), `alert-dialog`, `item`, `badge`, `field`, `input` (`src/components/ui/`) — **ไม่ต้อง `shadcn add`**;
+  ไม่มี `drawer` (shadcn Drawer ใช้ `vaul` = dependency ใหม่); แบบ Dialog ที่ใช้อยู่: ที่อยู่ (`account/components/address-card/add-address.tsx:150-182` — `DialogTrigger asChild`,
+  `showCloseButton={false}` + ปุ่มปิดไทย `aria-label="ปิด"`, `DialogDescription` sr-only, `max-h-[90vh] overflow-y-auto`) — ปุ่มปิดในตัวของ `DialogContent` มีข้อความ sr-only "Close" (อังกฤษ) จึงต้องปิดแบบเดียวกัน
+- `/cart` render `DiscountCode` เฉพาะเมื่อมีตะกร้าที่มีสินค้า (`cart/templates/index.tsx:64-81`) — ตะกร้ามีได้เฉพาะลูกค้าที่ login (CORE-6/12) → ปุ่มเปิด dialog ไม่ต้องตรวจ login เพิ่ม;
+  รายการโค้ดมาจาก prop ที่หน้า server อ่านแล้ว (`cart/page.tsx:52`, `checkout/page.tsx:70`) → การเปิด dialog **ไม่มี request**; การใส่โค้ดยังผ่าน `applyPromotions` ที่ต้องมี JWT (`authenticate("customer")`)
+- Radix Dialog แบบ modal ทำให้ส่วนนอก dialog กดไม่ได้ (overlay) → e2e ที่กด `remove-discount-button`/ส่วนอื่นของหน้าขณะช่องใส่โค้ดเปิดต้องปิด dialog ก่อน (รายการใน CORE-N35)
+
+### What Medusa already gives us (r76b — spec 01)
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ใส่/ลบโค้ด, ตรวจเงื่อนไข | `updateCartPromotionsWorkflow` ผ่าน `POST /store/carts/:id` (`applyPromotions` เดิม) | use as-is — ไม่เปลี่ยน |
+| รายการโค้ดสาธารณะ | route ของเรา `GET /store/promotion-codes` (CORE-N29) | use as-is — ไม่เปลี่ยน |
+| หน้าต่าง popup + focus trap + ESC + คืน focus | ไม่ใช่ของ Medusa — shadcn `Dialog` (Radix) ที่มีแล้ว (ADR-030) | use as-is (ไม่ `shadcn add`) |
+| ฟอร์ม/การ์ด/ข้อความ error | `Field`/`FieldError`/`Input`/`Item`/`Badge`/`Button` (wrapper `@/components/button`) ที่ `DiscountCode` ใช้อยู่ | use as-is — ย้ายตำแหน่งเท่านั้น |
+
+### Data model / Workflows / API routes / Admin UI
+none (storefront เท่านั้น — `DiscountCode` + test)
+
+### Storefront
+- `/cart` และ checkout: สรุปคำสั่งซื้อเหลือ ปุ่มเปิด `add-discount-button` (+ ข้อความ "มี N โค้ดให้เลือก" — Q-R76B-4 = ก) + `promotion-error` ระดับฟอร์ม + แถวโค้ดที่ใช้แล้ว (เดิม)
+- dialog `discount-dialog`: ช่องกรอกโค้ด (เดิม) + ข้อความ conflict (CORE-N33) + รายการการ์ด (เดิมของ CORE-N32) + หน้ายืนยันแฟลชในกล่องเดียวกัน (CORE-N36 — Q-R76B-2 = ก)
+
+### Business rules (r76b — spec 01)
+217. (CORE-N35 — **แทนกฎ 214b ส่วน "ใต้ฟอร์มเพิ่มโค้ด" และส่วนแสดงผลของกฎ 85**) `DiscountCode` ใช้ shadcn `Dialog` (`@/components/ui/dialog`) แทนการเปิดช่องแบบ inline:
+     (a) `add-discount-button` = `DialogTrigger asChild` ของ Button เดิม (`variant="link"`, `-ml-4`, ข้อความ "เพิ่มโค้ดส่วนลด" — testid/class คงเดิม: `sfui-19`, `sfui-23`, `sfui-21-consistency.unit`,
+         `sfui-baseline.json` ไม่ต้องแก้) — Radix ใส่ `aria-haspopup="dialog"`/`aria-expanded` ให้; state `isOpen` เดิม = `open` ของ `Dialog` (controlled)
+     (b) `DialogContent` testid `discount-dialog` `showCloseButton={false}` className `max-h-[85vh] overflow-y-auto sm:max-w-md`; หัว `DialogTitle` "โค้ดส่วนลด" + ปุ่มปิดของเรา
+         (`DialogClose asChild` → Button ghost icon `X` `aria-label="ปิด"` testid `discount-dialog-close` — แบบ `add-address.tsx`); `DialogDescription` sr-only "กรอกโค้ดที่มี หรือเลือกโค้ดของร้านแล้วกดใช้โค้ด";
+         ไม่ autofocus ช่องกรอก (มือถือจะเด้งคีย์บอร์ดบังรายการ — focus แรกตาม Radix = element แรกที่กดได้ คือ `discount-dialog-close`)
+     (c) เนื้อหาตามลำดับ: `<form>` เดิม (Controller → Field → `discount-input` → `FieldError` `promotion-error` + `discount-apply-button`) **แสดงเสมอเมื่อ dialog เปิด** (ไม่มีปุ่มสลับซ้อน)
+         → `public-promo-conflict` (กฎ 215b ถ้ามี) → `public-promo-list` (หัวข้อเปลี่ยนเป็น **"เลือกโค้ดของร้าน"** — ไม่คล้าย "โค้ดส่วนลดที่ใช้:" อีก) การ์ด/testid/ข้อความ/ปุ่ม "ใช้โค้ด"/"ใช้แล้ว"/`public-promo-error` ตามกฎ 213–214 ตรงตัว;
+         ไม่มีการ์ดหลังกฎ 213c (รวม fetch ล้ม → `[]`) → dialog มีแค่ฟอร์ม (ไม่มีหัวข้อ "เลือกโค้ดของร้าน")
+     (d) **นอก dialog** (ในสรุป) คงเดิม: `discount-codes-heading` "โค้ดส่วนลดที่ใช้:" + `discount-row` + `remove-discount-button`; ส่วนการ์ด `public-promo-*` **ไม่มีในหน้า** ขณะ dialog ปิด
+         (Radix ถอด content ออกจาก DOM เมื่อปิด); ถ้ามีการ์ด ≥ 1 แสดงข้อความรอง (Q-R76B-4 = ก): `<span>` testid `public-promo-count` "มี {n} โค้ดให้เลือก" (`text-xs text-muted-foreground`)
+         ข้างปุ่ม และปุ่มมี `aria-describedby` ชี้ span นี้ — ไม่มีการ์ด → ไม่มี span
+     (e) กันกดซ้ำคงเดิม: `busyRef`/`busy` ตัวเดียวทั้งฟอร์ม การ์ด และปุ่มลบ (กฎ 98a, 214c) — ไม่มี ref/state ใหม่สำหรับกันกดซ้ำ; เปิด/ปิด dialog ระหว่าง action ค้างได้ (ไม่ล็อก)
+     (f) ใส่โค้ด**สำเร็จ** (ฟอร์มหรือการ์ด — ข้อความผล `""`) → ปิด dialog (Q-R76B-1 = ก); Radix คืน focus ไป `add-discount-button`; แถวใหม่เห็นใน `discount-row` และยอดรวมใหม่ทันที
+         — ล้ม → dialog เปิดค้าง error อยู่ใต้ช่อง (`promotion-error` FieldError) หรือใต้การ์ด (`public-promo-error`) ตามเดิม; ถ้าผลกลับมาหลังลูกค้าปิด dialog แล้ว ไม่เปิดเอง
+     (g) error ขณะ dialog ปิด (แทนส่วนแสดงผลของกฎ 85): `promotion-error` ระดับฟอร์มในสรุป = `removeError || (open ? "" : codeError || cardError?.message || "")`;
+         เปิด dialog อีกครั้ง → error ของช่องกลับเป็น `FieldError` และของการ์ดอยู่ใต้การ์ดเดิม (ไม่ซ้ำสองที่); error ของการลบอยู่ในสรุปเสมอ (ปุ่มลบอยู่นอก dialog)
+     (h) ESC / คลิก overlay / `discount-dialog-close` ปิด dialog (พฤติกรรม Dialog ปกติ) — ไม่ล้างค่าที่พิมพ์และไม่ยกเลิก action ที่ค้าง
+     (i) ขนาด: Dialog เดียวกันทุกความกว้าง (Q-R76B-3 = ก) — ที่ 320/390 กล่องกว้าง `calc(100% - 2rem)` (ค่าเริ่มของ shadcn) รายการยาวเลื่อนในกล่อง; `scrollWidth ≤ innerWidth` ของหน้าและของกล่อง
+     (j) ข้อความใหม่ทั้งหมดเป็นไทยตรงในโค้ด (ADR-014) — ห้ามมีข้อความอังกฤษที่ผู้ใช้/โปรแกรมอ่านหน้าจอเห็น (เช่น sr-only "Close" ของ shadcn)
+218. (CORE-N36 — Q-R76B-2 = ก; **แทนกฎ 215c ส่วน `AlertDialog`**) ยืนยันแฟลชในกล่องเดียวกัน (ไม่ซ้อน dialog สองชั้น):
+     (a) `promoConflict = "flash"` แล้วกด `public-promo-apply` → `discount-dialog` เปลี่ยนเป็น "หน้ายืนยัน" (state `confirmCode`) — ไม่ render `AlertDialog`/`[role=alertdialog]`;
+         `DialogTitle` เปลี่ยนเป็น "ใช้โค้ดแทนราคาแฟลช?" (ชื่อที่อ่านได้ของ dialog เปลี่ยนตาม — `aria-labelledby` เดิม) + container testid `public-promo-confirm` ข้อความกฎ 215c ตรงตัว + `Badge` code
+         + ปุ่ม "ใช้โค้ด" `public-promo-confirm-apply` / "ยกเลิก" `public-promo-confirm-cancel`; ฟอร์มและรายการซ่อน (ไม่อยู่ใน DOM) ระหว่างหน้ายืนยัน
+     (b) focus: เข้าหน้ายืนยัน → focus `public-promo-confirm-cancel` (ค่าเริ่มที่ปลอดภัยแบบ AlertDialog); ยกเลิก (ปุ่มหรือ ESC — `onEscapeKeyDown` preventDefault แล้วกลับหน้ารายการ)
+         → กลับหน้ารายการ ไม่มี request, focus ไป `public-promo-apply` ของการ์ดเดิม; ระหว่างหน้ายืนยัน **คลิกนอกกล่องไม่ปิด** (`onInteractOutside` preventDefault — owner 2026-12-26 คงพฤติกรรม
+         หน้าต่างยืนยันเดิม) และไม่มีปุ่ม `discount-dialog-close`
+     (c) ยืนยัน → กลับหน้ารายการแล้วเรียก `applyPublicCode(code)` เดิม (กฎ 214c — การ์ดนั้น `isLoading`, `busyRef` เดิม) → สำเร็จปิด dialog ตามกฎ 217f; notice `flash-not-combinable` เดิมแสดงตามกฎเดิม
+     (d) CORE-N36 ลบ `AlertDialog` ของ CORE-N33 ออกจาก `DiscountCode` (ไม่เหลือ import `@/components/ui/alert-dialog` ในไฟล์นี้); ระหว่าง CORE-N35 → CORE-N36 (ยังไม่ release) `AlertDialog` ซ้อนบน `discount-dialog` ชั่วคราว — ยอมรับ
+219. (CORE-N34 — **แก้กฎ 216b–c ให้ตรง UI ใหม่**; Q-R76B-5 = ก) ตำแหน่ง notice และการยืนยันแฟลชของโค้ดจากลิงก์:
+     (a) ไม่มี JWT หรือตะกร้าว่าง (ไม่มี `DiscountCode` ในหน้า) → `PendingPromoNotice` server component ตามกฎ 216b เดิม วางบนสุดของ `cart-container` (/cart) — checkout ไม่เกิดกรณีนี้ (ต้องมี cart)
+     (b) มี JWT + ตะกร้ามีสินค้า (/cart และ checkout) → หน้า server อ่าน cookie (ตรวจ `PROMO_LINK_CODE` ตามกฎ 216c) แล้วส่ง prop `pendingPromo?: string` ให้ `Summary`/`CheckoutSummary` → `DiscountCode`;
+         `DiscountCode` render notice `pending-promo-notice` (`Alert`) **ในสรุป เหนือ `add-discount-button`** และ `PendingPromoApplier` อยู่ในนั้น (applier ครั้งเดียวต่อ mount ตามกฎ 216c ไม่เปลี่ยน);
+         ผล `applied`/`not_applicable`/error → ข้อความ `pending-promo-result` ใน notice เดิม (ไม่เปิด dialog เอง)
+     (c) conflict `"flash"` → notice มีปุ่ม `pending-promo-apply` "ใช้โค้ด" ที่**เปิด `discount-dialog` ตรงที่หน้ายืนยันของกฎ 218 สำหรับ code นั้น** (code ไม่ต้องอยู่ในรายการสาธารณะ — กฎ 216d; หน้ายืนยันแสดงแค่ `Badge` code)
+         → ยืนยัน → ทาง `applyPublicCode` เดิม แล้วเรียก server action ลบ cookie เมื่อผล "สำเร็จ" หรือ "ใช้ไม่ได้" (ไม่ลบเมื่อ unauthorized — กฎ 216c) → `router.refresh()`; ยกเลิก → คง cookie และ notice
+     (d) conflict `"group_buy"` → ข้อความกฎ 215b + `pending-promo-dismiss` ใน notice (ไม่มีปุ่มใช้โค้ด); `pending-promo-dismiss` ทุกกรณีเหมือนกฎ 216b
+     (e) ไม่มี notice ซ้ำสองที่ในหน้าเดียว: เมื่อ (b) ใช้ได้ `PendingPromoNotice` ของ (a) ไม่ render
+
+### Acceptance criteria (r76b — spec 01)
+- ☐ AC-655 (CORE-N35, กฎ 217a–d, j) unit Vitest ใหม่ `src/core-n35-discount-dialog.test.tsx` (render `DiscountCode` ของจริง ไม่ mock `Dialog`/`Button` — บทเรียน PAY-16; render แบบ `src/core-n32-public-promo-list.test.ts` — ไม่เพิ่ม dependency test):
+  (1) dialog ปิด → ไม่มี `discount-dialog`, `discount-input`, `public-promo-list`, `public-promo-card` ใน DOM; มี `add-discount-button` `aria-expanded="false"` และ `discount-row` ของโค้ดที่ใช้แล้ว;
+  `publicCodes` 2 ใบ → `public-promo-count` = "มี 2 โค้ดให้เลือก" และ `aria-describedby` ของปุ่มชี้ id ของมัน; `publicCodes=[]` → ไม่มี `public-promo-count`;
+  (2) คลิก `add-discount-button` → `discount-dialog` (`role="dialog"`, ชื่อที่อ่านได้ "โค้ดส่วนลด") มี `discount-input`, `discount-apply-button`, `public-promo-list` (หัวข้อ "เลือกโค้ดของร้าน") + การ์ด 2 ใบ;
+  `document.activeElement` ≠ `discount-input`; ข้อความทุก element ใน dialog (รวม sr-only และ `aria-label`) มีอักษรไทยและไม่มีคำ "Close"; `publicCodes=[]` → dialog มีแค่ฟอร์ม ไม่มี `public-promo-list`;
+  (3) ESC → dialog ปิด และ focus อยู่ที่ `add-discount-button`
+- ☐ AC-656 (CORE-N35, กฎ 217e–g) unit ไฟล์เดียวกัน (mock `applyPromotions` แบบ deferred):
+  (1) การ์ด: กด `public-promo-apply` → ระหว่างค้าง ทุก `public-promo-apply`, `discount-apply-button` และ `remove-discount-button` (นอก dialog) `disabled`, ปุ่มที่กด `aria-busy="true"`; คลิกซ้ำ → `applyPromotions` 1 ครั้ง;
+      resolve สำเร็จ (code อยู่ในผล) → dialog ปิด, focus `add-discount-button`; resolve แบบไม่ใส่ code → dialog ยังเปิด และ `public-promo-error` ใต้การ์ดนั้น = `PROMOTION_NOT_APPLICABLE`
+  (2) ฟอร์ม: พิมพ์โค้ดแล้วส่ง → สำเร็จ → dialog ปิด; ล้ม (`failed`) → `promotion-error` เป็น `FieldError` ใน `[data-slot=field]` เดียวกับ `discount-input` = `PROMOTION_FAILED`
+      → ปิด dialog → `promotion-error` ระดับฟอร์มในสรุปมีข้อความเดียวกัน (1 element) → เปิดอีกครั้ง → กลับเป็น FieldError และในสรุปไม่มี `promotion-error` (กฎ 85 เดิม)
+  (3) ปิด dialog ขณะการ์ดค้าง แล้ว resolve แบบไม่ใส่ code → dialog ยังปิด และ `promotion-error` ในสรุป = `PROMOTION_NOT_APPLICABLE`
+  (4) ลบโค้ดได้ unauthorized → `promotion-error` ในสรุป = `SIGN_IN_AGAIN_MESSAGE` โดยไม่เปิด dialog
+  (5) cart promotions มี `GB-X` → ใน dialog มี `public-promo-conflict` และทุก `public-promo-apply` `disabled` (AC-650 ย้ายมาอยู่ใน dialog)
+- ☐ AC-657 (CORE-N35, กฎ 217) e2e ใหม่ `e2e/core-n35-discount-dialog.spec.ts` (`evidenceTarget` `{ feature: "r76", taskId: "CORE-N35" }`; ลูกค้า login + สินค้า seed + `PUBTEN` มีธง, `PUBPROD`
+  มีธง + target rule สินค้าอื่น ผ่าน `support/promotion.ts`) ที่ `/th/cart` **และ** `/th/checkout?step=…` (390×844 และ 1280×800):
+  (1) ก่อนเปิด: `public-promo-list`/`public-promo-card` = 0 ใน DOM, `public-promo-count` มีอักษรไทย; (2) คลิก `add-discount-button` → `discount-dialog` visible, `public-promo-card[data-code=PUBTEN]` visible,
+  กล่องอยู่ใน viewport ทั้งหมด (`boundingBox` ภายใน `innerWidth`/`innerHeight`) และ `scrollWidth ≤ innerWidth`; (3) คลิก `public-promo-apply` ของ `PUBPROD` → `public-promo-error` = `PROMOTION_NOT_APPLICABLE`
+  (≠ `PROMOTION_FAILED`) และ dialog ยังเปิด; (4) คลิกของ `PUBTEN` → dialog ปิด, `discount-row` มี `PUBTEN`, `cart-discount` > 0, `document.activeElement` = `add-discount-button`;
+  (5) เปิดอีกครั้ง → ปุ่มของ `PUBTEN` "ใช้แล้ว" `disabled`; ESC → ปิด (กรณีไม่มีโค้ดสาธารณะตรวจใน unit AC-655 (2) — e2e ไม่รอ cache 90 วินาที)
+- ☐ AC-658 (CORE-N35, กฎ 217) e2e/unit เดิมปรับแล้วผ่าน — builder ใช้ helper ใหม่ `e2e/support/discount.ts` (`openDiscountDialog(page)`, `applyDiscountCode(page, code)` คืนหลัง dialog ปิดหรือ error แสดง,
+  `closeDiscountDialog(page)` = กด `discount-dialog-close`) แทนการคลิก `add-discount-button` ตรง และปิด dialog ก่อนกดส่วนอื่นของหน้า; รายการ (grep `add-discount-button|discount-input|discount-apply-button|public-promo-`
+  บน develop `2bf9fcd0` — builder grep ซ้ำบน base ของตัวเองและระบุรายชื่อใน PR): e2e `core-14g-action-stale-jwt`, `core-40-discount-action-race` (ลบค้างก่อน แล้วเปิด dialog ตรวจ `discount-apply-button` disabled),
+  `core-4g-checkout-polish`, `core-4j-checkout-discount-address`, `core-n32-public-promo-list` (AC-646 — การ์ดอยู่ใน dialog), `flash-sale-storefront`, `pay-27-promptpay-amount-changed`, `pay-28-cart-edit-paid-guard`,
+  `sfui-12b-checkout-forms`, `sfui-19-button-size`, `sfui-21-forms` (columnGap ของแถวช่อง+ปุ่ม — คงโครง DOM ของแถว), `sfui-21d-alert`, `sfui-23-followups`, `sfui-26f-checkout-field-errors`,
+  `sfui-26g-discount-field-error` (D1 วัดช่อง/ปุ่มใน dialog ที่ 1280 และ 375), `thai-ui-checkout`, static `sfui-21-consistency.unit`; unit `src/core-28-promotion-error.test.ts`, `src/core-34-remove-promotion-error.test.ts`,
+  `src/sfui-26g-discount-field-error.test.ts`, `src/core-n32-public-promo-list.test.ts` และของ CORE-N33 (`src/core-n33-*`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`) — ห้ามลบ assertion ของกฎเดิม
+  (busy/error/ข้อความ) ได้แค่เพิ่มขั้นเปิด/ปิด dialog; `support/sfui-baseline.json` ไม่เปลี่ยน
+- ☐ AC-659 (CORE-N36, กฎ 218a–b) unit `src/core-n36-flash-confirm-in-dialog.test.tsx` (component จริง; `flashUnits { l1: 1 }`): เปิด dialog → กด `public-promo-apply` → ไม่มี `[role=alertdialog]` ใน document,
+  `discount-dialog` ชื่อที่อ่านได้ = "ใช้โค้ดแทนราคาแฟลช?", `public-promo-confirm` มีข้อความกฎ 215c, ไม่มี `discount-input`/`public-promo-list`/`discount-dialog-close`, focus = `public-promo-confirm-cancel`;
+  ESC → กลับหน้ารายการ (dialog ยังเปิด), ไม่เรียก `applyPromotions`, focus = `public-promo-apply` ของการ์ดเดิม; เข้าหน้ายืนยันอีกครั้งแล้ว `pointerDown` บน overlay → dialog ยังเปิดที่หน้ายืนยัน;
+  `public-promo-confirm-apply` → `applyPromotions` 1 ครั้งด้วยชุดเดิม + code
+- ☐ AC-660 (CORE-N36, กฎ 218c — แทน AC-649) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` (ปรับไฟล์ของ CORE-N33): ตะกร้ามีสินค้าแฟลช → เปิด dialog → `public-promo-apply` → `public-promo-confirm` visible
+  ภายใน `discount-dialog` และ `[role=alertdialog]` = 0; ยกเลิก → ไม่มี request `POST /store/carts/*` (route spy) และราคาแถวยังเป็นราคาแฟลช; คลิกนอกกล่องที่หน้ายืนยัน → ยังเปิด;
+  ยืนยัน → dialog ปิด, `discount-row` มี `PUBTEN`, `flash-not-combinable` visible; ฟอร์ม `discount-input` ใส่โค้ดโดยไม่มีหน้ายืนยัน (กฎ 215d)
+- ☐ AC-661 (CORE-N34, กฎ 219 — แทน AC-653 และส่วนตำแหน่งของ AC-652) e2e `e2e/core-n34-promo-link.spec.ts`: (1) ไม่ login เปิดลิงก์ → `pending-promo-notice` อยู่ใน `cart-container` และไม่อยู่ใน `cart-summary-column`;
+  login + สินค้าที่ไม่ใช่แฟลช → `/th/cart` มี `pending-promo-notice` 1 element **ภายใน `cart-summary-column`** ก่อน `add-discount-button` ตามลำดับ DOM → `pending-promo-result` + `discount-row` มี `PUBTEN` (ส่วนอื่นของ AC-652 คงเดิม);
+  (2) ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → ไม่มี `PUBTEN` ใน `discount-row`; คลิก `pending-promo-apply` → `discount-dialog` เปิดที่ `public-promo-confirm` → ยกเลิก → notice ยังอยู่ ไม่มี request `POST /store/carts/*`;
+  คลิกอีกครั้ง → ยืนยัน → `discount-row` มี `PUBTEN`; reload → ไม่มี `pending-promo-notice` (cookie ถูกลบ); ตลอดขั้นนี้ `[role=alertdialog]` = 0
+
+### Non-functional (r76b)
+- request ไม่เปลี่ยน: เปิด dialog ไม่ยิง request (ข้อมูลจาก prop เดิม); `applyPromotions` เท่าเดิมต่อการกด · ไม่มี dependency ใหม่ (ไม่ `shadcn add`) · ไม่มี log ใหม่
+- กันกดซ้ำ: `busyRef` เดิมตัวเดียว (กฎ 217e) · a11y: focus trap/ESC/คืน focus ของ Radix; หน้ายืนยันไม่ซ้อนชั้น (กฎ 218)
+
+### Test plan (r76b — spec 01)
+| ระดับ | ไฟล์ | AC |
+|---|---|---|
+| unit Vitest | ใหม่ `src/core-n35-discount-dialog.test.tsx`, `src/core-n36-flash-confirm-in-dialog.test.tsx` + unit เดิมตาม AC-658 | AC-655, 656, 658, 659 |
+| e2e prod build | ใหม่ `e2e/core-n35-discount-dialog.spec.ts`, ปรับ `e2e/core-n33-*`, `e2e/core-n34-*` + e2e เดิมตาม AC-658 | AC-657, 658, 660, 661 |
+
+qa: CORE-N35 (ก่อน/หลัง `/cart` + checkout ที่ 390/1280 — ภาพก่อนจาก develop ณ commit ฐาน: รายการการ์ดในหน้า; หลัง: สรุปที่ไม่มีรายการ + dialog เปิด), CORE-N36 (หน้ายืนยันในกล่อง 390) —
+evidence `docs/evidence/r76/<TASK>/` ≤ 5 รูป/task
+
+### Tasks (r76b — spec 01)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| CORE-N35 | dialog "โค้ดส่วนลด": ปุ่มเปิด + ช่องกรอก + การ์ดโค้ดสาธารณะย้ายเข้า dialog, ปิดเมื่อสำเร็จ, error ตอนปิด (กฎ 217) | `checkout/components/discount-code/index.tsx`, ใหม่ `src/core-n35-discount-dialog.test.tsx`, ใหม่ `e2e/core-n35-discount-dialog.spec.ts`, ใหม่ `e2e/support/discount.ts`, e2e/unit เดิมตาม AC-658 | ~110 + ~380 test | AC-655–658 | PR เอกสาร r76b, **CORE-N33** (ไฟล์ `discount-code` + conflict) | ✓ ก่อน/หลัง 390/1280 |
+| CORE-N36 | ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | `discount-code/index.tsx`, ใหม่ `src/core-n36-flash-confirm-in-dialog.test.tsx`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`, unit ของ CORE-N33 | ~60 + ~170 test | AC-659–660 | **CORE-N35** | ✓ 390 |
+
+ลำดับ: CORE-N32 ☑ → CORE-N33 → CORE-N35 → CORE-N36 → **CORE-N34** (CORE-N34 Depends = CORE-N36; ทำตามกฎ 219 + AC-661) · ทั้งสายแตะ `discount-code/index.tsx` จึงต่อกันเป็น stack ห้ามขนาน ·
+release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ลำพังคือรายการเต็มหน้าที่ owner ไม่ต้องการ) · CORE-N31 (admin) ขนานกับสายนี้ได้ · ไม่มี migration · × feature: ไม่แตะ
+
+### Open questions (r76b — spec 01)
+ตัวอย่างหน้าจอตามคำตัดสิน (owner 2026-12-26 เลือก ก ทุกข้อ):
+```
+สรุปคำสั่งซื้อ (dialog ปิด)              dialog เปิด                         หน้ายืนยัน (ตะกร้ามีแฟลช)
+ เพิ่มโค้ดส่วนลด  มี 3 โค้ดให้เลือก      ┌ โค้ดส่วนลด ──────────── [X] ┐      ┌ ใช้โค้ดแทนราคาแฟลช? ──────┐
+ โค้ดส่วนลดที่ใช้:                       │ โค้ดส่วนลด [________] [ใช้โค้ด]│      │ [PUBTEN]                   │
+  [SAVE10] (10%)            [ถังขยะ]     │ เลือกโค้ดของร้าน              │      │ สินค้าราคาแฟลชในตะกร้าจะ… │
+ ยอดรวม ...                              │ [PUBTEN] ลด 10%      [ใช้โค้ด]│      │         [ยกเลิก] [ใช้โค้ด] │
+                                         │ [FREESHIP] ส่งฟรี    [ใช้แล้ว]│      └────────────────────────────┘
+                                         └───────────────────────────────┘
+```
+- ☑ **Q-R76B-1** (owner 2026-12-26 ตอบ ก) (CORE-N35) ใส่โค้ดสำเร็จแล้วปิด dialog ทันที (ล้มแล้วค้างเปิดพร้อม error) → กฎ 217f · ทางเลือกที่ไม่เลือก: (ข) คงเปิด + "ใช้โค้ด X แล้ว"
+- ☑ **Q-R76B-2** (owner 2026-12-26 ตอบ ก) (CORE-N36) ยืนยันแฟลชเป็นหน้าในกล่องเดิม ไม่ซ้อนสองชั้น (คลิกนอกไม่ปิด, ESC = กลับรายการ) → กฎ 218 · ไม่เลือก: (ข) `AlertDialog` ซ้อน
+- ☑ **Q-R76B-3** (owner 2026-12-26 ตอบ ก) (CORE-N35) Dialog กลางจอแบบเดียวทุกขนาด (สูง ≤ 85% เลื่อนในกล่อง) → กฎ 217b, i · ไม่เลือก: (ข) `Sheet` ล่างจอบนมือถือ, (ค) shadcn Drawer (`vaul`)
+- ☑ **Q-R76B-4** (owner 2026-12-26 ตอบ ก) (CORE-N35) คงคำ "เพิ่มโค้ดส่วนลด" + "มี N โค้ดให้เลือก" เมื่อมีโค้ดสาธารณะ; หัวข้อในกล่อง "เลือกโค้ดของร้าน" → กฎ 217c–d · ไม่เลือก: (ข) ไม่บอกจำนวน, (ค) "ใช้โค้ดส่วนลด"
+- ☑ **Q-R76B-5** (owner 2026-12-26 ตอบ ก) (CORE-N34) notice ของโค้ดจากลิงก์เมื่อ login + มีสินค้า อยู่ในสรุปเหนือปุ่ม; ตะกร้ามีแฟลช → `pending-promo-apply` เปิด dialog ที่หน้ายืนยัน → กฎ 219 · ไม่เลือก: (ข) บนสุดของหน้า

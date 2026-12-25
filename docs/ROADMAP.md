@@ -61,6 +61,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **รอบปัจจุบัน**: follow-up r74 (เปิด 2026-12-25 — 5 task, หัวข้อ "follow-up r74") · follow-up r73 ปิด 2026-12-25 (15 task ☑ #1068–#1084 ผ่าน train #1077 บางส่วน; migration script 4 ตัว; ยังไม่ release) · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
 - **r75** (เปิด 2026-12-25 — 11 task GB-N16..N26, หัวข้อ "follow-up r75"): backend เริ่มได้หลัง PR เอกสาร; storefront รอ r74 (GB-N12, GB-N14, FS-N5); คำถามของรอบ owner ตอบครบ 2026-12-25
+- **r76 / r76b** (หัวข้อ "follow-up r76", "follow-up r76b"): r76b (2026-12-26) = CORE-N35/N36 (โค้ดส่วนลดเข้า dialog) + FS-N6 (หัวการ์ด/หัวหน้า "ดูทั้งหมด" ใช้ข้อมูลสด) — Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26)
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: smoke test LINE จริง (owner) → release v0.9.0 (รอบ 60–62) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
@@ -546,13 +547,30 @@ Depends ทุกตัว = PR เอกสาร r76 · branch `feat/<TASK>-<s
 | CORE-N31 | 01 | widget admin สวิตช์แสดงโค้ด + ลิงก์แชร์ (base จาก `GET /admin/storefront-url` อ่าน `STOREFRONT_URL` runtime) (กฎ 212) | AC-644 | CORE-N30 | 140+180 | ✓ admin | ☐ |
 | CORE-N32 | 01 | การ์ดโค้ดสาธารณะ `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | AC-645–647 | CORE-N29 | 150+230 | ✓ 390/1280 | ☑ |
 | CORE-N33 | 01 | เตือนก่อนใช้โค้ด: แฟลช = dialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | AC-648–650 | CORE-N32 | 70+200 | ✓ | ☐ |
-| CORE-N34 | 01 | ลิงก์ `/<cc>/promo/<code>?to=/<path ไม่มี cc>` + cookie 24 ชม. + ใช้อัตโนมัติหลัง login (กฎ 216) | AC-651–654 | CORE-N33 | 160+240 | ✓ | ☐ |
+| CORE-N34 | 01 | ลิงก์ `/<cc>/promo/<code>?to=/<path ไม่มี cc>` + cookie 24 ชม. + ใช้อัตโนมัติหลัง login (กฎ 216, 219) | AC-651–652, 654, 661 | CORE-N36 (r76b; เดิม N33) | 160+240 | ✓ | ☐ |
 
-- **ลำดับ merge**: PR เอกสาร r76 → CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → CORE-N34) · train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
+- **ลำดับ merge**: PR เอกสาร r76 → CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → CORE-N35 → CORE-N36 → CORE-N34 — r76b) · train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
 - ไฟล์ร่วม: `discount-code/index.tsx` N32 → N33 → N34 · `src/api/middlewares.ts` + `admin/promotions/group-buy-lock.ts` N30 · `src/admin/i18n/json/*` N31 ·
   ตัวหลังรัน e2e ทุก spec ที่อ้าง path `/cart`, `/checkout` และ testid `discount-*`/`flash-not-combinable`
 - closure: N29–N31 backend-tests (+ admin e2e N31) · N32–N34 storefront (closure `refund_email` → pay-19) · ไม่มี migration script ใหม่ · release: N32 กับ N33 ออกพร้อมกัน
 - × feature: `src/api/middlewares.ts` (route payout), `src/admin/i18n/json/*` — ตอน sync เก็บทั้งสองฝั่ง · ไม่แตะ payout/KYC/WHT
+
+## follow-up r76b (develop — owner 2026-12-26: รายการโค้ดไม่แสดงในหน้าตลอด → dialog + หัวการ์ดแฟลช "เหลือ N ชิ้น" ค้างจาก cache; เปิด)
+
+ที่มา: ตรวจบน develop `2bf9fcd0` · spec 01 หัวข้อ "Follow-up r76b" กฎ 217–219 + spec 03 หัวข้อ "Follow-up r76b — FS-N6" กฎ 58 · AC-655–664 · ไม่มี ADR ใหม่ ·
+Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตัว = PR เอกสาร r76b · evidence `docs/evidence/r76/<TASK>/`
+
+| Task | spec | งาน (สั้น) | AC | Depends (เพิ่ม) | ~LOC | UI/qa | สถานะ |
+|---|---|---|---|---|---|---|---|
+| CORE-N35 | 01 | ช่องกรอกโค้ด + การ์ดโค้ดสาธารณะย้ายเข้า dialog "โค้ดส่วนลด", ปิดเมื่อสำเร็จ (กฎ 217) | AC-655–658 | CORE-N33 | 110+380 | ✓ ก่อน/หลัง 390/1280 | ☐ |
+| CORE-N36 | 01 | ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | AC-659–660 | CORE-N35 | 60+170 | ✓ 390 | ☐ |
+| FS-N6 | 03 | "เหลือ N ชิ้น" บนหัวการ์ดหน้าแรก + หน้า "ดูทั้งหมด" จาก response สดเดิมของชิ้นสินค้า (กฎ 58) | AC-662–664 | — | 110+340 | ✓ ก่อน/หลัง | ☐ |
+
+- **ลำดับ**: CORE-N33 → CORE-N35 → CORE-N36 → CORE-N34 (stack — แตะ `discount-code/index.tsx` ทุกตัว) · FS-N6 ขนานได้ · release: CORE-N32–N36 ออกพร้อมกัน
+- CORE-N35 แก้ e2e/unit เดิมราว 20 ไฟล์ผ่าน helper ใหม่ `e2e/support/discount.ts` (รายการใน AC-658) — รัน e2e ทุก spec ที่อ้าง `/cart`, `/checkout`, `discount-*` ก่อน push
+- ไฟล์ร่วม: FS-N6 × r75 GB-N24/GB-N25 (`home/components/campaigns/*`) ตัวหลัง sync เก็บทั้งสองฝั่ง · × feature: ไม่แตะ · ไม่มี migration/dependency ใหม่
+- **คำตัดสิน owner 2026-12-26** (spec 01/03 "Open questions (r76b)"): Q-R76B-1 ก ปิด dialog เมื่อใส่สำเร็จ · Q-R76B-2 ก ยืนยันแฟลชในกล่องเดียว (ไม่ซ้อน) ·
+  Q-R76B-3 ก Dialog เดียวทุกจอ · Q-R76B-4 ก "เพิ่มโค้ดส่วนลด" + "มี N โค้ดให้เลือก" · Q-R76B-5 ก notice ลิงก์โค้ดในสรุปเหนือปุ่ม · Q-R76B-6 ข แก้หน้า "ดูทั้งหมด" ด้วย
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
