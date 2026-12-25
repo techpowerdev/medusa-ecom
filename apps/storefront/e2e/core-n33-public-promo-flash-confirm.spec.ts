@@ -148,6 +148,15 @@ test("AC-660: แฟลช → หน้ายืนยันใน discount-dia
       await expect(page.getByTestId("discount-row")).toHaveCount(0)
     })
 
+    await step("ESC ปิดกล่อง แล้วเปิดใหม่ทันทีระหว่าง animation ปิด → helper ต้องกดเปิดจริง (qa #1115)", async () => {
+      await page.keyboard.press("Escape")
+      await openDiscountDialog(page)
+      // เผื่อเวลาให้ animation ปิด (200ms) จบ — ถ้า helper ไม่ได้กดเปิด dialog จะถูกถอดไปตรงนี้
+      await page.waitForTimeout(500)
+      await expect(page.getByTestId("discount-dialog")).toHaveAttribute("data-state", "open")
+      await expect(card(page, PUBTEN)).toBeVisible()
+    })
+
     await step("1280: คลิกอีกครั้ง → ยืนยัน → discount-row มี PUBTEN และ flash-not-combinable", async () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await evidence("03-cart-flash-before-1280")

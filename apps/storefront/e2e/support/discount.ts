@@ -4,15 +4,19 @@ import { expect } from "./fixtures"
 
 /**
  * CORE-N35 (spec 01 กฎข้อ 217, AC-658): ช่องใส่โค้ด + การ์ดโค้ดสาธารณะอยู่ใน dialog `discount-dialog`
- * — เปิดด้วย `add-discount-button` (ถ้าเปิดอยู่แล้วไม่กดซ้ำ เพราะ trigger สลับเปิด/ปิด)
+ * — เปิดด้วย `add-discount-button` (ถ้าเปิดอยู่แล้ว (`data-state="open"`) ไม่กดซ้ำ เพราะ trigger สลับเปิด/ปิด)
  * Radix Dialog แบบ modal ทำให้ส่วนอื่นของหน้ากดไม่ได้ → ปิดด้วย `closeDiscountDialog` ก่อนกดปุ่มนอก dialog
  */
 export async function openDiscountDialog(page: Page) {
   const dialog = page.getByTestId("discount-dialog")
-  if (!(await dialog.isVisible())) {
+  // ตัดสินจาก data-state="open" ไม่ใช่ isVisible: ระหว่าง animation ปิด (หลัง ESC/ปิด) กล่องยัง visible แต่ data-state="closed"
+  // → รอให้ Radix ถอดออกจาก DOM ก่อนแล้วค่อยกดเปิด (qa #1115)
+  if ((await page.locator('[data-testid="discount-dialog"][data-state="open"]').count()) === 0) {
+    await expect(dialog).toHaveCount(0)
     await page.locator('[data-testid="add-discount-button"]:visible').click()
   }
   await expect(dialog).toBeVisible()
+  await expect(dialog).toHaveAttribute("data-state", "open")
   // รอ animation zoom-in ของ DialogContent จบ — กรอบที่วัดระหว่าง animation ถูก scale (95% → 100%)
   await dialog.evaluate((el) =>
     Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)))
