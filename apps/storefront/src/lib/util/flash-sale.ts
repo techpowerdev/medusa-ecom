@@ -80,11 +80,14 @@ export type CardFlash = FlashVariantPrice | { sold_out: true }
 export type CardFlashState = { ready: boolean; prices: Record<string, CardFlash> }
 
 /**
- * FS-N3 (กฎข้อ 55b): "ยืนยันว่าไม่มีแฟลช" — ข้อมูลพร้อมและสินค้าไม่มี key ใน `prices` (`{ sold_out: true }` นับว่ามีแฟลช)
- * ใช้ตัดสินที่นี่ที่เดียว (ยกเว้น `/store` — กฎข้อ 55f)
+ * FS-N3 (กฎข้อ 55b): "ไม่มีราคาแฟลชให้ซื้อ" — ข้อมูลพร้อม และสินค้าไม่มี entry หรือ entry เป็น `{ sold_out: true }`
+ * (สิทธิ์หมดนับว่าไม่มีราคาแฟลช — แฟลชชนะเฉพาะตอนที่ยังมีราคาแฟลชให้ซื้อ) ใช้ตัดสินที่นี่ที่เดียว (ยกเว้น `/store` — กฎข้อ 55f)
+ * entry สิทธิ์หมดยังอยู่ใน `prices` จึงห้ามแทนด้วย `!(productId in prices)`
  */
-export const flashConfirmedAbsent = (state: CardFlashState, productId: string): boolean =>
-  state.ready && !(productId in state.prices)
+export const flashPriceAbsent = (state: CardFlashState, productId: string): boolean => {
+  const entry = state.prices[productId]
+  return state.ready && (entry === undefined || "sold_out" in entry)
+}
 
 /**
  * FS-13/FS-14: ราคา flash ต่อสินค้าของการ์ด (key = product id; ไม่มี key = แสดงราคาปกติ)

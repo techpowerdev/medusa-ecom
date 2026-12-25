@@ -49,3 +49,36 @@ e2e เดิมที่อ้างการ์ด/PDP (--workers=2):
   รันซ้ำ fs-33-pdp-regular-price เดี่ยว → 8 passed
 
 รอ CI: e2e ชุดเต็ม 6 shard (spec ของ Stripe ไม่อยู่ในชุดนี้ — FS-N3 ไม่ใช้ Stripe)
+
+## รอบแก้ตามคำตัดสินที่สองของ owner (#1088 — กฎ 55b/e, AC-590 (4), AC-591) · ฐาน origin/develop 47231df8
+Red: AC-590 (4) ใหม่ → 2 failed / 11 passed (flashPriceAbsent is not a function; มี export flashConfirmedAbsent)
+Green — unit Vitest:
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > getRegion ยังไม่ resolve → searchProductIds ถูกเรียกแล้ว 3ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null → notFound 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region = null + searchProductIds reject → notFound (ไม่ใช่ error ของการค้น) และไม่มี unhandled rejection 3ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > region มี + การค้น reject → throw error ของการค้นตามเดิม 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ?q= ว่าง → ไม่เรียก searchProductIds/listProducts 3ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ids ว่าง → ไม่เรียก listProducts 1ms
+ ✓ src/sfui-n9-search-page-parallel.test.ts > SearchPage ค้นขนานกับ getRegion (กฎ 123a) > ผลเรียงตามลำดับ ids และราคา flash ใช้ region.id 1ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > 30 variant (2 ชุด) สำเร็จทั้งสอง → complete: true และมีทุก variant 52ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > ชุดที่ 2 reject → complete: false และ data มี variant ของชุดแรก 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > [] → ไม่เรียก fetch, { data: null, complete: true } 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > getActiveFlashSales คืนผลเท่าเดิม: ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → null 1ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ทุกชุดสำเร็จ → ready: true + ราคาต่อสินค้า 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ล้มบางชุด → ready: false (ราคาของชุดที่สำเร็จยังอยู่) 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > ก่อน resolve → false; resolve complete: true → true 14ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > resolve complete: false → false (ราคาของชุดที่สำเร็จยังแสดง) 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > reject TypeError("Failed to fetch") → false และไม่มี unhandled rejection 3ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > variantIdsByProduct = {} → true โดยไม่เรียก action 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d) > เปลี่ยน key → ไม่คืน ready/prices ของ key ก่อนหน้า 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่ ready → false; ready + มีราคา → false; ready + sold_out → true; ready + ไม่มี key → true; ไม่ ready + sold_out → false 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่มี export ชื่อเดิม flashConfirmedAbsent (ไม่คง alias) 0ms
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+
+ชุดเต็ม storefront: Test Files 246 passed (246), Tests 3462 passed (3462)
+pnpm lint (0 errors) && pnpm typecheck ผ่าน · test:e2e:unit 429 passed (sfui-baseline.unit.spec.ts 6 passed)
+e2e (local stack ใหม่ :9104/:8104, Redis db 4, ไม่ใช้ Stripe):
+  fs-n3-related-flash → 1 passed (ไฟล์ไม่มีสตริง testid ป้ายสิทธิ์หมดของการ์ด; ขั้นสิทธิ์หมดรอ action ข้อมูล flash ตอบแล้ว assert price + flash-price = 0)
+  flash-sale-fs13, flash-sale-fs15, fs-21-customer-limit, fs-23-pdp-cart-aware-limit, flash-sale-storefront, fs-33-pdp-regular-price, fs-n3-related-flash
+  (--workers=2) → 25 passed

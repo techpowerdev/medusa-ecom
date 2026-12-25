@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ActiveFlashSales, CardFlashState } from "@lib/util/flash-sale"
 
 // FS-N3 (spec 03 กฎข้อ 55 a–d, AC-590): การ์ดรู้ว่า "ข้อมูลแฟลชพร้อม" หรือไม่ — ฝั่ง server (`getCardFlashPrices`) และฝั่ง client
-// (`CardFlashPricesProvider` → `useCardFlashReady()`) + helper `flashConfirmedAbsent` ที่ใช้ตัดสิน "ยืนยันว่าไม่มีแฟลช" ที่เดียว
+// (`CardFlashPricesProvider` → `useCardFlashReady()`) + helper `flashPriceAbsent` ที่ใช้ตัดสิน "ไม่มีราคาแฟลชให้ซื้อ" ที่เดียว (สิทธิ์หมด = ไม่มีราคา)
 type Cards = { data: ActiveFlashSales | null; complete: boolean }
 type Deferred = {
   args: unknown[]
@@ -251,15 +251,21 @@ describe("(3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d)", () 
   })
 })
 
-describe("(4) flashConfirmedAbsent (กฎ 55b)", () => {
+describe("(4) flashPriceAbsent (กฎ 55b)", () => {
   const price = variantPrice("var_a")
   const state = (ready: boolean, prices: CardFlashState["prices"]): CardFlashState => ({ ready, prices })
 
-  it("ไม่ ready → false; ready + มีราคา → false; ready + sold_out → false; ready + ไม่มี key → true", async () => {
-    const { flashConfirmedAbsent } = await import("@lib/util/flash-sale")
-    expect(flashConfirmedAbsent(state(false, {}), "prod_a")).toBe(false)
-    expect(flashConfirmedAbsent(state(true, { prod_a: price }), "prod_a")).toBe(false)
-    expect(flashConfirmedAbsent(state(true, { prod_a: { sold_out: true } }), "prod_a")).toBe(false)
-    expect(flashConfirmedAbsent(state(true, { prod_b: price }), "prod_a")).toBe(true)
+  it("ไม่ ready → false; ready + มีราคา → false; ready + sold_out → true; ready + ไม่มี key → true; ไม่ ready + sold_out → false", async () => {
+    const { flashPriceAbsent } = await import("@lib/util/flash-sale")
+    expect(flashPriceAbsent(state(false, {}), "prod_a")).toBe(false)
+    expect(flashPriceAbsent(state(true, { prod_a: price }), "prod_a")).toBe(false)
+    expect(flashPriceAbsent(state(true, { prod_a: { sold_out: true } }), "prod_a")).toBe(true)
+    expect(flashPriceAbsent(state(true, { prod_b: price }), "prod_a")).toBe(true)
+    expect(flashPriceAbsent(state(false, { prod_a: { sold_out: true } }), "prod_a")).toBe(false)
+  })
+
+  it("ไม่มี export ชื่อเดิม flashConfirmedAbsent (ไม่คง alias)", async () => {
+    const util = await import("@lib/util/flash-sale")
+    expect("flashConfirmedAbsent" in util).toBe(false)
   })
 })
