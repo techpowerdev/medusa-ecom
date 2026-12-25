@@ -30,6 +30,10 @@
   /* [LINE-6a] spec 11 กฎ 17: สีพื้นของปุ่ม LINE ตาม LINE Login button guideline (ใช้ผ่าน bg-line — spec 09 กฎ 7 ห้าม hex ใน className) */
   --color-line: #06C755;
 
+  /* [GB-N12] spec 04 กฎข้อ 65d: ป้าย "ซื้อแบบกลุ่ม" บนการ์ดสินค้า (bg-group-buy / text-group-buy-foreground — contrast 11.0:1) */
+  --color-group-buy: #FFC83D;
+  --color-group-buy-foreground: #221A1B;
+
   --color-grey-0: #FFFFFF;
   --color-grey-5: #F9FAFB;
   --color-grey-10: #F3F4F6;
