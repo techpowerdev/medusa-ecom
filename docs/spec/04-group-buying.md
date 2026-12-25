@@ -1854,7 +1854,7 @@ Admin: ฟอร์ม "Create campaign" แสดง error ใต้ช่อ�
 - AC-611 (GB-N18, กฎ 71b–c) integration: `POST /admin/group-buy/campaigns` people 6 + `max_people_per_group` 5 → 400 `invalid_data` message มี `GB_CAMPAIGN_TARGET_UNREACHABLE`, `target_value`, `max_people_per_group`, ไม่มี Medusa campaign/promotion ใหม่;
   orders 10 + `max_total_orders` 5 → 400; ค่าเท่ากัน → 200; แคมเปญ draft people 5 แก้ `max_people_per_group: 4` → 400 ค่าเดิมคงอยู่ (GET); แก้ `max_people_per_group: null` → 200
 - AC-612 (GB-N18, กฎ 71d) integration/modules: ข้อมูลที่ขัด 2 แคมเปญ (draft, active) + ไม่ขัด 1 + ended ขัด 1 → script log warn ครบ 2 id พร้อม fields, ไม่มีของ ended, แถวไม่เปลี่ยน (`updated_at` เท่าเดิม), รันซ้ำได้ผลเดิม
-- AC-613 (GB-N19, กฎ 72) unit `toCampaignBody` คืน error หลายช่อง + e2e admin (`lng=en`) ฟอร์มสร้าง people 6 / max people 5 → `gb-target-value-error` และ `gb-max-people-per-group-error` มองเห็น, `page.route` นับ POST = 0;
+- ☑ AC-613 (GB-N19, กฎ 72) unit `toCampaignBody` คืน error หลายช่อง + e2e admin (`lng=en`) ฟอร์มสร้าง people 6 / max people 5 → `gb-target-value-error` และ `gb-max-people-per-group-error` มองเห็น, `page.route` นับ POST = 0;
   แก้เป็น 5 → สร้างสำเร็จ
 - AC-614 (GB-N20, กฎ 73a–c) integration `group-buy-public.spec.ts` (ขยาย): `max_total_orders: 1` + 1 join → `campaigns/active` แคมเปญนั้น `sold_out: true` และยังอยู่ในรายการพร้อม `pool_groups`; ไม่ตั้ง → `false`;
   leave แล้ว → `false`; membership `cancelled` ไม่นับ; ชุด key ของ Campaign = allow-list เดิม + `sold_out` ตรงตัว (ไม่มี `max_total_orders`/count) — **ล้มบน develop**;
@@ -1916,7 +1916,7 @@ GB-N25 = ส่วนแคมเปญ (390 ก่อน/หลังปัด,
 | GB-N16 | ☑ สร้างกลุ่ม: แคมเปญเต็ม / อยู่กลุ่มอื่น → 409 (กฎ 69) | `workflows/group-buy/create-group.ts`, test | ~50 + ~180 | AC-606–607 | PR เอกสาร r75 | — |
 | GB-N17 | ☑ join ปิดรับเมื่อครบเป้า ใต้ lock (กฎ 70) | `utils/join.ts`, `join-group.ts` (`validateJoinStep`), `errors.ts`, `error-handler` allow-list, storefront `group-join-error.ts`, test | ~40 + ~180 | AC-608–609 | PR เอกสาร | — |
 | GB-N18 | ☑ ค่าที่ไม่มีทางครบเป้า → 400 (สร้าง/แก้) + migration script log (กฎ 71) | ใหม่ `utils/target-reachable.ts`, `validators.ts`, `campaign.ts`, ใหม่ `migration-scripts/group-buy-unreachable-target.ts`, `docs/ops/production.md`, test | ~110 + ~250 | AC-610–612 | PR เอกสาร | — |
-| GB-N19 | ☐ ฟอร์ม admin แสดง error ใต้ช่องที่ขัดกัน (กฎ 72) | `admin/lib/group-buy-form.ts`, `create-campaign.tsx`, `admin/i18n/json/{en,th}`, test | ~60 + ~150 | AC-613 | GB-N18 | ✓ admin 390+1280 |
+| GB-N19 | ☑ ฟอร์ม admin แสดง error ใต้ช่องที่ขัดกัน (กฎ 72) | `admin/lib/group-buy-form.ts`, `create-campaign.tsx`, `admin/i18n/json/{en,th}`, test | ~60 + ~150 | AC-613 | GB-N18 | ✓ admin 390+1280 |
 | GB-N20 | ☑ `sold_out` ใน Campaign สาธารณะ (กฎ 73) | `modules/group_buy/service.ts` (`countActiveMembershipsByCampaign`), `campaigns/active/route.ts`, `groups/[token]/route.ts`, `public-campaign.ts`, test | ~70 + ~190 | AC-614–615 | PR เอกสาร | — |
 | GB-N21 | ☑ `failed_at` + `closed_early` (กฎ 74) | `models/group-buy-group.ts` + migration, `group-outcome.ts`, `public-campaign.ts`, test | ~50 + ~150 | AC-616 | PR เอกสาร | — |
 | GB-N22 | ☐ `cardGroupPrice` ข้ามแคมเปญ `sold_out` + type (กฎ 75) | `lib/util/card-group-price.ts`, type ใน `group-page.ts`/`home-campaigns.ts`, test เดิมของ GB-N12 | ~15 + ~90 | AC-617 | **GB-N12** (r74), GB-N20 | ✓ 390+1280 |

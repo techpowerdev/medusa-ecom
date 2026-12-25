@@ -91,7 +91,10 @@ describe("toCampaignBody", () => {
   })
 
   it("rejects a form without a product with a product field error (gb-product-required-error)", () => {
-    expect(toCampaignBody(form({ product_id: null }))).toEqual({ error: expect.any(String), field: "product" })
+    expect(toCampaignBody(form({ product_id: null }))).toEqual({
+      error: expect.any(String),
+      fields: { product: expect.any(String) },
+    })
   })
 
   it("has no 'empty = all products' comment left in lib/group-buy-form.ts", () => {
@@ -150,7 +153,7 @@ describe("toCampaignBody", () => {
   it("rejects max_quantity below max_units_per_person with a max_quantity field error", () => {
     expect(toCampaignBody(form({ max_quantity: "1", max_units_per_person: "2" }))).toEqual({
       error: expect.any(String),
-      field: "max_quantity",
+      fields: { max_quantity: expect.any(String) },
     })
   })
 
@@ -159,6 +162,56 @@ describe("toCampaignBody", () => {
     ["per-person limit left blank", { max_quantity: "1", max_units_per_person: "" }],
   ])("accepts max_quantity vs max_units_per_person when %s", (_, patch) => {
     expect(toCampaignBody(form(patch))).toHaveProperty("body")
+  })
+})
+
+// GB-N19 (spec 04 กฎข้อ 72, AC-613): ค่าที่ไม่มีทางครบเป้า — helper ตัวเดียวกับ backend (targetReachConflicts ของ GB-N18)
+// error ทุกช่องใน fields ของแต่ละรายการ (ไม่ส่ง request) ข้อความ en ผ่าน FIELD_NAMES
+describe("toCampaignBody — target reachability (GB-N19)", () => {
+  const PEOPLE_6_OVER_5 = "Target can't be reached: Target 6 > Max people per group 5"
+
+  it("people 6 / max people per group 5 → error on target_value and max_people_per_group, no body", () => {
+    expect(toCampaignBody(form({ target_type: "people", target_value: "6", max_people_per_group: "5" }))).toEqual({
+      error: PEOPLE_6_OVER_5,
+      fields: { target_value: PEOPLE_6_OVER_5, max_people_per_group: PEOPLE_6_OVER_5 },
+    })
+  })
+
+  it("units: 3-field conflict names every limit of the product (units per person × P)", () => {
+    const message = "Target can't be reached: Target 11 > Max units per person 2 × Max people per group 5"
+    expect(
+      toCampaignBody(
+        form({ target_type: "units", target_value: "11", max_units_per_person: "2", max_people_per_group: "5", max_quantity: "10" })
+      )
+    ).toEqual({
+      error: message,
+      fields: { target_value: message, max_units_per_person: message, max_people_per_group: message },
+    })
+  })
+
+  it("two conflicts → target_value shows both, each limit field shows its own", () => {
+    const total = "Target can't be reached: Target 6 > Max total orders 4"
+    const result = toCampaignBody(
+      form({ target_type: "people", target_value: "6", max_people_per_group: "5", max_total_orders: "4" })
+    )
+    expect(result).toEqual({
+      error: `${PEOPLE_6_OVER_5}; ${total}`,
+      fields: { target_value: `${PEOPLE_6_OVER_5}; ${total}`, max_people_per_group: PEOPLE_6_OVER_5, max_total_orders: total },
+    })
+  })
+
+  it.each<[string, Partial<CampaignForm>]>([
+    ["people equal to max people per group", { target_type: "people", target_value: "5", max_people_per_group: "5" }],
+    ["limits left blank (unlimited)", { target_type: "people", target_value: "6" }],
+    ["orders target with max people per group only", { target_type: "orders", target_value: "6", max_people_per_group: "5" }],
+  ])("accepts %s", (_, patch) => {
+    expect(toCampaignBody(form(patch))).toHaveProperty("body")
+  })
+
+  it("uses targetReachConflicts from the group_buy module (no duplicated rule)", () => {
+    const source = readFileSync(join(__dirname, "..", "group-buy-form.ts"), "utf8")
+    expect(source).toMatch(/from "\.\.\/\.\.\/modules\/group_buy\/utils\/target-reachable"/)
+    expect(source).toMatch(/targetReachConflicts\(/)
   })
 })
 
