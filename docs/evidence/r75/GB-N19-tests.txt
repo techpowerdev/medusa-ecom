@@ -1,0 +1,38 @@
+GB-N19 — ผล test (spec 04 กฎ 72, AC-613) · 2026-12-25 · ฐาน origin/develop c69abe50
+
+## Red (ก่อนแก้โค้ด — บน develop)
+jest src/admin/lib/__tests__/group-buy-form.unit.spec.ts src/admin/lib/__tests__/i18n-group-buy.unit.spec.ts → 7 failed / 143 passed
+- people 6 / max people 5, units 3 ช่อง, 2 รายการ → toCampaignBody คืน body (ไม่ตรวจเป้า) แทน error หลายช่อง
+- product / max_quantity → ยังเป็น `field` เดียว (คาด `fields` แบบหลายช่อง — กฎ 72 "FormError.field ขยายเป็นหลายช่อง")
+- ไม่มี import targetReachConflicts ใน lib/group-buy-form.ts
+- i18n: ไม่มีข้อความ "Target can't be reached: Target 6 > Max people per group 5"
+e2e (ภาพก่อน, develop): people 6 / max people 5 แล้ว Create → POST ถูกส่ง ได้ 400 จาก backend (GB-N18) + toast
+  → docs/evidence/r75/GB-N19/before-campaign-form-{1280,390}.png
+
+## Green — unit (AC-613)
+jest src/admin/lib/__tests__/group-buy-form.unit.spec.ts src/admin/lib/__tests__/i18n-group-buy.unit.spec.ts → 150 passed / 150
+  toCampaignBody — target reachability (GB-N19)
+    ✓ people 6 / max people per group 5 → error on target_value and max_people_per_group, no body
+    ✓ units: 3-field conflict names every limit of the product (units per person × P)
+    ✓ two conflicts → target_value shows both, each limit field shows its own
+    ✓ accepts people equal to max people per group
+    ✓ accepts limits left blank (unlimited)
+    ✓ accepts orders target with max people per group only
+    ✓ uses targetReachConflicts from the group_buy module (no duplicated rule)
+  ✓ toCampaignBody {target_type people, target_value 6, max_people_per_group 5} → en "Target can't be reached: Target 6 > Max people per group 5" และ th มีอักษรไทย
+
+pnpm --filter backend test:unit → Test Suites 166 passed / 166, Tests 3280 passed / 3280
+
+## Green — e2e admin (lng=en, medusa develop ในเครื่อง port 9219)
+e2e/group-buy-admin-form.spec.ts "GB-N19: ฟอร์มสร้างแคมเปญ — เป้าที่ไม่มีทางครบ"
+  ✓ AC-613: people 6 / max people per group 5 → gb-target-value-error + gb-max-people-per-group-error (ข้อความเดียวกัน, aria-invalid),
+    ไม่มี toast, page.route นับ POST = 0; แก้ target เป็น 5 → POST 1 ครั้ง 200 และ modal ปิด
+  → docs/evidence/r75/GB-N19/after-campaign-form-{1280,390}.png
+
+ทุก spec ที่อ้างฟอร์ม/หน้าแคมเปญกลุ่ม (grep gb-campaign-create-submit / gb-field- / gb-campaigns-table / "Create campaign") → 57 passed / 57
+  admin-create-double-submit 12 · admin-detail-loader 1 · admin-dialog-title 4 · admin-form-discard-prompt 6 ·
+  admin-i18n-group-buy 2 · admin-modal-return-focus 8 · group-buy-admin-form 10 · group-buy-admin-pages 14
+
+## Static
+pnpm lint → 0 errors (warning เดิมของ storefront ไม่เกี่ยวกับไฟล์ที่แก้) · pnpm typecheck → ผ่าน
+ALLOW_TEST_PROVIDERS=true NODE_ENV=production pnpm --filter backend build → Backend + Frontend build completed successfully

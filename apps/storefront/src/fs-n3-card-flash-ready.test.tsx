@@ -259,9 +259,9 @@ describe("(4) flashPriceAbsent (กฎ 55b)", () => {
     const { flashPriceAbsent } = await import("@lib/util/flash-sale")
     expect(flashPriceAbsent(state(false, {}), "prod_a")).toBe(false)
     expect(flashPriceAbsent(state(true, { prod_a: price }), "prod_a")).toBe(false)
-    expect(flashPriceAbsent(state(true, { prod_a: { sold_out: true } }), "prod_a")).toBe(true)
+    expect(flashPriceAbsent(state(true, { prod_a: { sold_out: true, price } }), "prod_a")).toBe(true)
     expect(flashPriceAbsent(state(true, { prod_b: price }), "prod_a")).toBe(true)
-    expect(flashPriceAbsent(state(false, { prod_a: { sold_out: true } }), "prod_a")).toBe(false)
+    expect(flashPriceAbsent(state(false, { prod_a: { sold_out: true, price } }), "prod_a")).toBe(false)
   })
 
   it("ไม่มี export ชื่อเดิม flashConfirmedAbsent (ไม่คง alias)", async () => {

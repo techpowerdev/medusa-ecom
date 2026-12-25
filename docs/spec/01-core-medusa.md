@@ -4860,7 +4860,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   เรียก `query.graph({ entity: "promotion", fields: ["code"], filters: PUBLIC_PROMOTION_FILTERS, pagination: { take: 1000 } })` ตรงจาก container: ทาง ① ได้ `data` เฉพาะ promotion ที่มีธง (ไม่มี `GB-`/`GBT-`/`NOFLAG`)
   · ทาง ② ได้ `data` ที่**ไม่มี code ขึ้นต้น `GB-`/`GBT-` แม้แต่ตัวเดียว** (พิสูจน์ว่าตัดใน DB ไม่ใช่ในหน่วยความจำ) และ `length` = จำนวน promotion ที่ไม่ใช่ GB ในฟิกซ์เจอร์; จากนั้น `GET /store/promotion-codes` → ผลเท่ากับ AC-641;
   ทาง ② เพิ่ม: promotion ที่มีธง 201 ตัวที่ไม่ใช่ GB → handler อ่าน ≤ 200 แถวและมี `logger.warn` 1 ครั้ง (ดักที่ `Transport.prototype.log` ของ winston แบบ `line-email-request.spec.ts`)
-- ☐ AC-643 (CORE-N30, กฎ 211) integration `integration-tests/http/core-n30-storefront-public-guard.spec.ts` (admin): (1) `POST /admin/promotions/:id` `{ metadata: { storefront_public: true } }` ของ percentage ปกติ → 200 และ
+- ☑ AC-643 (CORE-N30, กฎ 211) integration `integration-tests/http/core-n30-storefront-public-guard.spec.ts` (admin): (1) `POST /admin/promotions/:id` `{ metadata: { storefront_public: true } }` ของ percentage ปกติ → 200 และ
   `GET` ได้ `true` พร้อม metadata key เดิม (`note: "x"` ที่ตั้งไว้ก่อน) ยังอยู่; (2) ของ promotion ที่มี rule `customer.groups.id` → 400 ข้อความ `customer_specific`; (3) code เท่า affiliate code → 400 `affiliate`;
   (4) `GBT-*` ของแคมเปญ → 400 `group_buy`; (5) `GB-*` ของกลุ่ม → ข้อความ locked เดิม (กฎ 48 spec 04 — guard เดิมมาก่อน); (6) automatic → 400 `automatic`; (7) `{ storefront_public: false }` ของทุกเคสข้างบน → 200;
   (8) `POST /admin/promotions` สร้างพร้อมธง + rule `customer.groups.id` ใน body → 400 และไม่มี promotion ถูกสร้าง; (9) promotion ที่เปิดธงแล้ว แก้ `code` เป็นค่าที่ตรง affiliate → 400;

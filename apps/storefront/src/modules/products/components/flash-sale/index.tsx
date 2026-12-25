@@ -12,6 +12,7 @@ import {
   campaignCardPrice,
   cardFlashPrices,
   countdownLabel,
+  FLASH_ITEM_QUOTA_FULL_TEXT,
   flashNoRightsText,
   flashOfferForVariant,
 } from "@lib/util/flash-sale"
@@ -190,20 +191,37 @@ export function CardFlashPrice({
 }
 
 /**
- * FS-44 (spec 03 กฎข้อ 49b): ราคาของสินค้าบนการ์ดแคมเปญหน้าแรก — ราคา flash เฉพาะของแคมเปญนี้ นอกนั้นราคาปกติ (`fallback`)
- * ไม่มีป้ายสิทธิ์หมดต่อชิ้น (ป้ายระดับแคมเปญอยู่บนการ์ด — กฎข้อ 52)
+ * FS-N5 (spec 03 กฎข้อ 57c): ราคาของชิ้นบนการ์ดแคมเปญแฟลช (หน้าแรก + หน้า "ดูทั้งหมด") — ราคาแฟลชของแคมเปญนี้;
+ * สิทธิ์หมด → ราคาแฟลชสี muted + "สิทธิ์หมดแล้ว" บรรทัดเต็มใต้ราคา (สีข้อความปกติ); นอกนั้น → `fallback` (ราคาปกติ)
+ * ผู้เรียกต้องอยู่ใน flex container แบบ wrap (`basis-full` ของบรรทัดข้อความ)
  */
-export function CampaignCardFlashPrice({
-  productId,
+export function CampaignFlashView({
+  flash,
   campaignId,
   fallback,
 }: {
-  productId: string
+  flash?: CardFlash | null
   campaignId: string
   fallback: ReactNode
 }) {
-  const price = campaignCardPrice(useCardFlashPrice(productId), campaignId)
-  return price ? <FlashPrice price={price} /> : <>{fallback}</>
+  const card = campaignCardPrice(flash, campaignId)
+  if (!card) {
+    return <>{fallback}</>
+  }
+  if (!card.quotaFull) {
+    return <FlashPrice price={card.price} />
+  }
+  return (
+    <>
+      <FlashPrice price={card.price} className="text-muted-foreground" />
+      <span
+        className="basis-full text-xs leading-5 font-medium text-foreground whitespace-nowrap"
+        data-testid="flash-campaign-item-quota-full"
+      >
+        {FLASH_ITEM_QUOTA_FULL_TEXT}
+      </span>
+    </>
+  )
 }
 
 /**

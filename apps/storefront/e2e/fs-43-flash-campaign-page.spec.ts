@@ -1,6 +1,6 @@
 import { APIRequestContext, Locator, Page } from "@playwright/test"
 
-import { FLASH_CARD_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
+import { FLASH_ITEM_QUOTA_FULL_TEXT } from "../src/lib/util/flash-sale"
 import { deleteAllThenExpectOk, expectNoneLeft } from "./support/cleanup"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
@@ -174,11 +174,12 @@ async function colors(el: Locator) {
       span.remove()
       return color
     }
-    return { color: getComputedStyle(node).color, destructive: probe("text-destructive"), muted: probe("text-muted-foreground") }
+    return { color: getComputedStyle(node).color, primary: probe("text-primary"), muted: probe("text-muted-foreground") }
   })
 }
 
-test("AC-219 c: แคมเปญ total_cap 1 ขายครบ → flash-campaign-page-sold-out สี muted + การ์ดของสินค้า", async ({ page, request, evidence }) => {
+// FS-N5 (spec 03 กฎข้อ 57c, d, f — AC-605 (2)): ผลเต็ม (contrast/opacity/คลิกเข้า PDP) อยู่ใน e2e/fs-n5-campaign-quota-full.spec.ts
+test("AC-219 c (กฎข้อ 57): แคมเปญ total_cap 1 ขายครบ → ไม่มีป้ายระดับแคมเปญ, การ์ดราคาแฟลชสี muted + สิทธิ์หมดแล้ว", async ({ page, request, evidence }) => {
   test.setTimeout(240_000)
   const { productId, variantId } = await createFlashProduct(request, admin, "FS43SO", 100)
   extraProducts.push(productId)
@@ -187,14 +188,18 @@ test("AC-219 c: แคมเปญ total_cap 1 ขายครบ → flash-camp
   const order = await placeOrder(request, pk, await createCustomer(request, pk), { variant: variantId, quantity: 1 })
   orders.push(order.id)
 
-  await openUntilVisible(page, `/${CC}/flash-sales/${campaignId}`, "flash-campaign-page-sold-out")
-  const label = page.getByTestId("flash-campaign-page-sold-out")
-  await expect(label).toHaveText(FLASH_CARD_SOLD_OUT_TEXT)
-  const c = await colors(label)
-  expect(c.destructive, "element ทดสอบได้สีจริง").not.toBe(c.muted)
-  expect(c.color, "flash-campaign-page-sold-out สี muted ของ theme").toBe(c.muted)
-
+  // ป้ายระดับแคมเปญไม่มีแล้ว — รอจนการ์ดได้ข้อมูลสิทธิ์หมด (Data Cache ≤ 90 วินาที)
+  await expect(async () => {
+    await page.goto(`/${CC}/flash-sales/${campaignId}`)
+    await expect(page.getByTestId("products-list").locator('[data-quota-full="true"]')).toHaveCount(1, { timeout: 2_000 })
+  }).toPass({ timeout: FRESH_WITHIN_MS + 30_000, intervals: [5_000] })
+  await expect(page.getByTestId("flash-campaign-page-sold-out")).toHaveCount(0)
   const card = page.getByTestId("products-list").getByTestId("product-wrapper")
   await expect(card).toHaveCount(1)
+  await expect(card.getByTestId("flash-campaign-item-quota-full")).toHaveText(FLASH_ITEM_QUOTA_FULL_TEXT)
+  await expect(card.getByTestId("flash-original-price")).toBeVisible()
+  const c = await colors(card.getByTestId("flash-price"))
+  expect(c.primary, "element ทดสอบได้สีจริง").not.toBe(c.muted)
+  expect(c.color, "ราคาแฟลชสี muted").toBe(c.muted)
   await evidence("04-flash-campaign-page-sold-out")
 })

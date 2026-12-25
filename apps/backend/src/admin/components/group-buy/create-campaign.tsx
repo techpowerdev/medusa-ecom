@@ -127,12 +127,13 @@ export const CreateCampaign = ({
     submitOnce(async () => {
       const result = toCampaignBody(campaignFormSchema.parse(values, CAMPAIGN_PARSE_OPTIONS))
       if ("error" in result) {
-        if (result.field === "max_quantity") {
-          form.setError("max_quantity", { message: result.error })
-        } else if (result.field === "product") {
-          form.setError("product_id", { message: result.error })
-        } else {
+        // GB-N19 (spec 04 กฎข้อ 72): error ผูกได้หลายช่อง — setError ทุกช่อง; ไม่ผูกช่องแสดง toast
+        if (!result.fields) {
           toast.error(result.error)
+          return
+        }
+        for (const [field, message] of Object.entries(result.fields)) {
+          form.setError(field === "product" ? "product_id" : (field as keyof CampaignForm), { message })
         }
         return
       }
@@ -211,12 +212,13 @@ export const CreateCampaign = ({
                         <Form.Label>{label}</Form.Label>
                         <Form.Control>
                           <Select {...field} size="small" onValueChange={onChange}>
-                            <Select.Trigger ref={ref}>
+                            {/* GB-N19: testid ให้ e2e เลือก target type ได้ (spec 04 AC-613) */}
+                            <Select.Trigger ref={ref} data-testid={`gb-field-${key}`}>
                               <Select.Value />
                             </Select.Trigger>
                             <Select.Content>
                               {SELECT_OPTIONS[key].options.map((o) => (
-                                <Select.Item key={o} value={o}>
+                                <Select.Item key={o} value={o} data-testid={`gb-option-${key}-${o}`}>
                                   {t(`${SELECT_OPTIONS[key].optionPrefix}.${o}`, { defaultValue: o })}
                                 </Select.Item>
                               ))}

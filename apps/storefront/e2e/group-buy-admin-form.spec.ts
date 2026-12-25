@@ -630,3 +630,81 @@ test.describe("ADM-32: error ใต้ช่องตัวเลขของฟ
     })
   })
 })
+
+// GB-N19 (spec 04 กฎข้อ 72, AC-613): ค่าที่ไม่มีทางครบเป้า → error ใต้ช่องที่ขัดกันทุกช่อง ไม่ส่ง request; แก้แล้วสร้างได้
+test.describe("GB-N19: ฟอร์มสร้างแคมเปญ — เป้าที่ไม่มีทางครบ", () => {
+  test.use({ viewport: { width: 1280, height: 800 }, evidenceTarget: { feature: "r75", taskId: "GB-N19" } })
+
+  test("AC-613: people 6 / max people per group 5 → gb-target-value-error + gb-max-people-per-group-error, POST 0; แก้เป็น 5 → สร้างสำเร็จ", async ({
+    page,
+    request,
+    step,
+    evidence,
+  }) => {
+    test.setTimeout(120_000)
+    const admin = await adminHeaders(request)
+    const token = `GBN19${Date.now()}`
+    const productTitle = `${token} product`
+    await createProduct(request, admin, productTitle)
+    let postCount = 0
+    await page.route(`**${CAMPAIGNS_PATH}`, async (route) => {
+      if (route.request().method() === "POST") postCount++
+      await route.continue()
+    })
+    const targetError = page.getByTestId("gb-target-value-error")
+    const maxPeopleError = page.getByTestId("gb-max-people-per-group-error")
+    const created: string[] = []
+
+    try {
+      await step("กรอกฟอร์ม target people 6 และ max people per group 5", async () => {
+        await openCreateForm(page)
+        await fillValidForm(page, `${token} campaign`)
+        await pickProduct(page, productTitle)
+        await page.getByTestId("gb-field-target_type").click()
+        await page.getByTestId("gb-option-target_type-people").click()
+        await expect(page.getByTestId("gb-field-target_type")).toContainText("people")
+        await page.getByTestId("gb-field-target_value").fill("6")
+        await page.getByTestId("gb-field-max_people_per_group").fill("5")
+      })
+
+      await step("submit → error ใต้ทั้งสองช่อง aria-invalid ไม่มี toast และ POST = 0", async () => {
+        await page.getByTestId("gb-campaign-create-submit").click()
+        await expect(targetError).toBeVisible()
+        await expect(maxPeopleError).toBeVisible()
+        for (const error of [targetError, maxPeopleError]) {
+          await expect(error).toHaveText("Target can't be reached: Target 6 > Max people per group 5")
+        }
+        for (const key of ["target_value", "max_people_per_group"]) {
+          await expect(page.getByTestId(`gb-field-${key}`)).toHaveAttribute("aria-invalid", "true")
+        }
+        await expect(page.locator("[data-sonner-toast]")).toHaveCount(0)
+        expect(postCount).toBe(0)
+        // ภาพหลักฐาน: สูงพอให้เห็น error ทั้งสองช่องในภาพเดียว (ช่อง target อยู่บนสุดของภาพ)
+        for (const [width, height] of [[1280, 900], [390, 960]]) {
+          await page.setViewportSize({ width, height })
+          await page.getByTestId("gb-field-target_value").evaluate((el) => el.parentElement?.parentElement?.scrollIntoView())
+          await evidence(`after-campaign-form-${width}`)
+        }
+        await page.setViewportSize({ width: 1280, height: 800 })
+      })
+
+      await step("แก้ target เป็น 5 (= max people per group) แล้ว submit → POST 1 ครั้ง 200 และ modal ปิด", async () => {
+        await page.getByTestId("gb-field-target_value").fill("5")
+        const response = page.waitForResponse(
+          (res) => res.request().method() === "POST" && new URL(res.url()).pathname === CAMPAIGNS_PATH
+        )
+        await page.getByTestId("gb-campaign-create-submit").click()
+        const res = await response
+        expect(res.status()).toBe(200)
+        created.push((await res.json()).campaign.id)
+        expect(postCount).toBe(1)
+        await expect(page.getByTestId("gb-campaign-create-submit")).toHaveCount(0)
+      })
+    } finally {
+      for (const id of created) {
+        const del = await request.delete(`${BACKEND_URL}${CAMPAIGNS_PATH}/${id}`, { headers: admin })
+        expect.soft(del.ok(), `ลบแคมเปญของ test ${id}: ${del.status()}`).toBe(true)
+      }
+    }
+  })
+})

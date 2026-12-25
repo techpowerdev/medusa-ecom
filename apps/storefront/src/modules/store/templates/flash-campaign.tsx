@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 
-import { FLASH_CAMPAIGN_BANNER_DEFAULT, FLASH_CARD_SOLD_OUT_TEXT, type FlashSale } from "@lib/util/flash-sale"
+import { FLASH_CAMPAIGN_BANNER_DEFAULT, type FlashSale } from "@lib/util/flash-sale"
 import { OptionValueIds } from "@lib/util/product-option-filters"
 import Countdown from "@modules/common/components/countdown"
 import InteractiveLink from "@modules/common/components/interactive-link"
@@ -20,7 +20,8 @@ type Props = {
   now: number
 }
 
-// FS-43 (spec 03 กฎข้อ 50, 52): หน้า "ดูทั้งหมด" ของแคมเปญ flash — หัวหน้าแบบการ์ดหน้าแรก + รายการสินค้าแบบหน้า collection
+// FS-43 (spec 03 กฎข้อ 50): หน้า "ดูทั้งหมด" ของแคมเปญ flash — หัวหน้าแบบการ์ดหน้าแรก + รายการสินค้าแบบหน้า collection
+// FS-N5 (กฎข้อ 57d, f): ไม่มีป้ายสิทธิ์หมดระดับแคมเปญ — การ์ดในบริบทแคมเปญ (`flashCampaignId`) แสดงสิทธิ์หมดต่อชิ้น
 export default function FlashCampaignTemplate({ sale, productIds, sortBy, page, countryCode, optionValueIds, now }: Props) {
   if (!sale) {
     return (
@@ -50,15 +51,8 @@ export default function FlashCampaignTemplate({ sale, productIds, sortBy, page, 
               className="text-sm leading-6 font-normal"
             />
           )}
-          {sale.sold_out ? (
-            <p className="text-sm leading-6 font-normal text-muted-foreground" data-testid="flash-campaign-page-sold-out">
-              {FLASH_CARD_SOLD_OUT_TEXT}
-            </p>
-          ) : (
-            sale.show_remaining &&
-            sale.remaining_units != null && (
-              <p className="text-sm leading-6 font-normal">เหลือ {sale.remaining_units} ชิ้น</p>
-            )
+          {!sale.sold_out && sale.show_remaining && sale.remaining_units != null && (
+            <p className="text-sm leading-6 font-normal">เหลือ {sale.remaining_units} ชิ้น</p>
           )}
         </div>
         {/* กฎข้อ 50d: ห้ามส่ง productsIds ว่างให้ PaginatedProducts (ตัวกรอง id ว่าง = สินค้าทั้งร้าน) */}
@@ -70,6 +64,7 @@ export default function FlashCampaignTemplate({ sale, productIds, sortBy, page, 
               productsIds={productIds}
               countryCode={countryCode}
               optionValueIds={optionValueIds}
+              flashCampaignId={sale.id}
             />
           </Suspense>
         ) : (

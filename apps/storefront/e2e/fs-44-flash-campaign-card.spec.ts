@@ -1,6 +1,6 @@
 import { APIRequestContext, Locator, Page } from "@playwright/test"
 
-import { FLASH_CARD_SOLD_OUT_TEXT } from "../src/lib/util/flash-sale"
+import { FLASH_ITEM_QUOTA_FULL_TEXT } from "../src/lib/util/flash-sale"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { type FlashTargetRule, createFlashCampaign, createFlashProduct, endFlashCampaign } from "./support/flash-sale"
 import {
@@ -16,7 +16,7 @@ import {
 import { THAI } from "./support/thai-text"
 
 // FS-44 (spec 03 กฎข้อ 49, 52, AC-220, AC-221): การ์ดแคมเปญ flash บนหน้าแรก — แถวสินค้า ≤ 4 ชิ้น (ลำดับของ route FS-42), ราคา flash ของแคมเปญ,
-// "ดูทั้งหมด" เมื่อ > 4 ชิ้น, layout (เต็มแถว / 2×2 บนมือถือ) และป้าย sold out ระดับแคมเปญสี muted
+// "ดูทั้งหมด" เมื่อ > 4 ชิ้น, layout (เต็มแถว / 2×2 บนมือถือ); sold out → FS-N5 (กฎข้อ 57) ไม่มีป้ายระดับแคมเปญ ชิ้นแสดงราคาแฟลช + "สิทธิ์หมดแล้ว"
 // หน้าแรก static (ISR 60 วินาที, ADR-017) → reload จนเห็นข้อมูลภายใน 90 วินาทีหลังสร้าง; แคมเปญปิดเมื่อจบ; หา element ด้วย data-testid (ADR-014)
 test.use({ evidenceTarget: { feature: "r56", taskId: "FS-44" } })
 test.describe.configure({ mode: "serial" })
@@ -193,11 +193,12 @@ async function colors(el: Locator) {
       span.remove()
       return color
     }
-    return { color: getComputedStyle(node).color, destructive: probe("text-destructive"), muted: probe("text-muted-foreground") }
+    return { color: getComputedStyle(node).color, primary: probe("text-primary"), muted: probe("text-muted-foreground") }
   })
 }
 
-test("AC-221: แคมเปญ sold out → flash-campaign-sold-out สี muted, ชิ้นสินค้าราคาปกติ ไม่มีป้ายต่อชิ้น", async ({ page, request, evidence }) => {
+// FS-N5 (กฎข้อ 57c, d): ผลเต็มทั้งสองขนาดจอ (contrast/opacity/คลิกเข้า PDP) อยู่ใน e2e/fs-n5-campaign-quota-full.spec.ts
+test("AC-221 (กฎข้อ 57): แคมเปญ sold out → ไม่มีป้ายระดับแคมเปญ, ชิ้นสินค้าราคาแฟลชสี muted + สิทธิ์หมดแล้ว", async ({ page, request, evidence }) => {
   test.setTimeout(FRESH_WITHIN_MS + 120_000)
   const { productId, variantId } = await createFlashProduct(request, admin, "FS44S", 100)
   const campaignId = await createFlashCampaign(request, admin, "FS44S", productId, { total_cap: 1, show_countdown: true })
@@ -206,20 +207,18 @@ test("AC-221: แคมเปญ sold out → flash-campaign-sold-out สี mut
   const soldAt = Date.now()
 
   const card = cardOf(page, campaignId)
-  await openHomeUntil(page, () => expect(card.getByTestId("flash-campaign-sold-out")).toBeVisible({ timeout: 1_000 }), soldAt)
-  const label = card.getByTestId("flash-campaign-sold-out")
-  await expect(label).toHaveText(FLASH_CARD_SOLD_OUT_TEXT)
-  const c = await colors(label)
-  expect(c.destructive, "element ทดสอบได้สีจริง").not.toBe(c.muted)
-  expect(c.color, "ไม่ใช่สี destructive").not.toBe(c.destructive)
-  expect(c.color, "สี muted ของ theme").toBe(c.muted)
-
   const item = card.getByTestId("flash-campaign-product")
-  await expect(item).toHaveCount(1)
-  await expect(item.getByTestId("price")).toBeVisible()
-  // รอ request ราคา flash ฝั่ง client ตอบก่อนยืนยันว่าไม่มีราคา flash
-  await page.waitForLoadState("networkidle")
-  await expect(item.getByTestId("flash-price")).toHaveCount(0)
+  await openHomeUntil(page, () => expect(item).toHaveCount(1, { timeout: 1_000 }), soldAt)
+  await expect(card.getByTestId("flash-campaign-countdown")).toBeVisible()
+  await expect(card.getByTestId("flash-campaign-sold-out")).toHaveCount(0)
+  // ราคาแฟลชอ่านฝั่ง client (no-store) — รอให้ขึ้น
+  await expect(item).toHaveAttribute("data-quota-full", "true", { timeout: 15_000 })
+  await expect(item.getByTestId("flash-campaign-item-quota-full")).toHaveText(FLASH_ITEM_QUOTA_FULL_TEXT)
+  await expect(item.getByTestId("flash-original-price")).toBeVisible()
+  const c = await colors(item.getByTestId("flash-price"))
+  expect(c.primary, "element ทดสอบได้สีจริง").not.toBe(c.muted)
+  expect(c.color, "ราคาแฟลชสี muted").toBe(c.muted)
+  await expect(item.getByTestId("price")).toHaveCount(0)
   await card.scrollIntoViewIfNeeded()
-  await evidence("03-home-flash-card-sold-out")
+  await evidence("03-home-flash-campaign-quota-full")
 })
