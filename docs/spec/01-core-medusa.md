@@ -3608,7 +3608,7 @@ none (storefront เท่านั้น)
      (c) (ข้อ 14) `/account/vouchers` (`vouchers-pagination`): ประกอบจาก `Pagination`/`PaginationContent`/`PaginationItem`/`PaginationLink` ของ shadcn (แบบ SFUI-19c spec 09 กฎ 66) — ปุ่มก่อน/ถัดไปเป็น `PaginationLink`
           (ข้อความไทย "หน้าก่อนหน้า"/"หน้าถัดไป" + icon chevron) คง testid `vouchers-prev`/`vouchers-next` และ href `?page=n` เดิม, หน้าปัจจุบันเป็น `PaginationLink isActive` (`aria-current="page"`) "หน้า n";
           `aria-label` ของ nav เป็นไทย; ไม่มี class `underline` ของ starter
-170. (CORE-109 — ข้อ 9; FS-41 qa — ต่อจาก spec 03 กฎข้อ 46) ป้าย `flash-card-sold-out` (`products/components/flash-sale/index.tsx` `CardFlashView`) อยู่บรรทัดเดียว (`whitespace-nowrap`) ทุกความกว้าง;
+170. (**r74 เลิกใช้ — ป้ายนี้ถูกเอาออกจากการ์ดใน FS-N4 ตาม spec 03 กฎข้อ 56; owner 2026-12-25**) (CORE-109 — ข้อ 9; FS-41 qa — ต่อจาก spec 03 กฎข้อ 46) ป้าย `flash-card-sold-out` (`products/components/flash-sale/index.tsx` `CardFlashView`) อยู่บรรทัดเดียว (`whitespace-nowrap`) ทุกความกว้าง;
      กล่องราคาของการ์ด (`product-preview`, `store-hits`) ตัดป้าย/ราคาเป็นหน่วย (`flex-wrap`) — ราคาขึ้นบรรทัดใหม่แทนการหักป้าย; สี/ข้อความเดิม (กฎข้อ 46 spec 03)
 171. (CORE-110 — ข้อ 11; CORE-98 review — ปัญหาแบบกฎข้อ 154a อีกฝั่ง) overview บัญชี ส่วน "คำสั่งซื้อล่าสุด":
      (a) `listOrders` ล้ม (`orders` = `null`) → ไม่แสดง `no-orders-message`; แสดง `overview-orders-error` "โหลดคำสั่งซื้อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง" (ไม่ว่า GB-8 เป็นอย่างไร)
@@ -3655,7 +3655,7 @@ none (storefront เท่านั้น)
 - ☑ AC-240 (CORE-108 #724, กฎข้อ 169b/c) unit Vitest render `Pagination` และ `SearchPagination` ของจริง: คลิกพร้อม `metaKey`/`ctrlKey`/`shiftKey` หรือปุ่มกลาง → `defaultPrevented` = false และไม่เรียก `router.push`/`refine` (**ล้มบน develop**); คลิกธรรมดา → preventDefault + เรียก 1 ครั้ง;
   e2e `/th/store` ≥ 2 หน้า (route mock แบบ AC-189): ctrl+click (`modifiers: ["ControlOrMeta"]`) ลิงก์หน้า 2 → เกิดหน้าใหม่ (`context.waitForEvent("page")`) ที่ URL มีพารามิเตอร์หน้า 2 และหน้าเดิมยังอยู่หน้า 1;
   `/th/account/vouchers` (> 20 ใบ — fixture ของ `ev-7e-vouchers-partner`): `vouchers-pagination` มี `data-slot="pagination"`, `vouchers-next` ไม่มี class `underline` และข้อความอักษรไทย; e2e `ev-7e-vouchers-partner`, `core-68-orders-pagination`, `core-92-overview-pagination`, `core-98-search-pagination-focus`, `sfui-19c-search-pagination`, `sfui-19d-refinements`, `core-93-label-chip` และ unit `ev-7e-vouchers-page.test.ts` ผ่าน
-- ☑ AC-241 (CORE-109 #711, กฎข้อ 170) e2e (ต่อใน `e2e/fs-41-card-sold-out-muted.spec.ts` หรือไฟล์ใหม่ `e2e/core-109-flash-label-one-line.spec.ts`) แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844:
+- ☑ AC-241 (**r74 แทนด้วย spec 03 AC-603 — FS-N4 ลบ `e2e/core-109-flash-label-one-line.spec.ts`**) (CORE-109 #711, กฎข้อ 170) e2e (ต่อใน `e2e/fs-41-card-sold-out-muted.spec.ts` หรือไฟล์ใหม่ `e2e/core-109-flash-label-one-line.spec.ts`) แคมเปญ sold_out → การ์ด collection ที่ 375×812 และ 390×844:
   `flash-card-sold-out` สูง ≤ line-height + padding บน/ล่าง + 1px (บรรทัดเดียว) (**ล้มบน develop** — 2 บรรทัด) และ right ≤ right ของ `product-wrapper`; สี/ข้อความตาม AC-48 ของ spec 03 เดิม;
   `sfui-21-consistency.unit.spec.ts`, `flash-sale-fs16`, `fs-33-pdp-regular-price` ผ่าน
 - ☑ AC-242 (CORE-110 #722, กฎข้อ 171) unit Vitest render `Overview` + page `account/@dashboard/page.tsx` (mock `listOrders` throw / GB-8 null): (ก) `listOrders` ล้ม + GB-8 = 0 → ไม่มี `no-orders-message`, มี `overview-orders-error` ข้อความ (ก) (**ล้มบน develop**);
