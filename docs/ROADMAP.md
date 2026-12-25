@@ -1,6 +1,7 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-25 (เปิด follow-up r73 บน develop: 12 task จากผลทดสอบของ owner — AC-566–583, ADR-011 ภาคผนวก r73 accepted;
+อัปเดตล่าสุด: 2026-12-25 (r73 เพิ่ม 3 task: CORE-N27 รูปการ์ด order 64px, GB-N11 ชื่อ/รูปสินค้าในแถวซื้อกลุ่ม, CORE-N28 widget VAT ขึ้นบนสุด — AC-584–589; Q-R73-4 = ก + ADR-016 ภาคผนวก accepted) ·
+2026-12-25 (เปิด follow-up r73 บน develop: 12 task จากผลทดสอบของ owner — AC-566–583, ADR-011 ภาคผนวก r73 accepted;
 owner ตอบ Q-R73-1/2/3 = ก — CORE-N18 ปลดพัก, เพิ่ม CORE-N25 (ส่วนลดค่าส่ง fixed) + CORE-N26 (widget VAT); แก้ตาม review #1067 — ไม่มีคำถามค้าง) ·
 2026-12-24 (ปิด follow-up r72 บน develop: PAY-N10 ☑ #1064 + เอกสาร #1063 + PR ปิดรอบ; (i)/(j) รันจริงใน CI shard 5/6 ไม่ skip, flaky 0;
 ไม่มี qa; follow-up หลัง r72 3 ข้อ (ยังไม่มี task); smoke test จ่ายเงินยังรอ owner — ยังไม่ release) ·
@@ -430,9 +431,14 @@ Depends ทุกตัว = PR เอกสาร r73 · branch `feat/<TASK>-<s
 | SFUI-N17 | 09 | AlertDialog ยืนยันก่อนลบที่อยู่ (กฎ 131) | AC-576 | — | 40+150 | ✓ | ☑ |
 | PAY-N11 | 06 | poll อ่าน PI ทุก tick → "ได้รับการชำระเงินแล้ว กำลังสร้างคำสั่งซื้อ…" ทันที (กฎ 50) | AC-577–578 | — | 40+200 | ✓ | ☑ |
 | GB-N10 | 04 | ซ่อน membership ที่จ่าย+แปลงแล้ว + ป้าย "ซื้อกลุ่ม" ใน `order-card` (กฎ 63) | AC-579–580 | CORE-N20 | 40+150 | ✓ | ☑ |
+| CORE-N27 | 01 | การ์ด order รูปสินค้า thumbnail 64px (`OrderItemsPreview` + shadcn `Item`) (กฎ 207) | AC-584–585 | PR เอกสาร r73 นี้ (#1081) | 70+170 | ✓ ก่อน/หลัง | ☐ |
+| GB-N11 | 04 | GB-8 คืน `order.items` + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้า (กฎ 64, ADR-016 ภาคผนวก accepted) | AC-586–587 | CORE-N27 | 30+170 | ✓ ก่อน/หลัง | ☐ |
+| CORE-N28 | 01 | migration script default layout ให้ widget VAT ขึ้นบนสุด list/detail ไม่ทับของเดิม (กฎ 208) | AC-588–589 | CORE-N26 (#1080) | 40+140 | ✓ admin | ☐ |
 
 - **ลำดับ merge ที่แนะนำ** (ทีละตัว sync develop ก่อน): PR เอกสาร r73 → CORE-N23 → CORE-N18 → CORE-N25 → CORE-N19 → CORE-N21 → CORE-N20 → GB-N10 → SFUI-N17 → PAY-N11 → CORE-N22 →
   CORE-N24 → CORE-N26 (หลัง N18; หลัง N25 ถ้า N25 ใช้ 205b) · รวม train ได้ตามกติกาเดิม (ตัวไม่มี UI ก่อน)
+- **เพิ่ม 2026-12-25 (owner อนุมัติ — PR เอกสาร `docs/r73-order-list-ux`)**: CORE-N27 → GB-N11 (ใช้ `OrderItemsPreview`) · CORE-N28 หลัง CORE-N26 (#1080) ∥ CORE-N27 ·
+  qa เก็บภาพก่อน (develop)/หลัง 390 + 1280 ของ CORE-N27, GB-N11 · CORE-N28 migration script ตัวที่ 4 รันตอน deploy · Q-R73-4 (ชื่อแคมเปญ) ไม่ block — default (ก)
 - ไฟล์ร่วม: **`e2e/support/sfui-baseline.json` CORE-N21 → PAY-N11 → GB-N10** (ตัวหลัง sync เก็บทั้งสองฝั่ง) · `order-card/index.tsx` CORE-N20 → GB-N10 · middleware promotion + `src/api/middlewares.ts` +
   `docs/guides/admin-promotions.md` CORE-N18 → CORE-N25 · หน้า `/cart` CORE-N21 × CORE-N22 (ตัวหลังรัน e2e ที่อ้าง `cart-error-notice`/`product-select-button`) · CORE-N24 แก้ e2e ที่กด `return-submit-button` ·
   SFUI-N17 แก้ e2e ที่กด `address-delete-button` · PAY-N11 แก้ fixture ของ `pay-38c-*`/`pay-n2-*` (spec 06 กฎ 50g)
@@ -837,7 +843,8 @@ cookie cart หลัง 401 → PAY-37, ESC ใน `SEC-3-tests.txt` → train 
 
 ## คำถามที่รอ owner
 
-- **r73**: ไม่มีคำถามค้าง (owner ตอบครบ 2026-12-25 — รายละเอียด spec 01/04 "Open questions (r73)"):
+- **r73 (เพิ่ม)**: Q-R73-4 (GB-N11) = ก (owner 2026-12-25) คงชื่อแคมเปญ · ADR-016 ภาคผนวก 2026-12-25 accepted (owner 2026-12-25) ·
+- **r73**: Q-R73-1..3 ตอบครบ 2026-12-25 — รายละเอียด spec 01/04 "Open questions (r73)":
   - ~~Q-R73-1~~ = **ก** + ข้อความใน UI: backend บังคับ true + migration script + widget (CORE-N18, N26) แทนกฎ 122 (a)(c)/Q-C11 = ก · owner อนุมัติ CORE-N25 (ส่วนลดค่าส่ง fixed)
   - ~~Q-R73-2~~ = **ก**: route ของ Medusa บังคับรวม `GBT-*`, API group buy คงรับ false (ADR-011 ภาคผนวก r73 accepted)
   - ~~Q-R73-3~~ = **ก**: แถวซื้อกลุ่มที่ยกเลิก/หมดเวลาแสดงตามเดิม (ซ่อนเฉพาะจ่าย+แปลงแล้ว)

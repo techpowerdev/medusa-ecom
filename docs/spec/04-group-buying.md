@@ -1384,6 +1384,79 @@ closure `refund_email`: `src/lib/*` → CI รัน pay-19 · × feature: ไ�
   (ข) ซ่อนด้วย — ส่วนกลุ่มเหลือเฉพาะรอกลุ่ม/รอจ่าย/กำลังยืนยัน; ลูกค้าดูผลยกเลิกได้จากอีเมลเท่านั้น
   **owner ตอบ 2026-12-25 = (ก)** แสดงตามเดิม
 
+## Follow-up r73 — แถวคำสั่งซื้อแบบกลุ่มแสดงชื่อและรูปสินค้า (2026-12-25 — owner อนุมัติ)
+Status: accepted (owner อนุมัติ 2026-12-25 — Q-R73-4 = ก, ADR-016 ภาคผนวก accepted) · ตรวจบน develop `9179c3e4` · ต่อจากกฎข้อ 63 · AC-586–587 (584–585, 588–589 = spec 01 CORE-N27/N28)
+Goal (owner's words — ผ่าน session หลัก): แถวในส่วน "คำสั่งซื้อแบบกลุ่ม" ไม่มีชื่อหรือรูปสินค้า (มีแค่ชื่อแคมเปญ เช่น `GB-7a2 1798157942627`) → แสดงชื่อสินค้าและรูปเล็กของแต่ละแถว ให้สม่ำเสมอกับการ์ดคำสั่งซื้อปกติ
+Out of scope: หน้าชำระเงิน `/account/orders/:id/pay` และ route รายตัว (`group-buy/orders/:order_id` คืน items อยู่แล้ว) · หน้ากลุ่ม `/g/*` · เปลี่ยนชื่อแคมเปญ
+
+### สิ่งที่พบจากโค้ด (`9179c3e4`, path ใต้ `apps/`)
+- `backend/src/api/store/customers/me/group-buy/memberships/route.ts:13-36` ขอ `order.*` เฉพาะ id/display_id/status/is_draft_order/currency_code/total/payment_collections และ `:63-81` map เป็น allow-list
+  (ADR-016 ข้อ 3 + ภาคผนวก 2026-11-21) → **ไม่มี items** ใน response; ชื่อที่แถวแสดงคือ `campaign.name` (`account-group-orders/index.tsx:70-72`)
+- draft order ของกลุ่มมี line item พร้อมชื่อและรูป: `join-group.ts:333-350` สร้างด้วย `createOrderWorkflow` จาก `variant_id`; `prepareLineItemData` ของ `@medusajs/core-flows` 2.23.1
+  (`dist/cart/utils/prepare-line-item-data.js:32-36`) ตั้ง `title` = `product.title`, `thumbnail` = `variant.thumbnail ?? product.thumbnail` (snapshot ตอน join) — แคมเปญ/สินค้าที่ไม่มีรูป → `null`
+- route รายตัวคืน `items[].title/thumbnail/quantity` อยู่แล้ว (`integration-tests/http/group-buy-store-memberships.spec.ts:390-404`) — การเพิ่มในรายการจึงไม่ใช่ข้อมูลใหม่ของผู้เรียก
+- `query.graph` ของ membership → `order.items.*` resolve relation ใน call เดียวกัน (Query รวม relation ข้าม link เป็นชุดเดียว ไม่ยิงต่อแถว) → **ไม่มี N+1**; ไม่ต้องยิง `/store/products`
+- integration ที่จะล้มเมื่อเพิ่ม key: `group-buy-store-memberships.spec.ts:220-229` (allow-list ของ `order` ตรงตัว) → ปรับตามกฎ 64a
+
+### What Medusa already gives us
+| Need | Medusa provides | Use as-is / extend / custom |
+|---|---|---|
+| ชื่อ/รูปสินค้าของ draft order | line item ของ Order module (`title`, `thumbnail` จาก `prepareLineItemData`) + Query relation `order.items` | use as-is — เพิ่ม field ใน route ของเรา (GB-8) |
+| แสดงแถวสินค้า | `OrderItemsPreview` ของ CORE-N27 (shadcn `Item` + `Thumbnail` เดิม) | use as-is (ผู้ใช้ที่ 2) |
+
+### Data model / Workflows
+none
+
+### API routes (r73 — GB-N11)
+`GET /store/customers/me/group-buy/memberships` (GB-8, auth customer เดิม): `memberships[].order` เพิ่ม `items: { id, title, thumbnail, quantity }[]` (allow-list — ADR-016 ภาคผนวก 2026-12-25 accepted) ไม่เปลี่ยน key อื่น
+
+### Business rules (r73 — GB-N11)
+64. (GB-N11) แถว `group-order-card` แสดงสินค้าของ draft order:
+    (a) route GB-8 เพิ่ม `order.items.id`, `order.items.title`, `order.items.thumbnail`, `order.items.quantity` ใน `FIELDS` ของ `query.graph` เดิม (call เดียว — ห้าม query ต่อแถว) และ map เฉพาะ 4 key นี้
+        (`items: (order.items ?? []).filter(Boolean).map(...)`) — ไม่คืน field อื่นของ line item (ราคา/tax/adjustment/metadata); `Cache-Control` เดิม; membership ที่ `order` null → `order: null` เดิม
+    (b) storefront type `GroupBuyMembership.order` (`lib/util/group-buy-orders.ts:17-26`) เพิ่ม `items?: { id: string; title: string; thumbnail: string | null; quantity: number }[]` (optional — fixture เดิมไม่ต้องแก้)
+    (c) `GroupOrderRow` (`account-group-orders/index.tsx:61-117`) render `OrderItemsPreview` ของ CORE-N27 (กฎ 207 spec 01) ด้วย `m.order.items` **ระหว่าง**แถวหัว (ชื่อแคมเปญ + สถานะ) กับแถว meta (`คำสั่งซื้อ #…`/`เข้าร่วมเมื่อ`/`N ชิ้น`/ยอด)
+        — testid ภายในเดียวกับการ์ดปกติ (`order-items-preview`, `order-item`, `order-item-thumbnail` 64px, `item-title`, `item-quantity`, `order-card-more-count`) หาโดย scope ใน `group-order-card`;
+        ไม่มี items/`order` null → ไม่ render ส่วนนี้ (แถวเดิม)
+    (d) ชื่อแคมเปญ `group-order-campaign` คงตำแหน่ง/ตัวอักษรเดิม (sfui-9e AC-21 `:55-67` ยังผ่าน — ตาม Q-R73-4 (ก)); สถานะ/ปุ่มชำระ/ออกจากกลุ่ม/ข้อความคืนเงิน ไม่เปลี่ยน; กฎ 63 ไม่เปลี่ยน
+
+### Acceptance criteria (r73 — GB-N11)
+- AC-586 (GB-N11, กฎ 64 a) integration `integration-tests/http/group-buy-store-memberships.spec.ts` (ต่อ): ทุกแถวมี `order.items` ยาว 1, `Object.keys(item).sort()` = `["id","quantity","thumbnail","title"]`,
+  `title` = ชื่อสินค้าของ variant แคมเปญ, `quantity` = `units`; สินค้าที่ตั้ง `thumbnail` ก่อน join → `thumbnail` = URL นั้น (ไม่มี → `null`); test allow-list GB-22 (`:220-229`) เปลี่ยนเป็น
+  `[...เดิม, "items"]` (ล้มบน develop — ไม่มี `items`); test อื่นในไฟล์ผ่าน
+- AC-587 (GB-N11, กฎ 64 b–d) unit `lib/util/group-buy-orders.test.ts` (ต่อ): render `AccountGroupOrders` ที่ membership มี `order.items` 1 รายการ → ใน `group-order-card` มี `order-items-preview` + `item-title` = ชื่อ;
+  `order: null` หรือไม่มี `items` → ไม่มี `order-items-preview` และ `group-order-campaign` ยังอยู่ (ล้มบน develop); e2e `e2e/gb-n11-group-order-product.spec.ts`
+  (`evidenceTarget` `{ feature: "r73", taskId: "GB-N11" }`; สินค้าของ test เองที่มี `thumbnail` — ขยาย `stockedProduct` (`e2e/support/group-buy.ts:311`) ด้วย option `thumbnail` แล้ว `groupBuyOrder(request, false, handle)`):
+  `/th/account/orders` ที่ **390×844 และ 1280×800** → แถวของ order นั้นมี `item-title` = ชื่อสินค้า, `order-item-thumbnail` กว้าง = สูง = 64 (±0.5) มี `img`, 390 ไม่ล้นจอ (`scrollWidth ≤ innerWidth`);
+  ลบสินค้าใน `finally` (`deleteAllThenExpectOk`); e2e เดิมที่อ้าง `group-order-card`/`group-orders` ผ่าน (grep — อย่างน้อย `group-buy-account-orders`, `group-buy-ui-polish`, `gb-n10-paid-group-order-once`,
+  `sfui-9e-font`, `core-78-orders-page-cleanup`, `sfui-19-button-size`)
+
+### Non-functional
+ไม่มี request เพิ่ม (field เพิ่มใน `query.graph` เดิม — payload เพิ่ม ~4 field × ≤ 50 แถว ตาม `GROUP_BUY_MEMBERSHIPS_LIMIT`); route อ่านอย่างเดียว ไม่ต้องกันกดซ้ำ
+
+### Test plan (r73 — GB-N11)
+| ระดับ | AC |
+|---|---|
+| integration http | AC-586 |
+| unit (Vitest) | AC-587 (render) |
+| e2e prod build | AC-587 |
+
+qa (owner ขอภาพก่อน/หลัง): `docs/evidence/r73/GB-N11/` — `before-group-orders-390.png`, `before-group-orders-1280.png` (develop — แถวมีแต่ชื่อแคมเปญ), `after-group-orders-390.png`, `after-group-orders-1280.png`
+(ส่วน `group-orders` ของลูกค้าที่รอกลุ่ม/รอจ่าย) — ≤ 5 รูป, PNG ≤ 300KB; รัน `test:e2e:unit evidence-budget` ก่อน push
+
+### Tasks (r73 — GB-N11)
+| ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
+|----|------|------|------|----|---------|------|
+| GB-N11 | ☐ GB-8 คืน `order.items` (id/title/thumbnail/quantity) + แถวซื้อกลุ่มแสดงชื่อ/รูปสินค้าด้วย `OrderItemsPreview` (กฎ 64) | `backend/src/api/store/customers/me/group-buy/memberships/route.ts`, `integration-tests/http/group-buy-store-memberships.spec.ts`, `storefront/src/lib/util/group-buy-orders.ts` (+ test), `modules/group-buy/components/account-group-orders/index.tsx`, `e2e/support/group-buy.ts` (`stockedProduct` option), e2e ใหม่ | ~30 + ~170 test | AC-586–587 | PR เอกสาร r73 นี้, **CORE-N27** (`OrderItemsPreview`) | ✓ (390/1280 ก่อน/หลัง) |
+
+closure: แตะ backend + `src/lib/*` storefront → CI รัน `backend-tests` + pay-19 · × feature: ไม่แตะ · evidence `docs/evidence/r73/GB-N11/`
+
+### Open questions (r73 — GB-N11)
+- **Q-R73-4** (GB-N11) ชื่อแคมเปญ (`group-order-campaign`) ยังแสดงไหมเมื่อมีชื่อสินค้าแล้ว:
+  (ก) **[แนะนำ]** คงไว้เป็นหัวแถวเหมือนเดิม + ชื่อ/รูปสินค้าใต้หัว — ชื่อแคมเปญที่ร้านตั้ง (เช่น "ซื้อ 3 ลด 20%") บอกเงื่อนไขกลุ่ม; ไม่กระทบ e2e ตัวอักษรเดิม (sfui-9e) ·
+  (ข) แทนชื่อแคมเปญด้วยชื่อสินค้า — แถวสั้นลง 1 บรรทัด แต่เสียข้อมูลแคมเปญ และต้องแก้ sfui-9e/baseline testid `group-order-campaign` (spec 09 ข้อยกเว้น AC-5)
+  **owner ตอบ 2026-12-25 = (ก)** คงชื่อแคมเปญเป็นหัวแถว + ชื่อ/รูปสินค้าใต้หัว
+
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
   และต้นแบบ `GBT-*` ยังแก้ได้ (มีผลเฉพาะกลุ่มใหม่ — Q5): (ก) **[Recommended]** ตามนี้ — middleware กัน admin route (ADR-026 ทางเลือก 1) ~70 LOC;

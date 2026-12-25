@@ -50,3 +50,11 @@ E. **ไม่มี route: storefront เก็บ `client_secret` จาก re
 ## ภาคผนวก 2026-11-21 (รอบ 40 — GB-22, review #425 nit)
 route รายการ `GET /store/customers/me/group-buy/memberships` เพิ่ม `order.payment_status` ใน allow-list (spec 04 กฎข้อ 45b) เพื่อให้หน้า account แยก "จ่ายแล้วแต่ยังเป็น draft" ออกจาก "หมดเวลาชำระเงิน" —
 เป็นสถานะของ order ของผู้เรียกเอง (route รายตัวคืน field นี้อยู่แล้ว) ไม่ใช่ข้อมูลของ provider จึงอยู่ในขอบเขตของการตัดสินใจเดิม (ข้อ 3 ไม่คืน `data` ของ provider ยังคงเดิม); ไม่เปลี่ยนการตัดสินใจอื่น
+
+## ภาคผนวก 2026-12-25 (r73 — GB-N11) — สถานะ: accepted (owner อนุมัติ 2026-12-25)
+บริบท: owner ต้องการชื่อและรูปสินค้าในแถวคำสั่งซื้อแบบกลุ่มของหน้า account (spec 04 กฎข้อ 64) — route รายการไม่มี line item
+ทางเลือก: (1) **เพิ่ม `order.items` แบบ allow-list (`id`, `title`, `thumbnail`, `quantity`) ใน `query.graph` เดิมของ route รายการ** ·
+(2) storefront เรียก route รายตัวต่อแถว — N+1 (สูงสุด 50 request ต่อหน้า) ·
+(3) storefront อ่านสินค้าของแคมเปญผ่าน `/store/products` — ต้องเพิ่ม product/variant ของแคมเปญใน response อยู่ดี และได้ชื่อ/รูป**ปัจจุบัน**ไม่ใช่ snapshot ของ order (ต่างจากการ์ด order ปกติที่ใช้ line item)
+การตัดสินใจ (owner อนุมัติ 2026-12-25): (1) — เป็นข้อมูล order ของผู้เรียกเอง ซึ่ง route รายตัวคืนอยู่แล้ว (ข้อ 3 ไม่เปลี่ยน — ไม่คืนราคา/tax/metadata ของ line item ในรายการ); query เดียวต่อ request เท่าเดิม
+ผลที่ตามมา: + ไม่มี request เพิ่ม/N+1, ชื่อและรูปตรงกับ order; − payload ของรายการโตขึ้นเล็กน้อย (≤ 50 แถว) และ test allow-list ของ GB-22 ต้องปรับ

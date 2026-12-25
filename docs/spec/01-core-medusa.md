@@ -4398,7 +4398,8 @@ follow-up (ยังไม่มี task — ROADMAP "follow-up หลัง r71
 none
 
 ## Follow-up r73 — ผลทดสอบของ owner: ส่วนลด VAT, checkout ไม่มี JWT, สถานะ order, ลิงก์ /buy, เพดานจำนวน, เหตุผลการคืน (2026-12-25)
-Status: accepted (owner อนุมัติเรื่องจากผลทดสอบ 2026-12-25; Q-R73-1 = ก, Q-R73-2 = ก, Q-R73-3 = ก — owner 2026-12-25; แก้ตาม review #1067) · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 197 · AC-566–575, AC-581–583
+Status: accepted (owner อนุมัติเรื่องจากผลทดสอบ 2026-12-25; Q-R73-1 = ก, Q-R73-2 = ก, Q-R73-3 = ก — owner 2026-12-25; แก้ตาม review #1067) · ตรวจบน develop `c6176bdb` · ต่อจากกฎข้อ 197 · AC-566–575, AC-581–585, AC-588–589
+(เพิ่ม 2026-12-25: CORE-N27/N28 กฎ 207–208 ตรวจบน develop `9179c3e4`; AC-586–587 = spec 04 GB-N11 — session หลักยืนยัน 584–589 กับ feature)
 (AC-576 = spec 09, AC-577–578 = spec 06, AC-579–580 = spec 04; AC-515–519, 532–539 สงวน; 520–531 = feature — review #1067 ยืนยัน 566–580 ว่างทั้ง develop และ feature; 581–583 ว่างบน develop — session หลักยืนยันกับ feature)
 Goal (owner's words — ผ่าน session หลัก): "ส่วนลดแบบบาทหักเกิน 7%" · "เข้าหน้า checkout ตอนไม่มี JWT เจอ 404" · "คำสั่งซื้อที่ยกเลิกยังขึ้นยังไม่จัดเตรียม" · "หน้ารายการคำสั่งซื้อไม่แสดงสถานะ" ·
 "ลิงก์ /buy ที่ผิดตอบ text/plain และมี variant id" · "เพดานจำนวนตามสต็อก — จำกัดตามสต็อก" · "เหตุผลการคืนสินค้า — สร้างรายการเหตุผล + บังคับเลือก"
@@ -4438,10 +4439,13 @@ Out of scope: login แล้วแต่ไม่มี cart เปิด `/che
 | notice หน้าตะกร้า | ของเรา: `cartErrorNotice` (PAY-12) | extend allow-list |
 | สต็อกคงเหลือ | `GET /store/product-variants` + `inventory_quantity` (sales channel) | use as-is |
 | เหตุผลการคืน | Return reason ของ Order module + `createReturnReasonsWorkflow` + `GET /store/return-reasons` + Settings → Return Reasons ของ admin | use as-is (seed ผ่าน migration script) |
+| รูป/ชื่อสินค้าในการ์ด order (CORE-N27) | `items[].thumbnail`/`title` ของ `GET /store/orders` (มีใน response เดิม); shadcn `Item` (`ItemMedia variant="image"`, `ItemContent`) | use as-is — `shadcn add item` (ยังไม่มีใน `src/components/ui/`) + `Thumbnail` เดิมของเรา (placeholder + `next/image`) |
+| widget ข้อความ VAT ขึ้นบนสุด (CORE-N28) | layout configuration ของ zone (Settings module `getSystemDefaultLayoutConfiguration`/`setSystemDefaultLayoutConfiguration`; แอดมินปรับเองด้วย "Customize layout") — dashboard 2.23.1 ทิ้ง `.before` แล้ววาง widget ท้ายคอลัมน์หลัก | extend: migration script ตั้ง default layout แบบ PAY-10 (`order-refund-blocked-layout.ts`) |
 
 ### Data model / Workflows / API routes
 none ใหม่ — CORE-N18 เพิ่ม middleware ใน `src/api/admin/promotions/` (ไม่ใช่ route ใหม่) + migration script 1 ตัว; CORE-N25 ต่อ middleware เดียวกัน + script รายงาน 1 ตัว (ถ้า probe ยืนยัน);
-CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); CORE-N26 admin widget 1 ตัว
+CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); CORE-N26 admin widget 1 ตัว; CORE-N27 storefront component 1 ตัว (ไม่มี API ใหม่);
+CORE-N28 migration script 1 ตัว (Settings module ของ Medusa — layout configuration)
 
 ### Business rules (r73 — spec 01)
 198. (CORE-N18 — **แทนกฎข้อ 122 (a)(c) และ Q-C11 = ก** — owner Q-R73-1 = ก, Q-R73-2 = ก 2026-12-25; ADR-011 ภาคผนวก r73 accepted) promotion ที่สร้าง/แก้ผ่าน `POST /admin/promotions` และ
@@ -4516,6 +4520,33 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
      (b) หน้า list แสดงเสมอ; หน้า detail แสดงเมื่อ promotion เป็น fixed และ target ไม่ใช่ `shipping_methods` (อ่านจาก `data` ของ widget — ไม่มี request เพิ่ม); เมื่อกฎ 205 (b) ใช้ → หน้า detail ของ fixed ค่าส่ง
          แสดงข้อความของกฎ 205 แทน (key i18n แยก)
      (c) ไม่มีปุ่ม/ฟอร์ม (ไม่ต้องกันกดซ้ำ); ใช้ของ Medusa ตามลำดับ CLAUDE.md ข้อ 1 (ไม่มี component ของ dashboard ที่ตรงกว่า `Alert`)
+207. (CORE-N27 — owner 2026-12-25 "รูปสินค้าในการ์ดคำสั่งซื้อปกติใหญ่มาก") การ์ด `order-card` (`modules/account/components/order-card/index.tsx`) แสดงสินค้าเป็นแถวรูปเล็ก
+     — ที่พบบน `9179c3e4`: `:65-73` grid `grid-cols-2 small:grid-cols-4` + `Thumbnail size="full"` (`w-full aspect-[9/16]` — `thumbnail/index.tsx:36,41`) → 1 รูปสูงหลายร้อย px;
+     หน้าอื่นที่แสดงรูปสินค้าเล็กใช้กล่อง `w-16` (64px) + `Thumbnail size="square"` (`order/components/item/index.tsx:22-23`, cart preview `cart/components/item/index.tsx:128`); `globals.css` ไม่มี token ขนาดรูป → ใช้ spacing `size-16` ของ Tailwind (4rem = 64px):
+     (a) component ใหม่ `OrderItemsPreview` ที่ `src/modules/common/components/order-items-preview/index.tsx` (ผู้ใช้จริง 2 ที่: `order-card` + แถวซื้อกลุ่มของ GB-N11 กฎ 64 spec 04 — ไม่ใช่ abstraction ล่วงหน้า)
+         รับ `items: { id: string; title: string; thumbnail?: string | null; quantity: number }[]` และใช้ `orderPreview` เดิม (`lib/util/order-preview.ts` — สูงสุด 3 line, "+N" นับ line ที่ไม่แสดง; กฎ 43/AC-79 ไม่เปลี่ยน)
+     (b) container testid `order-items-preview` = `grid grid-cols-1 small:grid-cols-3 gap-3 my-4` (390 = 1 รายการต่อแถว, ≥1024 = 3 คอลัมน์ — การ์ดที่มี ≤ 3 line สูงแถวเดียวที่ 1280);
+         แต่ละรายการใช้ shadcn `Item` (เพิ่มด้วย `pnpm dlx shadcn@4.23.1 add item` — ไฟล์ `src/components/ui/item.tsx` ตรงตัวจาก CLI ห้ามแก้; CLI จะถามเขียนทับ `separator.tsx` ที่มีอยู่ → ตอบไม่เขียนทับ diff มีแค่ `item.tsx`; ADR-030) testid `order-item` บน `Item` (`size="sm"`, ปรับระยะด้วย className เช่น `p-0 gap-3 min-w-0`):
+         `ItemMedia variant="image"` testid `order-item-thumbnail` className `size-16 shrink-0` ห่อ `Thumbnail` เดิม `size="square"` (placeholder เดิมเมื่อไม่มีรูป);
+         `ItemContent` (`min-w-0 break-words`) มี `item-title` + "x" + `item-quantity` ด้วย element/class ข้อความเดิมของ `order-card/index.tsx:74-82` (ไม่ใช้ `ItemTitle` เพื่อคงตัวอักษร — ค่าที่คาดวัดจาก develop ตามข้อ (f))
+     (c) "+N รายการ" (`order-card-more-count` เดิม, ข้อความ "+ N" และ "รายการ" เดิม) เป็นบรรทัดข้อความใต้ grid (ไม่ใช่ cell สูงเท่ารูป)
+     (d) `Thumbnail` (`modules/products/components/thumbnail` — ของเรา ไม่ใช่ `components/ui/`) เพิ่ม prop `sizes?: string` (ไม่ส่ง = ค่าเดิม `:63` — ผู้ใช้อื่นไม่เปลี่ยน); `OrderItemsPreview` ส่ง `sizes="64px"`;
+         `alt` คง "" (ชื่อสินค้าอยู่ข้างรูป)
+     (e) ส่วนอื่นของการ์ดคงเดิม: เลข order + ป้าย "ซื้อกลุ่ม" (กฎ 63d spec 04) + badge สถานะ (กฎ 200c), วันที่/ยอด/"N ชิ้น", `order-details-link`; testid เดิม (`order-item`, `item-title`, `item-quantity`, `order-card-more-count`)
+         และข้อความไทยใน `e2e/support/sfui-baseline.json` ยังพบใน `src/**` (AC-5) — ไม่แก้ baseline
+     (f) ค่าที่ต้องคง (CLAUDE.md บทเรียน UI): builder วัด `getComputedStyle` ของ `item-title`/`item-quantity` (font-size/line-height/font-weight) และ `order-display-id`/`order-created-at` บน build ของ develop ฐาน
+         แล้ว assert ค่าเดิมใน e2e (sfui-9d-font `:113-124` assert ของหัวการ์ดอยู่แล้ว)
+208. (CORE-N28 — owner 2026-12-25; ต่อกฎ 206) widget `promotion-tax-inclusive-note` (CORE-N26 #1080) ขึ้น**บนสุด**ของคอลัมน์หลักทั้งหน้า list และ detail ของ promotion
+     — ที่พบใน `@medusajs/dashboard` 2.23.1: `promotion-list-*.mjs:356-363` `LayoutComposer` `widgetsZonePrefix: "promotion.list"` (entry `PromotionListTable`),
+     `promotion-detail-*.mjs:487-495` `widgetsZonePrefix: "promotion.details"` (entry แรก `PromotionGeneralSection`); suffix `.before` ถูกทิ้ง → widget ต่อท้ายคอลัมน์หลัก (ใต้ตาราง/section สุดท้าย) แบบเดียวกับ PAY-10 (spec 06 กฎข้อ 12):
+     (a) migration script ใหม่ `src/migration-scripts/promotion-tax-inclusive-note-layout.ts` ตามแบบ `order-refund-blocked-layout.ts`: ต่อ zone `promotion.list` และ `promotion.details`
+         อ่าน `settings.getSystemDefaultLayoutConfiguration(zone)` → ใส่ `widget:<id>` = `{ order: -1 }` แล้ว `setSystemDefaultLayoutConfiguration(zone, { widgets })` โดยเก็บ entry อื่นที่มีอยู่ทั้งหมด;
+         `<id>` = `id` ใน `defineWidgetConfig` ของ `src/admin/widgets/promotion-tax-inclusive-note.tsx` บน #1080 (builder ตรวจชื่อจริง — คาดว่า `promotion-tax-inclusive-note`) และต้องเป็น string literal (admin-vite-plugin อ่านเฉพาะ literal)
+     (b) **ไม่เขียนทับ**: zone ที่ default layout มี key `widget:<id>` อยู่แล้ว (แอดมิน/รอบก่อนกำหนดไว้ — ซ่อน/ย้าย) → ข้าม zone นั้น; layout ส่วนตัวของแอดมิน (user layout) ไม่แตะ; รันซ้ำ = ไม่เปลี่ยนอะไร (idempotent)
+         และ log `info` เฉพาะ zone ที่ตั้งจริง
+     (c) helper pure ใช้ร่วม: generalize `withRefundBlockedWidgetFirst` (`src/lib/order-refund-blocked-layout.ts`) เป็น `withWidgetFirst(widgets, key)` (ผู้ใช้ 2 ที่ — PAY-10 + CORE-N28) โดย export เดิมยังทำงานเท่าเดิม
+         (unit `src/admin/lib/__tests__/order-refund-blocked.unit.spec.ts` ผ่านโดยไม่แก้ค่าที่คาด) — หรือคง helper เดิมแล้วเพิ่มตัวใหม่ถ้า generalize เกิน ~20 LOC (ระบุใน PR)
+     (d) widget/ข้อความ/เงื่อนไขแสดงของกฎ 206 ไม่เปลี่ยน; ไม่เพิ่ม feature flag/route
 
 ### Acceptance criteria (r73 — spec 01)
 - ☑ AC-566 (CORE-N18, กฎ 198 a/b) integration `integration-tests/http/core-n18-promotion-fixed-tax-inclusive.spec.ts` (fixture ของ `core-64-promotion-tax-inclusive.spec.ts` — สินค้า ฿1,070, seed): (1) `POST /admin/promotions` fixed items/each ฿100
@@ -4560,15 +4591,40 @@ CORE-N23 migration script 1 ตัว (ใช้ workflow ของ Medusa); COR
   `line-email-request.spec.ts` — CLAUDE.md) มี `id` ของตัว fixed และไม่มี code; ไม่มี fixed ค่าส่ง → ไม่มี log warn; unit คู่มือ (AC-163 c) ตรวจว่ามีหัวข้อส่วนลดค่าส่ง
 - AC-583 (CORE-N26, กฎ 206) admin e2e `e2e/core-n26-promotion-tax-note.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า `/app/promotions` มี `promotion-tax-inclusive-note` ข้อความ `en` ตามกฎ 206a;
   หน้า detail ของ fixed items → มี; ของ percentage → ไม่มี (`toHaveCount(0)`); unit i18n: key ของ widget มีทั้ง `en`/`th` และ `th` มีอักษรไทย (ตามรูปแบบ unit i18n เดิมของ ADR-031)
+- AC-584 (CORE-N27, กฎ 207 a–d) unit `src/core-n27-order-items-preview.test.ts` (render ของจริง ไม่ mock `Item`/`Thumbnail`): `OrderItemsPreview` ของ 4 line → `order-item` 3 ตัว + `order-card-more-count` = 1;
+  3 line → ไม่มี `order-card-more-count`; ทุก `order-item-thumbnail` มี class `size-16` และ `img` มี `sizes="64px"`; line ไม่มี thumbnail → placeholder (ไม่มี `img`);
+  render `OrderCard` → มี `order-items-preview` และ**ไม่มี** `aspect-[9/16]` ใน HTML ของการ์ด (ล้มบน develop); `Thumbnail` ที่ไม่ส่ง `sizes` → `sizes` เดิม; `order-preview.test.ts` (AC-79) และ `gb-n10-order-card-group-buy.test.ts` ผ่านโดยไม่แก้
+- AC-585 (CORE-N27, กฎ 207 b, e, f) e2e `e2e/core-n27-order-card-thumbnail.spec.ts` (`evidenceTarget` `{ feature: "r73", taskId: "CORE-N27" }`): สร้างสินค้าที่มี `thumbnail`
+  (URL ที่ `next.config.js` `remotePatterns` อนุญาต) ผ่าน admin API + order ปกติด้วยสินค้านั้น 1 ใบ และ order ด้วยสินค้า seed (ไม่มี thumbnail) 1 ใบ (helper เดิม) → `/th/account/orders` ที่ **390×844 และ 1280×800**:
+  (1) ทุก `order-item-thumbnail` `getBoundingClientRect` กว้าง = สูง = 64 (±0.5) (ล้มบน develop — ไม่มี testid / กว้าง ≥ 150);
+  (2) ความสูงของ `order-item` ≤ 96px; การ์ดของสินค้าที่มีรูปมี `img` ใน `order-item-thumbnail`, ของ seed มี placeholder;
+  (3) `item-title` = ชื่อสินค้า, `order-card-status` และ `order-display-id` ยังแสดง; 390: `document.documentElement.scrollWidth ≤ innerWidth`;
+  (4) font ของ `item-title`/`item-quantity` = ค่าที่วัดบน develop (กฎ 207f — เขียนค่าคงที่ในไฟล์ test พร้อม comment ที่มา);
+  e2e เดิมที่อ้าง `order-card` ผ่าน (grep — อย่างน้อย `core-store`, `sfui-9d-font`, `core-n20-order-list-status`, `gb-n10-paid-group-order-once`, `core-68-orders-pagination`, `core-78-orders-page-cleanup`,
+  `core-108-pagination-chip`, `sfui-19c-search-pagination`, `thai-ui-cart-order`, `pay-29-promptpay-session-expired`, `group-buy-account-orders` (`:212-217` อ้าง `order-card`/`order-card-group-buy`)); `sfui-baseline.unit.spec.ts` (AC-5) ผ่าน
+- AC-588 (CORE-N28, กฎ 208 a–c) integration `integration-tests/http/core-n28-promotion-note-layout.spec.ts` (`TEST_TYPE=integration:http`, Settings module จริง):
+  (1) ไม่มี default layout → รัน default export ของ script → `getSystemDefaultLayoutConfiguration("promotion.list")` และ `("promotion.details")` มี `widget:<id>` `{ order: -1 }` (ล้มบน develop — ไม่มี script);
+  (2) default layout ของ `promotion.details` มี entry อื่น (`core:PromotionGeneralSection` `{ order: 2 }`, `widget:x` `{ hidden: true }`) → entry เดิมคงอยู่ครบ + มี `widget:<id>`;
+  (3) zone ที่มี `widget:<id>` `{ hidden: true }` อยู่แล้ว → หลังรัน**ยังเป็น** `{ hidden: true }` (ไม่ทับ); (4) รันซ้ำ → configuration ไม่เปลี่ยน (เทียบ deep equal) และไม่มี log `info` ครั้งที่สอง
+  (ดัก log ที่ `Transport.prototype.log` ของ winston แบบ `line-email-request.spec.ts`); unit helper `withWidgetFirst` (ไฟล์ unit เดิมของ PAY-10 หรือไฟล์ใหม่) ครอบ undefined / มี entry อื่น / มี key แล้ว → `null`;
+  unit เดิม `order-refund-blocked.unit.spec.ts` ผ่านโดยไม่แก้ค่าที่คาด
+- AC-589 (CORE-N28, กฎ 208 a, d) admin e2e — ต่อไฟล์ `e2e/core-n26-promotion-tax-note.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040; CI รัน `db:migrate` ก่อน e2e จึงมี default layout แล้ว):
+  หน้า `/app/promotions`: `promotion-tax-inclusive-note` อยู่**ก่อน**ตาราง — `boundingBox().y` ของ note < `y` ของ container ตาราง (`getByRole("table")` ภายใน `main` — container แคบที่สุดที่หาได้, ข้อยกเว้น 4 ADR-018)
+  และ `toBeInViewport()` ทันทีหลังโหลด (ไม่ scroll); หน้า detail ของ fixed items: note `y` < `y` ของ heading ของ section แรก (`PromotionGeneralSection` — role `heading` ชื่อ = code ของ promotion ภายใน `main`)
+  และ `toBeInViewport()`; ล้มบน develop + #1080 (note อยู่ใต้ตาราง/section สุดท้าย); assert ของ AC-583 เดิมผ่าน
 
 ### Test plan (r73 — spec 01)
 | ระดับ | AC |
 |---|---|
-| integration (`TEST_TYPE=integration:http`) | AC-566, 567, 574, 581, 582 |
-| unit (Vitest / Playwright unit) | AC-569, 571, 572, 575, 583 (i18n) |
-| e2e prod build | AC-568, 570, 571, 573, 575, 583 (admin) |
+| integration (`TEST_TYPE=integration:http`) | AC-566, 567, 574, 581, 582, 588 |
+| unit (Vitest / Playwright unit / jest backend) | AC-569, 571, 572, 575, 583 (i18n), 584, 588 (helper) |
+| e2e prod build | AC-568, 570, 571, 573, 575, 583 (admin), 585, 589 (admin) |
 
 qa: CORE-N19 (redirect + login), CORE-N20 (badge 390/1280), CORE-N21 (notice), CORE-N22 (PDP/cart 390/1280), CORE-N24 (ฟอร์มคืน), CORE-N26 (admin list/detail) · evidence `docs/evidence/r73/<TASK>/`
+- **CORE-N27 (owner ขอภาพก่อน/หลัง)**: qa เก็บ 4 ภาพใน `docs/evidence/r73/CORE-N27/` — `before-orders-390.png`, `before-orders-1280.png` (build ของ develop ก่อน merge — ลูกค้า/ข้อมูลชุดเดียวกับ AC-585),
+  `after-orders-390.png`, `after-orders-1280.png` (branch ของ PR) — ภาพเต็มหน้า `/th/account/orders` ส่วนรายการ (≤ 5 รูป, PNG ≤ 300KB; รัน `test:e2e:unit evidence-budget` ก่อน push);
+  `REPORT.md` ใส่ความสูงของ `order-card` แรกก่อน/หลังที่ 1280 และ 390 (ตัวเลขจาก `boundingBox`)
+- **CORE-N28**: qa เก็บ `after-promotion-list-1280.png` + `after-promotion-detail-1280.png` (note อยู่บนสุด) และ `before-*` จาก develop + #1080 ถ้าทำได้ — admin `lng=en` ไม่ดึงข้อมูลลูกค้า
 
 ### Tasks (r73 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
@@ -4582,8 +4638,11 @@ qa: CORE-N19 (redirect + login), CORE-N20 (badge 390/1280), CORE-N21 (notice), C
 | CORE-N22 | ☑ เพดานจำนวนตามสต็อก PDP + `/cart` + notice (กฎ 202) | `lib/util/{inventory,cart-quantity-options,pending-add-to-cart}.ts`, `products/components/product-actions/index.tsx`, `cart/components/item/index.tsx`, `app/[countryCode]/(main)/cart/page.tsx` (หรือ template), `lib/data/` (อ่านสต็อก), unit + e2e ใหม่ | ~120 + ~200 test | AC-572–573 | PR เอกสาร r73 | ✓ |
 | CORE-N23 | ☑ migration script return reason ไทย 5 รายการ (กฎ 203) | ใหม่ `src/migration-scripts/return-reasons-th.ts`, integration ใหม่ | ~40 + ~80 test | AC-574 | PR เอกสาร r73 | — |
 | CORE-N24 | ☑ ฟอร์มคืนบังคับเลือกเหตุผล (schema เดียว client/server) (กฎ 204) | `lib/forms/return-request.ts` (+ `return-request.test.ts`), `lib/data/returns.ts`, `returns/components/return-request-form/index.tsx`, unit ใหม่ + `src/sfui-26h-return-form.test.tsx`, `src/sfui-25b-returns.test.ts`, `e2e/sfui-25b-*.spec.ts` + e2e ที่กด `return-submit-button` | ~60 + ~150 test | AC-575 | PR เอกสาร r73, **CORE-N23** (CI DB มี reason แล้ว — e2e เดิมต้องเลือกเหตุผล) | ✓ |
+| CORE-N27 | ☐ การ์ด order: รูปสินค้าแบบ thumbnail 64px ด้วย `OrderItemsPreview` (shadcn `Item`) — คง "+N"/ชื่อ/badge (กฎ 207) | ใหม่ `src/components/ui/item.tsx` (shadcn CLI), ใหม่ `modules/common/components/order-items-preview/index.tsx`, `account/components/order-card/index.tsx`, `products/components/thumbnail/index.tsx` (prop `sizes`), unit + e2e ใหม่ | ~70 (+ item.tsx จาก CLI) + ~170 test | AC-584–585 | PR เอกสาร r73 นี้ (CORE-N20, GB-N10 merge แล้ว) | ✓ (390/1280 ก่อน/หลัง) |
+| CORE-N28 | ☐ migration script ตั้ง default layout ของ `promotion.list`/`promotion.details` ให้ widget VAT ขึ้นบนสุด ไม่ทับ layout ที่ตั้งไว้ (กฎ 208) | ใหม่ `src/migration-scripts/promotion-tax-inclusive-note-layout.ts`, `src/lib/order-refund-blocked-layout.ts` (generalize) หรือ lib ใหม่, unit + integration ใหม่, `e2e/core-n26-promotion-tax-note.spec.ts` | ~40 + ~140 test | AC-588–589 | PR เอกสาร r73 นี้, **CORE-N26 (#1080)** (id ของ widget + ไฟล์ e2e) | ✓ (admin) |
 
-ขนาน: CORE-N18 ∥ N19 ∥ N20 ∥ N21 ∥ N22 ∥ N23 · CORE-N24 หลัง CORE-N23 · CORE-N25, CORE-N26 หลัง CORE-N18 (N25 ∥ N26 ได้ — ถ้า N25 ใช้ 205b ให้ N26 เพิ่มข้อความค่าส่งตามหลัง) · GB-N10 (spec 04) หลัง CORE-N20 (`order-card/index.tsx` ร่วม) ·
+ขนาน: CORE-N18 ∥ N19 ∥ N20 ∥ N21 ∥ N22 ∥ N23 · CORE-N24 หลัง CORE-N23 · CORE-N27 ∥ CORE-N28; GB-N11 (spec 04) หลัง CORE-N27 (ใช้ `OrderItemsPreview`) · CORE-N28 หลัง CORE-N26 ·
+CORE-N28 migration script ใหม่อีก 1 ตัว (รันตอน deploy ถัดไป) · closure: CORE-N27 → `src/modules/*` storefront (pay-19 ถ้าตรง closure), CORE-N28 → `backend-tests` + admin e2e · CORE-N25, CORE-N26 หลัง CORE-N18 (N25 ∥ N26 ได้ — ถ้า N25 ใช้ 205b ให้ N26 เพิ่มข้อความค่าส่งตามหลัง) · GB-N10 (spec 04) หลัง CORE-N20 (`order-card/index.tsx` ร่วม) ·
 **ไฟล์ร่วม `e2e/support/sfui-baseline.json`: CORE-N21 × PAY-N11 (spec 06)** — แนะนำ CORE-N21 ก่อน แล้ว PAY-N11 sync develop เก็บทั้งสองฝั่ง ·
 ไฟล์ใกล้กัน: CORE-N21 × CORE-N22 ไม่ชน (`cart-error.ts` vs `cart/components/item`) แต่ทั้งคู่แตะหน้า `/cart` → ตัวหลังรัน e2e ที่อ้าง `cart-error-notice`/`product-select-button` · CORE-N22 × CORE-105/CORE-N4/N6/N10 (`cart/components/item`) —
 คง `disabled` ระหว่างอัปเดต, ลิงก์ `sign-in-again-link` · closure `refund_email`: CORE-N19/N21/N22 (`modules/cart/*`, `checkout`, `src/lib/*`), CORE-N20/N24 (`src/lib/*`) → CI รัน pay-19; CORE-N18/N23/N25/N26 backend →
