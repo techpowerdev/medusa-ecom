@@ -1,0 +1,48 @@
+# CORE-N21 — ผล test (spec 01 กฎข้อ 201, AC-571) บน origin/develop a96a60d0
+# ลิงก์ /buy ที่ใช้ไม่ได้ → 303 ไป /<cc>/cart?error=buy_* (ไม่มี cc → /cart?error=…) + cart-error-notice ภาษาไทยที่ไม่มีรหัสภายใน
+
+## Red (ก่อนแก้โค้ด)
+$ npx vitest run src/core-n21-buy-errors.test.ts
+  Tests  9 failed | 1 passed (10)
+  - route ตอบ 400/404 text/plain แทน 303 → location ไม่ตรง
+  - cartErrorNotice("buy_*") = null (ยังไม่มีใน allow-list)
+  - login ที่กลับจาก /buy ได้ error "ไม่พบสินค้า: variant_01NOTEXIST" (มี variant id)
+
+## Green (หลังแก้)
+$ npx vitest run src/core-n21-buy-errors.test.ts src/buy-route-thai.test.ts src/lib/util/cart-error.test.ts
+  Test Files  3 passed (3) · Tests  26 passed (26)
+$ pnpm --filter storefront test:unit
+  Test Files  238 passed (238) · Tests  3349 passed (3349)
+$ pnpm --filter storefront test:e2e:unit           (รวม sfui-baseline.unit.spec.ts — AC-5 หลังแทนข้อความ 4 ค่า กฎ 201d)
+  426 passed
+$ pnpm lint && pnpm typecheck                      → ผ่าน (exit 0)
+$ pnpm --filter storefront build                   → ผ่าน (prod build, backend :9104, storefront :8104)
+
+## e2e (prod build ในเครื่อง)
+$ npx playwright test --project=chromium e2e/core-n21-buy-link-error.spec.ts (รวมกับ spec ด้านล่าง, 4 worker)
+  ✓ AC-571: ลูกค้า login เปิด /buy ที่ใช้ไม่ได้ → /th/cart?error=buy_* พร้อม notice ภาษาไทย
+    - /buy/variant_01NOTEXIST:1 → 303 (ไม่ใช่ text/plain) → /th/cart?error=buy_not_found, notice ไทยไม่มี "variant_"
+    - /buy/abc → /th/cart?error=buy_invalid_link, notice ไทยไม่มี "{"
+$ npx playwright test --project=chromium --workers=1 e2e/core-14-buy-login.spec.ts e2e/pay-18-cart-error-notice-clear.spec.ts \
+    e2e/sfui-21e-action-errors.spec.ts e2e/pay-12-cart-error-notice.spec.ts     (spec ที่อ้าง /buy หรือ cart-error-notice)
+  11 passed (1.7m)
+- รอบแรกที่รัน 4 worker พร้อมกันบน backend `medusa develop` มี 4 test หมดเวลา (30s — เครื่องโหลดสูง ไม่เกี่ยวกับ diff) รันซ้ำ workers=1 ผ่านครบ
+- e2e "ล้มบน develop": develop ตอบ /buy/variant_01NOTEXIST:1 เป็น 404 text/plain "ไม่พบสินค้า: variant_01NOTEXIST" → toHaveURL(/th/cart?error=buy_not_found) ล้ม (ไม่ได้ build develop แยกในเครื่อง)
+
+## แก้ตาม qa #1069 D1 (กฎ 201c): login/สมัครที่กลับจาก /buy ที่ใช้ไม่ได้ → redirect /<cc>/cart?error=<code>
+# เดิม continueAfterAuth คืน state error หลังตั้ง session แล้ว → หน้า render dashboard ไม่เห็นข้อความ และ URL ค้าง return_to ที่มี variant id
+### Red
+$ npx vitest run src/core-n21-buy-errors.test.ts
+  Tests  3 failed | 10 passed (13)   (login/signup ได้ state error แทน REDIRECT /th/cart?error=buy_not_found; ประเทศผิดแทน REDIRECT /cart?error=buy_region)
+$ npx playwright test --project=chromium --workers=1 e2e/core-n21-buy-link-error.spec.ts   (build ที่ใช้ customer.ts ของ head เดิม c575e906)
+  1 failed | 1 passed   (x-action-redirect ว่าง — action ไม่ redirect)
+### Green
+$ npx vitest run src/core-n21-buy-errors.test.ts src/buy-route-thai.test.ts src/core-103-login-return-to.test.ts src/core-104-add-to-cart-return.test.ts
+  Tests  36 passed (36)
+$ pnpm --filter storefront test:unit       → Test Files 238 passed · Tests 3352 passed
+$ pnpm --filter storefront test:e2e:unit   → 426 passed
+$ pnpm lint && pnpm typecheck              → ผ่าน (exit 0)
+$ npx playwright test --project=chromium --workers=1 e2e/core-n21-buy-link-error.spec.ts e2e/core-14-buy-login.spec.ts e2e/core-103-login-return-to.spec.ts
+  20 passed
+$ npx playwright test --project=chromium --workers=1 e2e/pay-12-cart-error-notice.spec.ts e2e/pay-18-cart-error-notice-clear.spec.ts e2e/sfui-21e-action-errors.spec.ts
+  8 passed

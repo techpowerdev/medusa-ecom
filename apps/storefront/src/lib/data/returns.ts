@@ -1,8 +1,8 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { formDataToObject, type FieldErrorMap } from "@lib/forms/form-data"
-import { returnRequestSchema } from "@lib/forms/return-request"
+import { formDataToObject, toFieldErrors, type FieldErrorMap } from "@lib/forms/form-data"
+import { RETURN_ITEMS_FIELD, returnRequestSchema } from "@lib/forms/return-request"
 import {
   buildReturnRequest,
   isReturnNotStockedError,
@@ -64,7 +64,7 @@ const retrieveReturnOptionId = async (cartId: string | undefined) => {
 
 // CORE-20d (กฎข้อ 66e): ส่งล้ม → คืนค่าที่เลือก (quantity:*/reason:*) ให้ฟอร์มแสดงค่าเดิม (React 19 reset ฟอร์มหลัง action)
 // CORE-71 (กฎข้อ 129): contactStore = ลองใหม่ไม่ช่วย ฟอร์มแสดงลิงก์ติดต่อร้านแทนข้อความ error
-// SFUI-26h (spec 09 กฎ 98): `fieldErrors` ตามรูปแบบของ useActionForm — ฟอร์มนี้ไม่มี error ของช่องเดียว (กฎ 94) จึงไม่ตั้ง
+// SFUI-26h (spec 09 กฎ 98): `fieldErrors` ตามรูปแบบของ useActionForm — CORE-N24 (spec 01 กฎ 204b): error ของ `reason:<id>`
 export type ReturnRequestState = {
   success: boolean
   error: string | null
@@ -87,9 +87,13 @@ export async function requestReturn(
   const orderId = String(formData.get("order_id") ?? "")
   const values = selectedValues(formData)
   // SFUI-26h (spec 09 กฎ 96b, 102e): schema เดียวกับฟอร์ม ก่อนเรียก Medusa — ไม่เลือกสักชิ้น = error ระดับฟอร์ม (`return-error`)
-  const parsed = returnRequestSchema.safeParse(formDataToObject(formData))
+  // CORE-N24 (spec 01 กฎ 204b): reason ชุดเดียวกับหน้า (`listReturnReasons` no-store) — ไม่เลือก/ไม่อยู่ในรายการ = fieldErrors ของ `reason:<id>`
+  const reasonIds = (await listReturnReasons()).map((reason) => reason.id)
+  const parsed = returnRequestSchema({ reasonIds }).safeParse(formDataToObject(formData))
   if (!parsed.success) {
-    return { success: false, error: parsed.error.issues[0].message, values }
+    const formIssue = parsed.error.issues.find((issue) => issue.path.join(".") === RETURN_ITEMS_FIELD)
+    if (formIssue) return { success: false, error: formIssue.message, values }
+    return { success: false, error: null, fieldErrors: toFieldErrors(parsed.error), values }
   }
   const order = await retrieveOrder(orderId).catch(() => null)
   if (!order) {

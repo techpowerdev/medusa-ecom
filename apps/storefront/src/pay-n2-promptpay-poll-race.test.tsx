@@ -116,18 +116,27 @@ describe("AC-486: PromptPayPaymentButton — session หลุดระหว่
   // PAY-N4 (กฎข้อ 42): QR แสดง → PI ชำระแล้ว → เลยกำหนดเวลา QR → expire() ตั้งแค่ awaitingOrder (completeFallback = false)
   // PI สร้างก่อน 7 วินาที → deadline อยู่ระหว่าง tick ตรวจซ้ำ (ทุก 15 วินาที) — การตรวจซ้ำไม่เห็น PI ที่ชำระแล้วก่อน expire()
   const showAwaitingOrderViaExpire = async () => {
+    const created = Math.floor(Date.now() / 1000) - 7
+    const deadline = created * 1000 + QR_LIFETIME_MS
+    // deadline ไม่ตรงกับ tick ของ poll (ทุก 3 วินาที) — call จาก expire() เท่านั้นที่เกิดตอน/หลัง deadline
+    expect((deadline - Date.now()) % PROMPTPAY_POLL_MS).not.toBe(0)
     confirmPromptPayPayment.mockResolvedValueOnce({
       paymentIntent: {
         status: "requires_action",
-        created: Math.floor(Date.now() / 1000) - 7,
+        created,
         next_action: { promptpay_display_qr_code: { image_url_png: "https://example.test/qr.png" } },
       },
     })
     await showQr()
     await advance(QR_LIFETIME_MS - 10_000)
     expect(byTestId("promptpay-qr")).not.toBeNull()
-    retrievePaymentIntent.mockResolvedValue({ paymentIntent: { status: "succeeded" } })
-    await advance(5_000)
+    // PAY-N11 (กฎข้อ 50g): tick ของ poll อ่าน PI ทุก tick แล้ว → PI ชำระแล้วเฉพาะ call ของ expire() (ตอน/หลัง deadline) ให้ AC-506 ยังพิสูจน์ทาง expire()
+    retrievePaymentIntent.mockImplementation(async () => ({
+      paymentIntent: { status: Date.now() >= deadline ? "succeeded" : "requires_action" },
+    }))
+    // ทีละวินาที (act จบ = React render) — กัน tick ถัดไปของ poll อ่าน `latest` ของ render ก่อน expire() ใน act เดียวกัน
+    // (เบราว์เซอร์จริง render ก่อน tick ถัดไปเสมอ)
+    for (let i = 0; i < 5; i++) await advance(1_000)
     expect(byTestId("promptpay-qr")).toBeNull()
     expect(byTestId("promptpay-awaiting-order")).not.toBeNull()
     expect(placeOrder).not.toHaveBeenCalled()

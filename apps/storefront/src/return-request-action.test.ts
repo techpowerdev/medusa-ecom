@@ -122,7 +122,8 @@ describe("requestReturn ตรวจ schema ก่อนเรียก Medusa (
     medusaFetch.mockReset()
   })
 
-  it("ทุกแถวจำนวน 0 → error ระดับฟอร์มข้อความเดิม + ค่าที่เลือก ไม่มี fieldErrors และไม่เรียก Medusa", async () => {
+  it("ทุกแถวจำนวน 0 → error ระดับฟอร์มข้อความเดิม + ค่าที่เลือก ไม่มี fieldErrors และไม่เรียก Medusa (อ่านแค่ return reason — CORE-N24)", async () => {
+    fetchMock.mockResolvedValue({ return_reasons: [{ id: "rr_damaged" }] })
     const { requestReturn } = await import("@lib/data/returns")
     const form = new FormData()
     form.set("order_id", "order_1")
@@ -135,7 +136,72 @@ describe("requestReturn ตรวจ schema ก่อนเรียก Medusa (
       values: { "quantity:L1": "0", "reason:L1": "rr_damaged" },
     })
     expect(retrieveOrder).not.toHaveBeenCalled()
-    expect(fetchMock).not.toHaveBeenCalled()
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/store/return-reasons"])
     expect(medusaFetch).not.toHaveBeenCalled()
+  })
+})
+
+// CORE-N24 (spec 01 กฎข้อ 204b, AC-575): server อ่าน `listReturnReasons()` (no-store) แล้วใช้ schema เดียวกับฟอร์ม
+describe("requestReturn บังคับเหตุผลการคืน (CORE-N24)", () => {
+  const REASON_MESSAGE = "กรุณาเลือกเหตุผลการคืน"
+  const withReasons = (ids: string[] | Error) =>
+    fetchMock.mockReset().mockImplementation(async (url: string, init: { cache?: string }) => {
+      if (url === "/store/return-reasons") {
+        expect(init.cache).toBe("no-store")
+        if (ids instanceof Error) throw ids
+        return { return_reasons: ids.map((id) => ({ id, value: id, label: id })) }
+      }
+      if (url.startsWith("/store/regions/")) return { region: { id: "reg_1", metadata: {} } }
+      if (url === "/store/shipping-options") return { shipping_options: [{ id: "so_return" }] }
+      throw new Error(`unexpected ${url}`)
+    })
+  const send = async (reason: string | null) => {
+    const { requestReturn } = await import("@lib/data/returns")
+    const form = new FormData()
+    form.set("order_id", "order_1")
+    form.set("quantity:L1", "1")
+    if (reason !== null) form.set("reason:L1", reason)
+    form.set("quantity:L2", "0")
+    return requestReturn({ success: false, error: null }, form)
+  }
+
+  beforeEach(() => {
+    retrieveOrder.mockReset().mockResolvedValue(ORDER)
+    medusaFetch.mockReset().mockResolvedValue({})
+  })
+
+  it("ไม่เลือกเหตุผล → fieldErrors ของ reason:<id> ไม่มี error ระดับฟอร์ม และไม่ส่งไป Medusa", async () => {
+    withReasons(["rr_damaged"])
+    const result = await send("")
+    expect(result).toEqual({
+      success: false,
+      error: null,
+      fieldErrors: { "reason:L1": REASON_MESSAGE },
+      values: { "quantity:L1": "1", "reason:L1": "", "quantity:L2": "0" },
+    })
+    expect(retrieveOrder).not.toHaveBeenCalled()
+    expect(medusaFetch).not.toHaveBeenCalled()
+  })
+
+  it("reason id ที่ไม่อยู่ในรายการ → error เดียวกัน ไม่ส่งไป Medusa", async () => {
+    withReasons(["rr_damaged"])
+    const result = await send("rr_deleted")
+    expect(result.fieldErrors).toEqual({ "reason:L1": REASON_MESSAGE })
+    expect(medusaFetch).not.toHaveBeenCalled()
+  })
+
+  it("reason ที่อยู่ในรายการ → ส่งไป Medusa พร้อม reason_id", async () => {
+    withReasons(["rr_damaged"])
+    const result = await send("rr_damaged")
+    expect(result).toEqual({ success: true, error: null })
+    expect(medusaFetch).toHaveBeenCalledTimes(1)
+    expect(JSON.stringify(medusaFetch.mock.calls[0][1])).toContain("rr_damaged")
+  })
+
+  it("ร้านไม่มี reason / อ่านไม่ได้ → ไม่บังคับ (พฤติกรรมเดิม — กฎ 204c)", async () => {
+    withReasons([])
+    expect((await send(null)).success).toBe(true)
+    withReasons(new Error("down"))
+    expect((await send(null)).success).toBe(true)
   })
 })

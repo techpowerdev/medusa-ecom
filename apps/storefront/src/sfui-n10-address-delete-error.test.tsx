@@ -114,7 +114,15 @@ describe("AC-540 (2) (SFUI-N10, กฎ 124b): EditAddress — ลบล้มแ
 
   const button = () => container.querySelector<HTMLButtonElement>('[data-testid="address-delete-button"]')!
   const error = () => container.querySelector<HTMLElement>('[data-testid="address-delete-error"]')
-  const click = () => act(async () => button().click())
+  // SFUI-N17 (กฎ 131d): กดลบ → ยืนยันใน AlertDialog; ลบเริ่มใน onCloseAutoFocus (FocusScope ของ Radix — setTimeout 0)
+  const settle = () => act(async () => {
+    for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0))
+  })
+  const click = async () => {
+    await act(async () => button().click())
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-testid="address-delete-confirm"]')!.click())
+    await settle()
+  }
 
   const expectSettledWith = (message: string) => {
     expect(button().hasAttribute("aria-busy")).toBe(false)

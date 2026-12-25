@@ -1,0 +1,58 @@
+# CORE-N22 (spec 01 กฎข้อ 202, AC-572–573) — ผล test (2026-12-25, ฐาน origin/develop a96a60d0)
+
+## 1) Red ก่อนแก้ (vitest src/core-n22-stock-cap.test.ts — ยังไม่มี stockCap/pdpQuantityOptions/listVariantStockCaps)
+Tests  15 failed | 3 passed (18) — ล้มเพราะ stockCap ไม่ใช่ function / pdpQuantityOptions ไม่มี / cartQuantityOptions ไม่รับ cap / ไม่พบ @lib/data/variant-stock
+(3 ตัวที่ผ่านตอน red = กรณี cap null ของ cartQuantityOptions ที่ตรงกับพฤติกรรมเดิม)
+
+## 2) Green — unit ใหม่ (pnpm --filter storefront exec vitest run src/core-n22-stock-cap.test.ts)
+✓ src/core-n22-stock-cap.test.ts > stockCap (กฎ 202a) > managed, no backorder, 3 1ms
+✓ src/core-n22-stock-cap.test.ts > stockCap (กฎ 202a) > managed, backorder 0ms
+✓ src/core-n22-stock-cap.test.ts > stockCap (กฎ 202a) > unmanaged 0ms
+✓ src/core-n22-stock-cap.test.ts > stockCap (กฎ 202a) > managed, -2 0ms
+✓ src/core-n22-stock-cap.test.ts > stockCap (กฎ 202a) > managed, ไม่มี inventory_quantity 0ms
+✓ src/core-n22-stock-cap.test.ts > stockCap (กฎ 202a) > ไม่มี variant → null 0ms
+✓ src/core-n22-stock-cap.test.ts > cartQuantityOptions(quantity, cap) (กฎ 202c) > cartQuantityOptions(2, 3) 0ms
+✓ src/core-n22-stock-cap.test.ts > cartQuantityOptions(quantity, cap) (กฎ 202c) > cartQuantityOptions(5, 3) 0ms
+✓ src/core-n22-stock-cap.test.ts > cartQuantityOptions(quantity, cap) (กฎ 202c) > cartQuantityOptions(1, null) 0ms
+✓ src/core-n22-stock-cap.test.ts > cartQuantityOptions(quantity, cap) (กฎ 202c) > cartQuantityOptions(12, null) 0ms
+✓ src/core-n22-stock-cap.test.ts > cartQuantityOptions(quantity, cap) (กฎ 202c) > cartQuantityOptions(3, 20) 0ms
+✓ src/core-n22-stock-cap.test.ts > cartQuantityOptions(quantity, cap) (กฎ 202c) > cartQuantityOptions(2, 0) 0ms
+✓ src/core-n22-stock-cap.test.ts > stockNotice(quantity, cap) (กฎ 202d) > เกินสต็อกที่เหลือ ≥ 1 → บอกจำนวนที่เหลือเป็นไทย 0ms
+✓ src/core-n22-stock-cap.test.ts > stockNotice(quantity, cap) (กฎ 202d) > สต็อก 0 → สินค้าหมด 0ms
+✓ src/core-n22-stock-cap.test.ts > stockNotice(quantity, cap) (กฎ 202d) > ไม่เกิน/ไม่จำกัด (2, 3) → null 0ms
+✓ src/core-n22-stock-cap.test.ts > stockNotice(quantity, cap) (กฎ 202d) > ไม่เกิน/ไม่จำกัด (3, 3) → null 0ms
+✓ src/core-n22-stock-cap.test.ts > stockNotice(quantity, cap) (กฎ 202d) > ไม่เกิน/ไม่จำกัด (5, null) → null 0ms
+✓ src/core-n22-stock-cap.test.ts > pdpQuantityOptions(cap) (กฎ 202b) > pdpQuantityOptions(3) 0ms
+✓ src/core-n22-stock-cap.test.ts > pdpQuantityOptions(cap) (กฎ 202b) > pdpQuantityOptions(null) 0ms
+✓ src/core-n22-stock-cap.test.ts > pdpQuantityOptions(cap) (กฎ 202b) > pdpQuantityOptions(25) 0ms
+✓ src/core-n22-stock-cap.test.ts > listVariantStockCaps (กฎ 202c, e) > ยิง /store/product-variants ครั้งเดียวด้วย id ทุกตัว + fields ของสต็อก, ไม่ cache แล้วคืน cap ต่อ variant 2ms
+✓ src/core-n22-stock-cap.test.ts > listVariantStockCaps (กฎ 202c, e) > อ่านล้ม → {} (cap null ทุก line — พฤติกรรมเดิม) 0ms
+✓ src/core-n22-stock-cap.test.ts > listVariantStockCaps (กฎ 202c, e) > ไม่มี variant → ไม่ยิง request 0ms
+Tests  23 passed (23)
+
+## 3) unit ชุดเต็มของ storefront (vitest run)
+Test Files  238 passed (238) · Tests  3363 passed (3363)
+
+## 4) static e2e (playwright --project=unit)
+426 passed
+
+## 5) e2e (prod build ในเครื่อง backend :9107 / storefront :8107, chromium, workers 2) — ทุก spec ที่อ้าง product-select-button / product-quantity-select / cart-error-notice
+25 ไฟล์: 76 passed, 10 skipped (pay-27 ×9, pay-30 ×1 — ต้องใช้ Stripe test key จริง รอ CI), 0 failed
+spec ที่ task นี้เพิ่ม/แก้:
+✓   9 [chromium] › e2e/core-24-pdp-quantity.spec.ts:34:5 › AC-94: (JS) เลือก 3 ใน product-quantity-select แล้วกดเพิ่มลง cart → cart มี line qty 3
+✓  12 [chromium] › e2e/core-24-pdp-quantity.spec.ts:72:7 › ปิด JavaScript › AC-94: (no-JS, ไม่ล็อกอิน) submit (ไม่เลือกจำนวน) และ login → cart มี qty 1
+✓  14 [chromium] › e2e/core-24-pdp-quantity.spec.ts:107:5 › qa D-1: (JS) เลือกจำนวนเกิน stock → add-to-cart-error ภาษาไทย ปุ่มและตัวเลือกจำนวนใช้ต่อได้
+✓  27 [chromium] › e2e/core-48-cart-insufficient-stock.spec.ts:70:7 › AC-143: 1280×800 แก้จำนวนเกิน stock → ข้อความไทยว่าสินค้าไม่พอ, จำนวนคงเดิม แล้วแก้ได้
+✓  29 [chromium] › e2e/core-48-cart-insufficient-stock.spec.ts:70:7 › AC-143: 375×812 แก้จำนวนเกิน stock → ข้อความไทยว่าสินค้าไม่พอ, จำนวนคงเดิม แล้วแก้ได้
+✓  28 [chromium] › e2e/core-n22-stock-cap.spec.ts:27:5 › AC-573: สต็อก 3 → PDP/cart มีตัวเลือก 3; สต็อกลดเหลือ 1/0 → notice ไทย, 0 = select disabled และลบได้
+✓  75 [chromium] › e2e/sfui-21d-alert.spec.ts:197:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว
+✓  77 [chromium] › e2e/sfui-21e-action-errors.spec.ts:45:5 › AC-71 (2): PDP เลือกจำนวนเกิน stock แล้วกดเพิ่ม (แนว core-24 qa D-1) → add-to-cart-error เป็น Alert
+
+หมายเหตุ: e2e AC-573 เขียนหลัง unit (red ของ AC-573 บน develop = PDP_QUANTITY_OPTIONS 1..10 คงที่ → count 10 ≠ 3)
+core-24 qa D-1, core-48 AC-143, sfui-21d AC-70 (3) 390, sfui-21e AC-71 (2) เดิมเลือกจำนวนเกินสต็อกตรงๆ ซึ่งไม่มีตัวเลือกแล้วตามกฎ 202 →
+ปรับให้เปิดหน้าตอนสต็อกพอ แล้วลดสต็อกผ่าน admin API ก่อนเลือก/กดเพิ่ม (สต็อกถูกซื้อตัดหน้า) — backend ยังปฏิเสธและข้อความเดิมคงอยู่ (กฎ 202d)
+
+## 6) pnpm lint && pnpm typecheck
+lint: exit 0 (0 errors, warning เดิมของ develop — ไฟล์ที่แตะไม่มี warning ใหม่)
+typecheck: exit 0
+build: pnpm --filter storefront build exit 0
