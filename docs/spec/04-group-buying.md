@@ -1458,7 +1458,7 @@ closure: แตะ backend + `src/lib/*` storefront → CI รัน `backend-te
   **owner ตอบ 2026-12-25 = (ก)** คงชื่อแคมเปญเป็นหัวแถว + ชื่อ/รูปสินค้าใต้หัว
 
 ## Follow-up r74 — ราคาซื้อแบบกลุ่มบนการ์ดสินค้า (owner 2026-12-25)
-Status: draft (รอ owner อนุมัติ PR เอกสาร r74; owner ตอบ Q-R74-1 = ค, Q-R74-2 = ก, Q-R74-3 = ก แล้ว 2026-12-25; Q-R74-4 มีเงื่อนไข — ไม่ block) · ตรวจบน develop `a594972b` · ต่อจากกฎข้อ 64 → กฎ 65–68 · AC-592–601 (590–591 = spec 03 FS-N3, 602–603 = spec 03 FS-N4) · แก้ตามคำตัดสินที่สองของ owner 2026-12-25 (สิทธิ์แฟลชหมด → ป้ายกลุ่มได้)
+Status: draft (รอ owner อนุมัติ PR เอกสาร r74; owner ตอบ Q-R74-1 = ค, Q-R74-2 = ก, Q-R74-3 = ก แล้ว 2026-12-25; Q-R74-4 มีเงื่อนไข — ไม่ block) · ตรวจบน develop `a594972b` · ต่อจากกฎข้อ 64 → กฎ 65–68 · AC-592–601 (590–591 = spec 03 FS-N3, 602–603 = spec 03 FS-N4, 604–605 = spec 03 FS-N5) · แก้ตามคำตัดสินที่สองของ owner 2026-12-25 (สิทธิ์แฟลชหมด → ป้ายกลุ่มได้)
 Goal (owner's words): การ์ดสินค้าแสดงราคาซื้อแบบกลุ่มของสินค้าที่มีแคมเปญ group buy ที่ active — ตัวอย่าง ฿590 ลด 10% เป้าหมาย 5 คน:
 ป้ายมุมซ้ายบนของรูป ไอคอนกลุ่มคน + "ซื้อแบบกลุ่ม -10%" (จำนวนเงิน: "ซื้อแบบกลุ่ม -฿50") พื้น #FFC83D ตัวอักษร #221A1B บรรทัดเดียว · ราคา ฿531 ตัวหนาสีข้อความปกติ (ไม่ใช่สีแดง)
 ตามด้วย ฿590 ขีดฆ่าสีเทา · บรรทัดล่างตัวเล็กสีเทา "เมื่อครบ 5 คน" (people = คน, orders = คำสั่งซื้อ, units = ชิ้น) · ใช้กับ หมวดหมู่ คอลเลกชัน ค้นหา แถวสินค้าหน้าแรก
@@ -1487,7 +1487,7 @@ Out of scope: backend/API/วิธีคิดเงินจริง (กต�
 | แคมเปญ + ส่วนลด + pool ที่เปิด | ของเรา: GB-11 `/store/group-buy/campaigns/active` (ส่วนลดอ่านจากต้นแบบใน Promotion module — ADR-011) | use as-is — ไม่แก้ backend (กติกา 1) |
 | ราคาสินค้าบนการ์ด | Medusa `GET /store/products` `calculated_price` → `getProductPrice().cheapestPrice` (starter) · `/store`: search index `min_price` | use as-is (กติกา 5) |
 | ราคาหลังส่วนลดจริง | Promotion module ใน draft order ตอน join (กฎข้อ 5) | ไม่ใช้บนการ์ด — การ์ดคำนวณเพื่อแสดงผล (`groupDiscountedAmount` เดิม) |
-| สถานะแฟลชของการ์ด | ของเรา: FS-N3 + FS-N4 (spec 03 กฎ 55–56) | use as-is |
+| สถานะแฟลชของการ์ด | ของเรา: FS-N3 + FS-N4 + FS-N5 (spec 03 กฎ 55–57) | use as-is |
 | ป้าย/ไอคอน | shadcn `Badge` (มีแล้วใน `src/components/ui/`) + `lucide-react` `Users` | use as-is (ไม่แก้ไฟล์ `ui/` — spec 09 กฎ 2–3) |
 | สี #FFC83D / #221A1B | Tailwind v4 `@theme` | extend — token ใหม่ 2 ตัว |
 
@@ -1526,8 +1526,10 @@ Admin: none · Storefront: การ์ด `ProductPreview` ของ หมว�
         - ไม่มีนับถอยหลัง/ความคืบหน้า/ปุ่ม (กติกา 9); ไม่ใช้สีแดง/`text-destructive`/`text-primary` กับราคากลุ่ม; ข้อความไทยตรงในโค้ด (ADR-014)
     (e) `ProductPreview` prop ใหม่ `groupCampaigns?: ActiveGroupBuyCampaign[]` (แคมเปญของสินค้านั้น — ผู้เรียกเลือกจาก `groupCampaignsByProduct`) และ `flashReady?: boolean`
         (**ไม่ส่ง = `false`** → ไม่มีป้าย — fail-safe); ทาง server (PLP/search — หน้า dynamic): `flashAbsent = flashPriceAbsent({ ready: flashReady ?? false, prices: flashPrice ? { [id]: flashPrice } : {} }, id)`
-        (ห้ามใส่ key ที่ค่าเป็น `undefined` — `in` นับว่ามี; ผลเทียบเท่า `flashReady === true && !flashPrice` เพราะหลัง FS-N4 `flashPrice` ไม่มีค่า sold out แล้ว — spec 03 กฎ 56a) แล้วเรียก `cardGroupPrice` **ครั้งเดียวต่อการ์ด** ด้วย `Date.now()` ตอน render และส่งผลเดียวกันให้ป้าย/ราคา/เป้าหมาย; ไม่ส่ง `groupCampaigns` → การ์ดเหมือนเดิมทุกอย่าง
-    (f) หน้า: `PaginatedProducts` (หมวดหมู่ คอลเลกชัน และหน้า "ดูทั้งหมด" ของแคมเปญแฟลช — สินค้าในหน้านั้นมีราคาแฟลชจึงไม่มีป้ายตามข้อ b2 ยกเว้นเมื่อแคมเปญ sold out ซึ่งการ์ดเป็นราคาปกติและมีป้ายกลุ่มได้) และ `/search` เรียก `listActiveGroupBuyCampaigns()`
+        (ห้ามใส่ key ที่ค่าเป็น `undefined` — `in` นับว่ามี; **ห้ามแทน helper ด้วย `flashReady && !flashPrice`** เพราะ entry สิทธิ์หมด `{ sold_out: true, price }` มีค่าแต่นับว่าไม่มีราคาแฟลช — spec 03 กฎ 55b, 57a) แล้วเรียก `cardGroupPrice` **ครั้งเดียวต่อการ์ด** ด้วย `Date.now()` ตอน render และส่งผลเดียวกันให้ป้าย/ราคา/เป้าหมาย; ไม่ส่ง `groupCampaigns` → การ์ดเหมือนเดิมทุกอย่าง
+    (f) หน้า: `PaginatedProducts` (หมวดหมู่ คอลเลกชัน และหน้า "ดูทั้งหมด" ของแคมเปญแฟลช — **ข้อยกเว้น**: `PaginatedProducts` ที่ได้ prop `flashCampaignId` (หน้า "ดูทั้งหมด" — spec 03 กฎข้อ 57f) **ไม่เรียก `listActiveGroupBuyCampaigns`
+        และไม่ส่ง `groupCampaigns`** → ไม่มีป้ายกลุ่มเลยแม้สิทธิ์แฟลชหมด เพราะหน้านี้ยังโชว์ราคาแฟลช (แบบจาง) ห้ามคู่ป้ายกลุ่ม — กติกาข้อ 2 · Q-R74-5 owner 2026-12-25;
+        การ์ดแคมเปญแฟลชหน้าแรก (`flash-campaign-card`) ไม่ใช่ `ProductPreview` จึงไม่มีป้ายกลุ่มเช่นกัน) และ `/search` เรียก `listActiveGroupBuyCampaigns()`
         **ครั้งเดียวต่อ render** พร้อม `getCardFlashPrices` (`Promise.all`) — ห้ามดึงต่อการ์ด (กติกา 8); ล้ม → `[]` → การ์ดเดิม (กติกา 6);
         ทั้งสองหน้าส่งให้**ทุก** `ProductPreview`: `flashPrice={flash.prices[p.id]}` และ **`flashReady={flash.ready}`** ของ `CardFlashState` ที่ `getCardFlashPrices` คืน (spec 03 กฎ 55c) —
         API แฟลชล่มหรือล้มบางชุด (`ready = false`) → ไม่มีป้ายทุกการ์ดในหน้า
@@ -1540,7 +1542,8 @@ Admin: none · Storefront: การ์ด `ProductPreview` ของ หมว�
         ของรายการ testid ต้องการ (แบบ FS-44)
     (j) e2e เดิมที่อ่านราคาการ์ดของสินค้า seed ซึ่ง helper อื่นใส่แคมเปญกลุ่มไว้ (`t-shirt`) ต้องรองรับการ์ดแบบกลุ่ม — เลือกการ์ดที่ไม่มี `group-price-badge` หรือนับ `price` รวม `group-original-price`
         (แก้ test ไม่ใช่หน้า; **ไม่นับเป็น flaky**); รายการ: grep `product-wrapper` + `getByTestId("price")` ใน `e2e/` (อย่างน้อย `store-thb-price`, `sfui-5b-catalog`, `sfui-6-parity`)
-66. (GB-N13 — หน้า static: rail หน้าแรก + สินค้าที่เกี่ยวข้อง) ตัดสินทั้งราคาและป้าย**ฝั่ง client** (กติกา 3):
+66. (GB-N13 — หน้า static: rail หน้าแรก + สินค้าที่เกี่ยวข้อง) ตัดสินทั้งราคาและป้าย**ฝั่ง client** (กติกา 3) — **ไม่ครอบการ์ดแคมเปญแฟลชหน้าแรก** (`flash-campaign-products`
+    ห้ามมีป้ายกลุ่ม — spec 03 กฎข้อ 57g, Q-R74-5):
     (a) `page.tsx` หน้าแรกส่ง `groupCampaigns` ที่ดึงแล้ว (`:62-65`) → `FeaturedProducts` → `ProductRail` (ไม่ดึงใหม่ — กติกา 8); `RelatedProducts` เรียก `listActiveGroupBuyCampaigns()` ครั้งเดียวต่อหน้า
     (b) ทาง `liveFlash`: client component ใหม่ `LiveCardGroup` (ไฟล์ `card-group-price/live.tsx`, `"use client"`) **ห่อทั้งเนื้อการ์ด** (ใน `product-wrapper`): รับรูป (`Thumbnail` ที่ render
         จาก server) และชื่อเป็น slot/children, รับ `productId`, `groupCampaigns`, `cheapestPrice` และ fallback ราคาเดิม; อ่าน `useCardFlashReady()` + `useCardFlashPrice(productId)`
@@ -1585,19 +1588,21 @@ Admin: none · Storefront: การ์ด `ProductPreview` ของ หมว�
   `listActiveGroupBuyCampaigns` (แคมเปญของ P1) + ข้อมูลสินค้า: `getCardFlashPrices` → `{ ready: false, prices: {} }` → HTML **ไม่มี** `group-price-badge`; `{ ready: true, prices: {} }` → มี `group-price-badge`
   ของ P1; `{ ready: true, prices: { P1: <ราคาแฟลช> } }` → ไม่มีป้าย มี `flash-price`; **สิทธิ์แฟลชหมด** (`getCardFlashPrices` ของจริง, mock `getActiveFlashSalesForCards` `complete: true`
   ให้แคมเปญแฟลชของ P1 และ P2 `sold_out: true`; มีแคมเปญกลุ่มเฉพาะ P1) → P1 มี `group-price-badge` + `group-price` "฿531" ไม่มี `flash-price`; P2 มี `price` ไม่มี testid กลุ่มทั้ง 4
-  และไม่มี attribute `data-testid` ที่ขึ้นต้น `flash-`; ทั้งสองหน้าเรียก `listActiveGroupBuyCampaigns` 1 ครั้งต่อ render (spy) — **ล้มบน develop** ก่อน
+  และไม่มี attribute `data-testid` ที่ขึ้นต้น `flash-`; ทั้งสองหน้าเรียก `listActiveGroupBuyCampaigns` 1 ครั้งต่อ render (spy); **`PaginatedProducts` ที่มี `flashCampaignId`** (ข้อมูลสิทธิ์หมดเดียวกัน + แคมเปญกลุ่มของ P1)
+  → **ไม่เรียก** `listActiveGroupBuyCampaigns` (spy 0 ครั้ง), ไม่มี `group-price-badge`, P1 มี `flash-price` + `flash-campaign-item-quota-full` (กฎ 65f ข้อยกเว้น) — **ล้มบน develop** ก่อน
 - AC-594 (GB-N12, กฎ 65 d–h) e2e ใหม่ `apps/storefront/e2e/gb-n12-card-group-price.spec.ts` (`evidenceTarget` `{ feature: "r74", taskId: "GB-N12" }`; ข้อมูลของ test เอง ลบใน `afterAll`
   ด้วย `deleteAllThenExpectOk`: category + collection ใหม่ที่มี P1 ฿590 (team, percentage 10, people 5), P2 ฿590 (both, fixed 50 THB, units 3), P3 (pool ไม่มีกลุ่ม), P4 (แคมเปญกลุ่ม + แฟลช),
   P5 ฿590 (แฟลช `total_cap: 1` ขายครบด้วย `placeOrder` + แคมเปญกลุ่ม team percentage 10 people 5), P6 (แฟลช `total_cap: 1` ขายครบ ไม่มีแคมเปญกลุ่ม) — helper แฟลช/ขายครบของ `e2e/support/flash-sale.ts` แบบ AC-603;
   helper ใหม่ `groupCampaignFor(request, productId, opts)` ใน `e2e/support/group-buy.ts`): ที่ **390×844 และ 1280×800** หน้า `/th/categories/<handle>`, `/th/collections/<handle>` และ `/th/search?q=<ชื่อร่วม>` →
   P1 `group-price-badge` มีอักษรไทย + ตรง "-10%", `group-price` "฿531", `group-original-price` "฿590" (`text-decoration-line` มี `line-through`), `group-price-target` "เมื่อครบ 5 คน"; P2 "-฿50"/"฿540"/"เมื่อครบ 3 ชิ้น";
   P3 มี `price` ไม่มี `group-price-badge`; P4 มี `flash-price` ไม่มี `group-price-badge`; **P5 มี `group-price-badge` "-10%" + `group-price` "฿531" ไม่มี `flash-price`**;
-  **P6 มี `price` ไม่มี `group-price-badge` และ `locator('[data-testid^="flash-"]')` ภายในการ์ด = 0** (สิทธิ์แฟลชหมด → ราคาปกติไม่มีป้ายใดๆ); computed: ป้าย `background-color` `rgb(255, 200, 61)`, `color` `rgb(34, 26, 27)`; `group-price` `font-weight` ≥ 600 และ `color`
+  **P6 มี `price` ไม่มี `group-price-badge` และ `locator('[data-testid^="flash-"]')` ภายในการ์ด = 0** (สิทธิ์แฟลชหมด → ราคาปกติไม่มีป้ายใดๆ);
+  **หน้า "ดูทั้งหมด" `/th/flash-sales/<แคมเปญแฟลชของ P5>`** → การ์ด P5 มี `flash-price` + `flash-campaign-item-quota-full` และ `group-price-badge` = 0 (กฎ 65f ข้อยกเว้น); computed: ป้าย `background-color` `rgb(255, 200, 61)`, `color` `rgb(34, 26, 27)`; `group-price` `font-weight` ≥ 600 และ `color`
   เท่า element ทดสอบ `text-foreground` (≠ `text-destructive`); `group-original-price`/`group-price-target` `color` เท่า element ทดสอบ `text-muted-foreground`; ป้าย 1 บรรทัด (`getClientRects().length = 1`,
   สูง < 2 × `line-height`, `scrollWidth ≤ clientWidth`) และกล่องอยู่ในกล่องของรูป; กล่อง `product-wrapper` อยู่ในกล่อง `li` และ `scrollWidth ≤ innerWidth`; ที่ **320×640** (หน้า category) ป้ายของ P1, P2 ผ่านเงื่อนไข 1 บรรทัด/อยู่ในรูป
 - AC-595 (GB-N12, กฎ 65 i–j, spec 03 AC-591 ต่อ) e2e เดิมที่อ้างการ์ด (grep `product-wrapper`, `flash-price` ใน `e2e/`) ผ่าน: `flash-sale-fs13`, `flash-sale-fs14`, `flash-sale-fs15`,
   `flash-sale-fs16`, `flash-sale-fs19`, `flash-sale-storefront`, `fs-21-customer-limit`, `fs-23-pdp-cart-aware-limit`, `fs-33-pdp-regular-price`, `fs-43-flash-campaign-page`,
-  `fs-44-flash-campaign-card`, `fs-n2-store-action-error`, `fs-n3-related-flash`, `fs-n4-card-sold-out-regular-price` (FS-N4 ลบ `fs-41-*`/`core-109-*` แล้ว), `core-15-store-search-error`, `core-30-login-return`, `group-buy-home-campaigns`, `sfui-5b-catalog`, `sfui-6-parity`,
+  `fs-44-flash-campaign-card`, `fs-n2-store-action-error`, `fs-n3-related-flash`, `fs-n4-card-sold-out-regular-price` (FS-N4 ลบ `fs-41-*`/`core-109-*` แล้ว), `fs-n5-campaign-quota-full`, `core-15-store-search-error`, `core-30-login-return`, `group-buy-home-campaigns`, `sfui-5b-catalog`, `sfui-6-parity`,
   `sfui-9b-font`, `sfui-21e-action-errors`, `store-thb-price` (ปรับตามกฎ 65j) + static `sfui-21-consistency.unit` และรายการ testid (`sfui-baseline.json`) + unit
   `src/sfui-n9-search-page-parallel.test.ts` (ปรับ: mock `@lib/data/group-buy` เพิ่ม — `/search` เรียก `listActiveGroupBuyCampaigns` แล้ว) — รายการไฟล์ใน `docs/evidence/r74/GB-N12-tests.txt`
 - AC-596 (GB-N13, กฎ 66 b–c) unit Vitest ใหม่ `src/gb-n13-live-card-group-price.test.tsx` (render `CardFlashPricesProvider` + `ProductPreview` ทาง `liveFlash` ของจริง, action deferred): ก่อนข้อมูลแฟลชตอบ →
@@ -1656,13 +1661,14 @@ GB-N15 = `/store` — แต่ละหน้า 390 + 1280 (+ 320 ภาพป
 ### Tasks (r74)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| GB-N12 | ☐ ตัวคำนวณ `cardGroupPrice` + ป้าย/ราคา presentational + token สี + PLP (หมวดหมู่/คอลเลกชัน) และ `/search` (กฎ 65) | ใหม่ `src/lib/util/card-group-price.ts`, `src/lib/util/group-page.ts` (export `GROUP_TARGET_UNIT`), ใหม่ `src/modules/products/components/card-group-price/index.tsx`, `product-preview/index.tsx`, `src/styles/globals.css`, `store/templates/paginated-products.tsx`, `app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/gb-n12-card-group-price.test.ts`, `e2e/support/group-buy.ts` (`groupCampaignFor`), ใหม่ `e2e/gb-n12-card-group-price.spec.ts`, e2e เดิมตามกฎ 65j, `e2e/support/sfui-baseline.json`, `src/sfui-n9-search-page-parallel.test.ts` (mock `@lib/data/group-buy`) | ~150 + ~330 test (ถ้าวัด diff แล้วเกิน ~500 → ย้ายส่วน `/search` ของ e2e AC-594 ไปเป็น PR ต่อ (task ถัดไปตามเลข follow-up ว่าง) แล้วแจ้ง planner) | AC-592–595 | **FS-N4** (→ FS-N3) — ทางสิทธิ์หมดของการ์ดต้องไม่มีป้ายสิทธิ์หมด/entry sold out แล้ว | ✓ ก่อน/หลัง |
+| GB-N12 | ☐ ตัวคำนวณ `cardGroupPrice` + ป้าย/ราคา presentational + token สี + PLP (หมวดหมู่/คอลเลกชัน) และ `/search` (กฎ 65) | ใหม่ `src/lib/util/card-group-price.ts`, `src/lib/util/group-page.ts` (export `GROUP_TARGET_UNIT`), ใหม่ `src/modules/products/components/card-group-price/index.tsx`, `product-preview/index.tsx`, `src/styles/globals.css`, `store/templates/paginated-products.tsx`, `app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/gb-n12-card-group-price.test.ts`, `e2e/support/group-buy.ts` (`groupCampaignFor`), ใหม่ `e2e/gb-n12-card-group-price.spec.ts`, e2e เดิมตามกฎ 65j, `e2e/support/sfui-baseline.json`, `src/sfui-n9-search-page-parallel.test.ts` (mock `@lib/data/group-buy`) | ~150 + ~340 test (ถ้าวัด diff แล้วเกิน ~500 → ย้ายส่วน `/search` ของ e2e AC-594 ไปเป็น PR ต่อ (task ถัดไปตามเลข follow-up ว่าง) แล้วแจ้ง planner) | AC-592–595 | **FS-N5** (→ FS-N4 → FS-N3) — การ์ดสิทธิ์หมดไม่มีป้ายแล้ว (FS-N4) + prop `flashCampaignId` และ entry `{ sold_out: true, price }` (FS-N5) | ✓ ก่อน/หลัง |
 | GB-N13 | ☐ หน้า static: rail หน้าแรก + สินค้าที่เกี่ยวข้อง ตัดสินฝั่ง client (กฎ 66) | ใหม่ `card-group-price/live.tsx`, `product-preview/index.tsx`, `app/[countryCode]/(main)/page.tsx`, `home/components/featured-products/{index,product-rail/index}.tsx`, `products/components/related-products/index.tsx`, ใหม่ `src/gb-n13-live-card-group-price.test.tsx`, ใหม่ `e2e/gb-n13-static-card-group-price.spec.ts` | ~70 + ~235 test | AC-596–597 | GB-N12 | ✓ ก่อน/หลัง |
 | GB-N14 | ☐ การ์ดกลุ่มหน้าแรก: ซ่อนทั้งใบเมื่อสินค้ามีราคาแฟลชที่ยังซื้อได้/ข้อมูลแฟลชไม่พร้อม (สิทธิ์แฟลชหมด → แสดง) + ไม่มีหัวข้อเปล่า (กฎ 67, Q4, Q-R74-1 = ค + คำตัดสินที่สอง) | `home/components/campaigns/index.tsx` + client wrapper ใหม่ในโฟลเดอร์เดียวกัน (`group-campaign-card.tsx` ไม่แก้), ใหม่ `src/gb-n14-group-card-flash.test.tsx`, ใหม่ `e2e/gb-n14-group-card-flash.spec.ts` | ~60 + ~225 test | AC-598–599 | **FS-N3** (`ready`/`flashPriceAbsent`) — ไม่ใช้ตัวคำนวณราคาของ GB-N12; ทำขนานกับ FS-N4 ได้ (test สร้างสิทธิ์หมดจากข้อมูล action — ผลเท่ากันก่อน/หลัง FS-N4) | ✓ ก่อน/หลัง |
 | GB-N15 | ☐ หน้า `/store` (`StoreHits`) + สถานะ "ยืนยันไม่มีราคาแฟลช" ของชุด hit (กฎ 68 + spec 03 กฎ 55f) | `app/[countryCode]/(main)/store/page.tsx`, `store/templates/index.tsx`, `store/components/store-hits/index.tsx`, `lib/data/products.ts` (`listVariantIdsByProduct` ล้ม → null), ใหม่ `src/gb-n15-store-hits-group-price.test.tsx`, ใหม่ `e2e/gb-n15-store-card-group-price.spec.ts` | ~90 + ~265 test | AC-600–601 | GB-N12 | ✓ ก่อน/หลัง |
 
-ลำดับ: FS-N3 → (FS-N4 ∥ GB-N14) · FS-N4 → GB-N12 → (GB-N13 ∥ GB-N15) · ไฟล์ร่วม: `product-preview/index.tsx` FS-N4 (comment) → GB-N12 → GB-N13 ·
-`flash-sale/index.tsx` + `lib/util/flash-sale.ts` FS-N3 → FS-N4 เท่านั้น · test ของ GB ห้ามสร้าง literal `{ sold_out: true }` (type หายใน FS-N4) — สร้างสิทธิ์หมดจากข้อมูลแคมเปญ ·
+ลำดับ: FS-N3 → FS-N4 → FS-N5 → GB-N12 → (GB-N13 ∥ GB-N15) · GB-N14 หลัง FS-N3 ขนานกับ FS-N4/FS-N5 ได้ · ไฟล์ร่วม: `product-preview/index.tsx` + `paginated-products.tsx`
+FS-N4 (comment) → FS-N5 (`flashCampaignId`) → GB-N12 → GB-N13 · `flash-sale/index.tsx` + `lib/util/flash-sale.ts` FS-N3 → FS-N4 → FS-N5 เท่านั้น ·
+test ของ GB ห้ามสร้าง literal `{ sold_out: true }` (FS-N5 เพิ่ม `price` ใน entry) — สร้างสิทธิ์หมดจากข้อมูลแคมเปญ ·
 `app/[countryCode]/(main)/page.tsx` GB-N13 (ส่ง `groupCampaigns` ให้ rail) × GB-N14 (ไม่แตะ ถ้าต้องแตะ ตัวหลัง sync เก็บทั้งสองฝั่ง) ·
 `e2e/support/group-buy.ts` GB-N11 (r73 — `stockedProduct` option) × GB-N12 (`groupCampaignFor`) ตอน sync เก็บทั้งสองฝั่ง · `sfui-baseline.json` ตัวหลัง sync เก็บทุกฝั่ง ·
 ก่อน push ทุก task รัน e2e ทุก spec ที่อ้างหน้าที่แตะ (AC-595 + grep path ของหน้า) · closure: storefront เท่านั้น (ข้าม `backend-tests`); แตะ `src/lib/*` → pay-19 ตาม `classify-changes.sh` · × feature: ไม่แตะ
