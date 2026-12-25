@@ -141,7 +141,10 @@ describe("การ์ด PLP (กฎข้อ 38d → FS-N4 กฎข้อ 56)
   it("แคมเปญ sold_out → ราคาปกติ (fallback) ไม่มีป้ายสิทธิ์หมด", async () => {
     const { CardFlashView } = await import("@modules/products/components/flash-sale")
     const fallback = createElement("span", null, "฿1,000")
-    const html = renderToStaticMarkup(createElement(CardFlashView, { flash: { sold_out: true }, fallback }))
+    const html = renderToStaticMarkup(createElement(CardFlashView, {
+        flash: { sold_out: true, price: { variant_id: "v1", currency_code: "thb", original_price: 1000, flash_price: 800, campaign_id: "c1" } },
+        fallback,
+      }))
     expect(html).toBe(renderToStaticMarkup(fallback))
     expect(html).not.toContain(FLASH_CARD_SOLD_OUT_TEXT)
   })

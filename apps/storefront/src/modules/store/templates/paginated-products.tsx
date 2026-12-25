@@ -24,6 +24,7 @@ export default async function PaginatedProducts({
   productsIds,
   countryCode,
   optionValueIds,
+  flashCampaignId,
 }: {
   sortBy?: SortOptions
   page: number
@@ -32,6 +33,8 @@ export default async function PaginatedProducts({
   productsIds?: string[]
   countryCode: string
   optionValueIds?: OptionValueIds
+  /** FS-N5 (spec 03 กฎข้อ 57f): หน้า "ดูทั้งหมด" ของแคมเปญแฟลช — การ์ดแสดงราคาของแคมเปญนี้ (สิทธิ์หมด → จาง + "สิทธิ์หมดแล้ว") */
+  flashCampaignId?: string
 }) {
   const queryParams: PaginatedProductsParams = {
     limit: 12,
@@ -87,6 +90,7 @@ export default async function PaginatedProducts({
                 product={p}
                 region={region}
                 flashPrice={flash.prices[p.id]}
+                flashCampaignId={flashCampaignId}
               />
             </li>
           )

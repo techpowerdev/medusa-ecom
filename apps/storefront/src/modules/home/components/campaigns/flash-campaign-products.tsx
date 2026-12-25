@@ -1,13 +1,13 @@
 import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
-import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { CampaignCardFlashPrice } from "@modules/products/components/flash-sale"
 import PreviewPrice from "@modules/products/components/product-preview/price"
 import Thumbnail from "@modules/products/components/thumbnail"
+import FlashCampaignItem from "./flash-campaign-item"
 
 /**
  * FS-44 (spec 03 กฎข้อ 49b, f): แถวสินค้าของการ์ดแคมเปญ flash — ≤ 4 ชิ้นตามลำดับของ route, 2 คอลัมน์ (< small) / 4 คอลัมน์ (≥ small)
  * ราคา flash อ่านจาก `CardFlashPricesProvider` ของส่วนแคมเปญ (ฝั่ง client, no-store); ยังไม่ได้ข้อมูล/แคมเปญอื่น → ราคาปกติ
+ * FS-N5 (กฎข้อ 57c, i): สิทธิ์หมด → ราคาแฟลช + "สิทธิ์หมดแล้ว" และชิ้นจาง ตัดสินใน `FlashCampaignItem` (client) ต่อชิ้น
  */
 export default function FlashCampaignProducts({
   campaignId,
@@ -21,8 +21,13 @@ export default function FlashCampaignProducts({
       {products.map((product) => {
         const { cheapestPrice } = getProductPrice({ product })
         return (
-          <li key={product.id} className="min-w-0" data-testid="flash-campaign-product" data-product-id={product.id}>
-            <LocalizedClientLink href={`/products/${product.handle}`} className="group flex flex-col gap-y-2">
+          <FlashCampaignItem
+            key={product.id}
+            productId={product.id}
+            handle={product.handle}
+            title={product.title}
+            campaignId={campaignId}
+            thumbnail={
               <Thumbnail
                 thumbnail={product.thumbnail}
                 images={product.images}
@@ -30,18 +35,9 @@ export default function FlashCampaignProducts({
                 alt={product.title}
                 data-testid="flash-campaign-product-thumbnail"
               />
-              <span className="text-xs leading-5 font-normal break-words" data-testid="product-title">
-                {product.title}
-              </span>
-              <div className="flex flex-wrap items-baseline gap-x-2 text-sm leading-[1.4rem]">
-                <CampaignCardFlashPrice
-                  productId={product.id}
-                  campaignId={campaignId}
-                  fallback={cheapestPrice && <PreviewPrice price={cheapestPrice} />}
-                />
-              </div>
-            </LocalizedClientLink>
-          </li>
+            }
+            fallback={cheapestPrice && <PreviewPrice price={cheapestPrice} />}
+          />
         )
       })}
     </ul>

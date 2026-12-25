@@ -212,14 +212,14 @@ describe("cardFlashPrices (FS-14)", () => {
     expect(cardFlashPrices(null, { prod_x: ["var_1"] }, NOW)).toEqual({})
   })
 
-  // FS-16 (กฎข้อ 21c): การ์ดของสินค้าที่แคมเปญ sold out แสดงป้าย flash-card-sold-out + ราคาปกติ
-  it("แคมเปญ sold_out → { sold_out: true } (ไม่มีราคา flash)", () => {
+  // FS-16 → FS-N5 (กฎข้อ 57a): entry สิทธิ์หมดเก็บราคาแฟลช (การ์ดแคมเปญแสดงแบบจาง; การ์ดสินค้าที่อื่นราคาปกติ — FS-N4 กฎข้อ 56)
+  it("แคมเปญ sold_out → { sold_out: true, price } (ราคาแฟลชของแคมเปญที่หมด)", () => {
     const prices = cardFlashPrices(
       active(sale({ sold_out: true })),
       { prod_x: ["var_1"], prod_y: ["var_2"] },
       NOW
     )
-    expect(prices).toEqual({ prod_x: { sold_out: true } })
+    expect(prices).toEqual({ prod_x: { sold_out: true, price: active(sale({ sold_out: true })).variants[0] } })
   })
 
   it("มี variant ที่ยังขายราคา flash ได้ → ราคา flash ไม่ใช่ป้าย sold out", () => {

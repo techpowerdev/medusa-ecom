@@ -6,36 +6,40 @@ import {
   type CardFlash,
   type FlashSale,
   FLASH_CAMPAIGN_CARD_LIMIT,
-  FLASH_CARD_SOLD_OUT_TEXT,
   campaignCardPrice,
   orderByIds,
   showFlashViewAll,
 } from "@lib/util/flash-sale"
 
-// FS-44 (spec 03 กฎข้อ 49b–d, 52, AC-222): การ์ดแคมเปญ flash หน้าแรก — helper pure + โครงการ์ด (แถวสินค้า/ดูทั้งหมด/ป้าย sold out ระดับแคมเปญ)
+// FS-44 (spec 03 กฎข้อ 49b–d, AC-222): การ์ดแคมเปญ flash หน้าแรก — helper pure + โครงการ์ด (แถวสินค้า/ดูทั้งหมด)
+// FS-N5 (กฎข้อ 57b, d — AC-604 (5)): `campaignCardPrice` คืน `{ price, quotaFull }`; ไม่มีป้ายสิทธิ์หมดระดับแคมเปญ
 vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: vi.fn() } } }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useParams: () => ({ countryCode: "th" }) }))
 vi.mock("@lib/data/flash-sales", () => ({ getActiveFlashSales: vi.fn().mockResolvedValue(null), getProductFlash: vi.fn() }))
 
-const price = (campaign_id: string | null, flash_price: number | null = 800): CardFlash => ({
+const price = (campaign_id: string | null, flash_price: number | null = 800) => ({
   variant_id: "variant_1",
   currency_code: "thb",
   original_price: 1000,
   flash_price,
   campaign_id,
 })
+const soldOut = (campaign_id: string): CardFlash => ({ sold_out: true, price: price(campaign_id) })
 
 describe("campaignCardPrice (AC-222 a)", () => {
-  it("ราคา flash ของแคมเปญนี้ → คืนราคา", () => {
-    expect(campaignCardPrice(price("camp_1"), "camp_1")).toEqual(price("camp_1"))
+  it("ราคา flash ของแคมเปญนี้ → คืนราคา quotaFull false", () => {
+    expect(campaignCardPrice(price("camp_1"), "camp_1")).toEqual({ price: price("camp_1"), quotaFull: false })
+  })
+  it("สิทธิ์หมดของแคมเปญนี้ → ราคาแฟลช quotaFull true (FS-N5 กฎข้อ 57b); ของแคมเปญอื่น → null", () => {
+    expect(campaignCardPrice(soldOut("camp_1"), "camp_1")).toEqual({ price: price("camp_1"), quotaFull: true })
+    expect(campaignCardPrice(soldOut("camp_2"), "camp_1")).toBeNull()
   })
   it("แคมเปญอื่น → null (ราคาปกติ)", () => {
     expect(campaignCardPrice(price("camp_2"), "camp_1")).toBeNull()
   })
-  it("sold out / ไม่มีข้อมูล / ไม่มีราคา flash → null", () => {
-    expect(campaignCardPrice({ sold_out: true }, "camp_1")).toBeNull()
+  it("ไม่มีข้อมูล / ไม่มีราคา flash → null", () => {
     expect(campaignCardPrice(undefined, "camp_1")).toBeNull()
     expect(campaignCardPrice(null, "camp_1")).toBeNull()
     expect(campaignCardPrice(price("camp_1", null), "camp_1")).toBeNull()
@@ -89,7 +93,7 @@ const render = async (s: FlashSale, ids: string[], count: number) => {
 
 const occurrences = (html: string, needle: string) => html.split(needle).length - 1
 
-describe("FlashCampaignCard (กฎข้อ 49b, d, e, 52)", () => {
+describe("FlashCampaignCard (กฎข้อ 49b, d, e, 57d)", () => {
   it("5 ชิ้น → แถวสินค้า 4 ชิ้นตามลำดับ + ลิงก์ดูทั้งหมด + การ์ดเต็มแถว", async () => {
     const html = await render(sale(), ["p1", "p2", "p3", "p4"], 5)
     expect(html).toContain('data-testid="flash-campaign-products"')
@@ -115,11 +119,10 @@ describe("FlashCampaignCard (กฎข้อ 49b, d, e, 52)", () => {
     expect(html).toContain("เหลือ 3 ชิ้น")
   })
 
-  it("sold out → ป้าย flash-campaign-sold-out ข้อความเดียวกับการ์ดสินค้า สี muted (ไม่ใช่ destructive) ไม่มีป้ายต่อชิ้น", async () => {
-    const html = await render(sale({ sold_out: true }), ["p1"], 1)
-    expect(html).toMatch(new RegExp(`data-testid="flash-campaign-sold-out"[^>]*>${FLASH_CARD_SOLD_OUT_TEXT}<`))
-    expect(html).toContain("text-muted-foreground")
-    expect(html).not.toContain("text-destructive")
-    expect(html).not.toContain("flash-card-sold-out")
+  it("sold out → ไม่มีป้ายระดับแคมเปญ (FS-N5 กฎข้อ 57d) และไม่แสดง เหลือ N ชิ้น", async () => {
+    const html = await render(sale({ sold_out: true, remaining_units: 0 }), ["p1"], 1)
+    expect(html).not.toContain("flash-campaign-sold-out")
+    expect(html).not.toContain("เหลือ 0 ชิ้น")
+    expect(occurrences(html, 'data-testid="flash-campaign-product"')).toBe(1)
   })
 })
