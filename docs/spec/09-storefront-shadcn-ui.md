@@ -2429,9 +2429,45 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 | review #1122 | — | ☐ |
-| SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` | qa #1117 | — | ☐ |
-| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) | review #1106 | — | ☐ |
+| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 (กฎ 134, AC-695–697) | review #1122 | — | ☑ |
+| SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` (กฎ 132, AC-687) | qa #1117 | — | ☑ |
+| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) (กฎ 133, AC-688) | review #1106 | — | ☑ |
+
+### Business rules (follow-up หลัง r76 — spec 09)
+132. (SFUI-N19 — qa #1117) ชื่อคำเดียวยาวใน footer (ชื่อ collection/หมวดหมู่ที่ admin ตั้ง เช่นตัวเลขติดกันจากข้อมูล e2e) ต้องตัดบรรทัดในคอลัมน์ของตัวเอง:
+     `break-words` (`overflow-wrap: break-word`) ที่ grid คอลัมน์ลิงก์ของ `modules/layout/templates/footer/index.tsx` (track ของ `grid-cols-2`/`grid-cols-3` เป็น `minmax(0, 1fr)` อยู่แล้ว —
+     ล้นเพราะข้อความไม่ตัด ไม่ใช่ track ขยาย จึงไม่ต้อง `min-w-0`); ลิงก์ collection มี testid `footer-collection-link`; ข้อความสั้นไม่เปลี่ยนการแสดงผล (font/ระยะของ AC-21 คงเดิม)
+133. (SFUI-N20 — review #1106) AlertDialog ยกเลิกการเชื่อม LINE (`modules/line/components/line-link/index.tsx` — โปรไฟล์ร้านและ Profile ของ portal, spec 11 กฎ 18):
+     (a) ปุ่ม `line-unlink-cancel` ("ไม่ยกเลิก") เป็น `AlertDialogCancel` → เปิด dialog แล้ว focus อยู่ที่ปุ่มนี้ใน dialog (ค่าเริ่มที่ปลอดภัยของ `alertdialog` — Radix focus Cancel ตอนเปิด);
+         ยังปิดผ่าน `onOpenChange` เดิม (ระหว่างส่งปิดไม่ได้, `disabled` ระหว่างส่ง) — ปุ่มยืนยันคงเป็น `Button` `isLoading` (dialog ค้างระหว่างส่ง + error ใน dialog ตาม LINE-7)
+     (b) ปุ่มเปิด `line-unlink-button` ไม่ใช่ `AlertDialogTrigger` (dialog อยู่ท้ายส่วน) → `onCloseAutoFocus` ของ `AlertDialogContent` `preventDefault` แล้ว focus ปุ่มเปิด
+         (แบบ CORE-N33 — ไม่งั้น focus ตกที่ `body` เมื่อ focus เคยเข้า dialog); ไม่แก้ `src/components/ui/alert-dialog.tsx`; testid/ข้อความเดิมคงเดิม
+
+### Acceptance criteria (follow-up หลัง r76 — spec 09)
+- ☑ AC-687 (SFUI-N19, กฎ 132) e2e `e2e/sfui-n19-footer-long-collection.spec.ts`: สร้าง 4 collection ชื่อคำเดียว ≥ 30 ตัว (ตัวเลขติดกัน; > 3 = รายการ 2 คอลัมน์) → reload `/<cc>/shipping`
+  จน footer มี `footer-collection-link` ชื่อนั้น (Data Cache — FS-17) → ที่ 320 และ 390: `document.documentElement.scrollWidth` = `innerWidth`, ขอบขวาลิงก์ ≤ viewport และชื่อตัด > 1 บรรทัด (ล้มบน develop)
+- ☑ AC-688 (SFUI-N20, กฎ 133) unit render ของจริง `src/sfui-n20-line-unlink-dialog-focus.test.tsx` (actor customer + affiliate): เปิด → `document.activeElement` = `line-unlink-cancel` อยู่ใน `line-unlink-dialog`
+  (role `alertdialog`; ล้มบน develop); ไม่ยกเลิก/Esc → ปิด ไม่เรียก action focus = `line-unlink-button`; ยืนยันแล้วล้ม → dialog คงเปิด error ใน dialog focus ยังอยู่ใน dialog;
+  e2e `e2e/line-7-profile-link.spec.ts` ขั้นยกเลิกเชื่อม: คลิกปุ่ม → `line-unlink-cancel` focused → Escape → `line-unlink-button` focused → เปิดอีกครั้งแล้วยืนยันตามเดิม
+
+
+### Business rules (follow-up หลัง r76 — spec 09)
+134. (SFUI-N18 — review #1122) ปุ่มของ wrapper `src/components/button.tsx` ไม่ transition property ของ layout (padding/width/height/margin):
+     (a) wrapper ส่ง class `transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,box-shadow,opacity]` ผ่าน `cn` (tailwind-merge)
+         ทับ `transition-all` ของ `ui/button` (ห้ามแก้ `src/components/ui/button.tsx` — กฎ 2–3) — รายการ = สีชุดเดียวกับ `transition-colors` ของ Tailwind + `box-shadow` (ring ของ focus) + `opacity` (disabled);
+         duration/timing คงค่าเดิมของ Tailwind (150ms); `transition-*` ที่ผู้เรียกส่งใน `className` ยังชนะ (ลำดับของ `cn`) และใช้กับ `asChild` ด้วย (class ส่งให้ลูกผ่าน Slot)
+     (b) root cause: `has-[>svg]:px-3` ของ size default ทำให้ padding ระหว่าง loading (มี Spinner) = 12px แล้ว `transition-all` ค่อยๆ คืน 16px 150ms หลังจบ loading
+         (ปุ่มกว้างขึ้นแบบ animate และช่องที่ถูก flex หดขยายชั่วคราว — CORE-N37); หลังแก้ padding เปลี่ยนทันทีทั้งตอนเข้าและออก loading
+     (c) computed style อื่นของปุ่มทุกตัว (ขนาด, padding, สี, radius, ring, opacity, `transition-duration`) เท่า develop — ต่างแค่ `transition-property`; hover/focus ยังมี transition สี/ring
+
+### Acceptance criteria (follow-up หลัง r76 — spec 09)
+- ☑ AC-695 (SFUI-N18, กฎ 134a) unit `src/sfui-n18-button-transition.test.tsx`: ปุ่มปกติ/`isLoading`/`busy`/size sm + className/`asChild` ไม่มี class `transition-all` และมี class transition ของกฎ 134a
+  (ล้มบน develop); `transition-none` ของผู้เรียกชนะ; `src/components/button.test.tsx` "DOM เท่ากับ Button ของ shadcn" เทียบโดยรวม class transition นี้ (ต่างกันที่เดียว)
+- ☑ AC-696 (SFUI-N18, กฎ 134a–b) e2e `e2e/sfui-n18-button-loading-transition.spec.ts` (`sign-in-button` — login อีเมลสุ่ม, server action ถ่วง 600ms): computed `transition-property`
+  ไม่มี `all`/property ของ layout และมี color/background-color/border-color/box-shadow/opacity, `transition-duration` 0.15s; ระหว่าง loading → จบ ไม่มี `transitionrun` ของ padding/width/height
+  และ `padding-left` ทันทีที่ `aria-busy` หาย (MutationObserver ก่อน paint) = ค่าปกติ (ล้มบน develop: `transitionrun` ของ `padding-left`/`padding-right`)
+- ☑ AC-697 (SFUI-N18, กฎ 134c) e2e เดียวกัน: hover → `transitionrun` ของ `background-color`; focus ด้วยคีย์บอร์ด → `transitionrun` ของ `box-shadow`; computed style ของ `[data-slot=button]`
+  บน build จริง (/account, /store, /products/t-shirt, /cart ที่ 390/1280) เทียบ develop ต่างแค่ `transition-property`; e2e เดิมที่วัดปุ่ม (`sfui-19-button-size`, `sfui-26g`, `elementFromPoint` ADR-034 ฯลฯ) ผ่าน
 
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),

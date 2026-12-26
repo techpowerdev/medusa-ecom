@@ -12,6 +12,8 @@ const { data } = vi.hoisted(() => ({
   data: {
     campaign: null as unknown,
     memberships: null as unknown,
+    membershipCalls: 0,
+    customer: null as unknown,
     products: [] as unknown[] | Error,
     calls: [] as unknown[][],
   },
@@ -25,6 +27,8 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND")
   },
   useRouter: () => ({ push: vi.fn() }),
+  // GB-N33: CreateTeamButton ใช้ path ของหน้าเป็น return_to
+  usePathname: () => "/th/group-buy/gbc_1",
   useParams: () => ({ countryCode: "th" }),
 }))
 vi.mock("@lib/data/group-buy", () => ({
@@ -32,9 +36,13 @@ vi.mock("@lib/data/group-buy", () => ({
     data.calls.push(args)
     return data.campaign
   },
-  listGroupBuyMemberships: async () => data.memberships,
+  listGroupBuyMemberships: async () => {
+    data.membershipCalls++
+    return data.memberships
+  },
   createGroupBuyTeam: vi.fn(),
 }))
+vi.mock("@lib/data/customer", () => ({ retrieveCustomer: async () => data.customer }))
 vi.mock("@lib/data/products", () => ({
   listProducts: async () => {
     if (data.products instanceof Error) throw data.products
@@ -107,6 +115,9 @@ let root: Root
 beforeEach(() => {
   data.campaign = campaign([B, FULL, A])
   data.memberships = null
+  data.membershipCalls = 0
+  // login เป็นค่าเริ่มต้นของเคสเดิม (อ่าน membership); GB-N34 ทดสอบกรณีไม่ login แยก
+  data.customer = { id: "cus_1" }
   data.products = [product]
   data.calls = []
   vi.spyOn(Date, "now").mockReturnValue(NOW)
@@ -191,6 +202,25 @@ describe("GB-N23 หน้ารายการกลุ่ม (AC-619)", () => 
     await show()
     expect(rows().map((r) => r.getAttribute("data-join-state"))).toEqual(["joinable", "joinable", "full"])
     expect(q('[data-testid="group-list-in-other-group"]')).toHaveLength(0)
+  })
+
+  // GB-N34 (spec 04 กฎ 84, AC-679): ไม่ login → ไม่เรียก GB-8 (เดิมได้ 401 ทุกครั้ง) แบบหน้า `/g/` (GB-N26)
+  it("GB-N34: ไม่ login → ไม่เรียก listGroupBuyMemberships และไม่ซ่อนอะไร; login → เรียก 1 ครั้ง; retrieveCustomer ล้ม → ถือว่าไม่ login", async () => {
+    data.customer = null
+    data.memberships = { memberships: [membership("b")], count: 1 }
+    await show()
+    expect(data.membershipCalls).toBe(0)
+    expect(rows().map((r) => r.getAttribute("data-join-state"))).toEqual(["joinable", "joinable", "full"])
+
+    data.customer = { id: "cus_1" }
+    await show()
+    expect(data.membershipCalls).toBe(1)
+    expect(rows().map((r) => r.getAttribute("data-join-state"))).toContain("mine")
+
+    data.customer = Promise.reject(new Error("500"))
+    ;(data.customer as Promise<unknown>).catch(() => undefined)
+    await show()
+    expect(data.membershipCalls).toBe(1)
   })
 
   it("ไม่พบแคมเปญ → notFound", async () => {

@@ -1951,17 +1951,86 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☐ |
-| GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☐ |
-| GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☐ |
+| GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ (กฎ 81, AC-672–674) |
+| GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☑ (กฎ 82, AC-675–676) |
+| GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☑ (กฎ 83, AC-677–678) |
 | GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
 | GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
 | GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
-| GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม | builder #1116 | — | ☐ |
-| GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☐ |
+| GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม (กฎ 85, AC-691–692) | builder #1116 | — | ☑ |
+| GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☑ (กฎ 84, AC-679) |
 | GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
 | GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` | review #1100, #1105, #1089, #1116 | — | ☐ |
+| GB-N39 | หน้า `/g/` ของแคมเปญที่ไม่ live (admin ปิด/หมดเวลา) ยังแสดงนับถอยหลัง/ความคืบหน้าของกลุ่ม → แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า; sold_out ที่ยัง live คงเดิม (owner Q-GB-N39 2026-12-26 · ข้ามเลข GB-N38 — ดูหมายเหตุด้านบน) | review #1132–#1134 | GB-N27, GB-N28, GB-N29 | ☑ (กฎ 89, AC-693–694) |
+
+#### GB-N27 — `/g/` รู้ว่าแคมเปญจบแล้ว (กฎ 81, AC-672–674)
+81. (GB-N27 — **แก้กฎ 80b–c**) `GET /store/group-buy/groups/:token` (GB-11) เพิ่ม `campaign.live: boolean` = `isCampaignLive` ตัวเดียวกับ `campaigns/active` (กฎ 28c: status `active`
+    และ `starts_at` null หรือ ≤ now และ `ends_at` > now) — ไม่ส่ง status ดิบของ admin; `campaigns/active` คง allow-list เดิม (live เสมอ — ไม่เพิ่ม key) · storefront:
+    (a) `groupCampaignLive` = `live !== false` และเงื่อนไขวันที่เดิม (ไม่มี `live` — backend เก่า → วันที่อย่างเดียว) → `group-other-groups-link` ไม่แสดงเมื่อ admin ตั้ง `ended` ก่อน `ends_at`
+    (b) กลุ่ม `open` ยังไม่หมดเวลา, แคมเปญเริ่มแล้ว แต่ไม่ live → ไม่มีฟอร์ม join (`GroupJoin` ยัง mount แบบ `joinable=false` ตาม qa #238 D2) และแสดง `group-join-unavailable`
+        `data-reason="campaign_ended"` ข้อความ "แคมเปญนี้สิ้นสุดแล้ว" — **มาก่อน**สถานะของกฎ 80b ทุกตัว (รวม `mine` — backend ปฏิเสธทุกคน 400 `not_allowed` ตามกฎ 10);
+        แคมเปญยังไม่เริ่ม → พฤติกรรมเดิมของกฎ 49 (`group-starts-at`) ไม่ขึ้นข้อความนี้
+- ☑ AC-672 (กฎ 81) integration `group-buy-public.spec.ts`: กลุ่ม pool ของแคมเปญ live → `campaign.live: true`; admin ตั้ง `ended` (ends_at ยังไม่ถึง) → `false`, `group.status` = `open`,
+  response ไม่มี status ของแคมเปญ, แคมเปญไม่อยู่ใน `campaigns/active`; ชุด key ของ campaign ใน view = allow-list ของ AC-614 + `live` (AC-46, AC-615 ปรับ)
+- ☑ AC-673 (กฎ 81) (ส่วน `campaign_ended` แก้โดย GB-N39 กฎ 89 → `group-campaign-ended`) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N27): `live: false` → `group-join-unavailable[data-reason="campaign_ended"]` ข้อความไทย ไม่มีฟอร์ม/ลิงก์กลุ่มอื่น;
+  ชนะ `sold_out`/`full`/`mine`; กลุ่ม failed + `live: false` → ไม่มีลิงก์; `live: true` → พฤติกรรมเดิม; ยังไม่เริ่ม → `group-starts-at` ไม่มีข้อความนี้
+- ☑ AC-674 (กฎ 81) (ส่วน `campaign_ended` แก้โดย GB-N39 กฎ 89 → `group-campaign-ended`) e2e ใหม่ `e2e/gb-n27-group-campaign-ended.spec.ts` ที่ 390 และ 1280: admin ตั้ง `ended` ก่อน `ends_at` → `/th/g/<token>` `group-status[data-status="open"]`,
+  `data-reason="campaign_ended"` ข้อความไทย, ไม่มี `group-join`/`group-join-button`/`group-other-groups-link`, หน้าไม่ล้นแนวนอน
+
+#### GB-N28 — ลิงก์แชร์เฉพาะกลุ่มที่ยังเข้าร่วมได้ (กฎ 82, AC-675–676)
+82. (GB-N28 — **แก้กฎ 29e ส่วนลิงก์แชร์**; เดิม "ซ่อนเมื่อกลุ่มไม่ open หรือเลย `ends_at`") `group-share-link` + `group-share-copy` แสดงเมื่อครบทุกข้อ:
+    (a) `poolJoinState` แบบ**ไม่ระบุลูกค้า** (`myGroupId: null`, `inOtherGroup: false`) = `joinable` — ซ่อนเมื่อกลุ่มไม่ open/หมดเวลา, `sold_out`, `target_reached`, `full`
+        (รวมสมาชิกของกลุ่มที่เต็มแล้ว); ผู้ดูที่อยู่กลุ่มอื่น (`other_group`) หรือเป็นสมาชิก (`mine`) ของกลุ่มที่ยังรับคน **ยังเห็น** (เพื่อนยังเข้าร่วมได้)
+    (b) แคมเปญไม่จบตามกฎ 81 (`groupCampaignLive` หรือยังไม่เริ่ม — กลุ่มของแคมเปญที่ยังไม่เริ่มแชร์ล่วงหน้าได้ตามเดิม)
+    (c) สินค้าไม่ใช่ "ไม่ขายใน region" (`{ product: null }` ของกฎ 80e); โหลดสินค้าล้ม (`{ error: true }` — ชั่วคราว) ยังแสดง
+- ☑ AC-675 (กฎ 82) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N28): `sold_out`/`full`/`target_reached`/`live: false`/สินค้าว่าง/สมาชิกของกลุ่มเต็ม → ไม่มี `group-share-link`/`group-share-copy`;
+  กลุ่มปกติ/ผู้ดูอยู่กลุ่มอื่น/สมาชิกของกลุ่มที่ยังรับคน/โหลดสินค้าล้ม/แคมเปญยังไม่เริ่ม → มี href `/th/g/<token>`
+- ☑ AC-676 (กฎ 82) e2e `gb-n26-group-page-edge.spec.ts` (ขยาย): `sold_out` → ไม่มี `group-share-link`; ลูกค้าในกลุ่ม A เปิดกลุ่ม B → มี `group-share-link` ของ B ·
+  `gb-n27-group-campaign-ended.spec.ts`: แคมเปญจบ → ไม่มี `group-share-link`; e2e เดิม `group-buy-group-page`/`group-buy-not-started`/`group-buy-home-campaigns`/`sfui-5e-features` ผ่าน
+
+#### GB-N29 — ข้อความเข้าร่วมไม่ได้แสดงที่เดียว (กฎ 83, AC-677–678)
+83. (GB-N29 — **แก้กฎ 80b ส่วนที่แสดง**) `group-join-unavailable` ของกฎ 80b/81 ส่งเป็น prop `unavailableNotice` ให้ `GroupJoin` (ที่ยัง mount แบบ `joinable=false` เพื่อคง error ตาม qa #238 D2 / GB-N26):
+    `joinable=false` และ**มี** error ของ join ที่เพิ่งล้ม → แสดง `group-join-error` อย่างเดียว (error ล่าสุดชนะ — เช่น 409 `GB_GROUP_FULL` แล้วหน้า render ใหม่เป็น `full` ได้ "กลุ่มนี้เต็มแล้ว" ครั้งเดียว);
+    ไม่มี error → แสดง `group-join-unavailable` ตามเดิม (testid/`data-reason`/ข้อความไม่เปลี่ยน) · `GroupJoin` ไม่ mount (สินค้าไม่ขายใน region/โหลดล้ม) → หน้าแสดง `group-join-unavailable` เอง
+- ☑ AC-677 (กฎ 83) unit `group-join.test.tsx`: join ได้ `GB_GROUP_FULL` แล้ว render ใหม่ `joinable=false` + `unavailableNotice` → `group-join-error` 1 ตัว ข้อความเดิม, ไม่มี `group-join-unavailable`,
+  ข้อความกลุ่มเต็มปรากฏครั้งเดียว; mount ใหม่โดยไม่มี error → `group-join-unavailable[data-reason]` ไม่มีฟอร์ม · unit เดิมของ GB-N26 (AC-626) ผ่าน
+- ☑ AC-678 (กฎ 83) e2e `group-buy-join.spec.ts` (ขยายเคส 409 `GB_GROUP_FULL`): หลังปุ่ม join หาย (หน้า render ใหม่) `group-join-error` ยังเป็นข้อความกลุ่มเต็ม และ `group-join-unavailable` = 0
+
+#### GB-N34 — หน้ารายการกลุ่มไม่อ่าน membership ตอนไม่ login (กฎ 84, AC-679)
+84. (GB-N34 — **แก้กฎ 77a ส่วน "ลูกค้าที่ login"**) หน้า `/<cc>/group-buy/<id>` เรียก `listGroupBuyMemberships()` (GB-8) **เฉพาะเมื่อ** `retrieveCustomer()` คืนลูกค้า
+    (แบบหน้า `/g/` ของ GB-N26) — ไม่ login หรือ `retrieveCustomer` ล้ม → ไม่ยิง request (เดิมได้ 401 ทุกครั้ง) และ `myGroupId` = null (ไม่รู้ = ไม่ซ่อนอะไร ตามเดิม)
+- ☑ AC-679 (กฎ 84) unit `src/gb-n23-group-list-page.test.tsx`: ไม่ login → `listGroupBuyMemberships` 0 ครั้ง ทุกแถวตามสถานะแบบไม่ระบุลูกค้า; login → 1 ครั้ง และแถวของตัวเองเป็น `mine`;
+  `retrieveCustomer` reject → 0 ครั้ง · unit เดิมของ AC-619 ผ่าน (ตั้งลูกค้าที่ login ในเคสที่มี membership)
+
+### Business rules (follow-up หลัง r76 — spec 04)
+85. (GB-N33 — builder #1116) ลูกค้าที่ยังไม่ login กด `group-create-team-button` (`modules/home/components/campaigns/create-team-button.tsx` — การ์ดหน้าแรก/carousel และหน้ารายการกลุ่ม
+    `/<cc>/group-buy/<campaign_id>`) → `loginPathForReturn(<cc>, safeReturnTo(<pathname ของหน้าที่กด>) ?? "/<cc>")` (path จาก `usePathname`, ไม่มี query) แล้ว login สำเร็จกลับหน้านั้น
+    ตามกลไกเดิมของ spec 01 กฎ 87/165 (CORE-30/CORE-103) — แทนค่า hard-code หน้าแรกเดิม; หน้าแรกได้ `/<cc>` เท่าเดิม; หลังกลับ**ไม่**สร้างทีมให้อัตโนมัติ (คงกฎ 87)
+    และปุ่มคง disabled จนเปลี่ยนหน้า (GB-7c กฎ 29g)
+
+### Acceptance criteria (follow-up หลัง r76 — spec 04)
+- ☑ AC-691 (GB-N33, กฎ 85) unit render ของจริง `src/gb-n33-create-team-login-return.test.tsx` (action คืน `unauthorized`): pathname `/th/group-buy/gbc_1` → `router.push(loginPathForReturn("th", "/th/group-buy/gbc_1"))`
+  (ล้มบน develop — ได้ `/th`); `/th` → `/th`; path ที่ `safeReturnTo` ไม่รับ (`/th/account`) → `/th`; action ครั้งเดียวและปุ่ม disabled หลังกด
+- ☑ AC-692 (GB-N33, กฎ 85) e2e `e2e/core-30-login-return.spec.ts`: test หน้าแรกของ AC-123 คงเดิม (`return_to` = `/th`, กลับ `/th`, ทีมไม่เพิ่ม — setup แคมเปญย้ายเป็น helper `teamCampaign`)
+  + test ใหม่ หน้ารายการกลุ่ม: ไม่ login กดสร้างทีมที่ `/th/group-buy/<id>` → `return_to` = path นั้น → login → กลับ path นั้นไม่มี query, ปุ่มสร้างทีมยังอยู่ และจำนวนทีม = 0 (ล้มบน develop)
+
+#### GB-N39 — หน้า `/g/` ของแคมเปญที่สิ้นสุดแล้ว (กฎ 89, AC-693–694)
+89. (GB-N39 — **แทนกฎ 81(b)**; owner Q-GB-N39 2026-12-26) แคมเปญ**เริ่มแล้วแต่ไม่ live** (`!groupCampaignLive && !groupNotStarted` — admin ตั้ง `ended`/`live: false`
+    หรือเลย `ends_at` ของแคมเปญ) → หน้า `/<cc>/g/<token>` แสดง**เฉพาะ** ชื่อแคมเปญ (h1), สินค้าตามกฎ 80e (`group-product`/`group-product-unavailable`/`group-product-load-error`),
+    `group-campaign-ended` ข้อความ "แคมเปญนี้สิ้นสุดแล้ว" และ `group-ended-product-link` ไป `/<cc>/products/<handle>` (เฉพาะเมื่อโหลดสินค้าได้) — **ไม่มี** ป้ายแบบกลุ่ม, `group-discount`,
+    `group-status`, `group-progress`, `group-member-count`, `group-countdown`, `GroupJoin`/`group-join-unavailable`, `group-other-groups-link`, `group-share-link`
+    · มาก่อนสถานะกลุ่มทุกตัว (open/succeeded/failed/ร้านปิดก่อน) และสถานะของกฎ 80b (รวม `sold_out`/`mine`) — สมาชิกที่จ่ายแล้วดูผลในหน้าคำสั่งซื้อ (ไม่แตะ)
+    · `group-join-unavailable[data-reason="campaign_ended"]` ของกฎ 81(b) เลิกใช้ (แทนด้วย `group-campaign-ended`); กฎ 81(a) และ `campaign.live` ของ backend คงเดิม
+    · แคมเปญยัง live แต่โควตาหมด (`sold_out`) → พฤติกรรมเดิม (นับถอยหลัง + "สิทธิ์หมดแล้ว" + ความคืบหน้า); ยังไม่เริ่ม → กฎ 49 เดิม
+    · หน้าแรก/หน้ารายการซ่อนแคมเปญที่ไม่ live อยู่แล้ว (ยืนยัน ไม่แก้): `campaigns/active` คืนเฉพาะแคมเปญ live (AC-45 draft/ยังไม่เริ่ม/หมดเวลา, AC-672 admin `ended`)
+      แต่คงแคมเปญ `sold_out` (AC-614); หน้ารายการ `/group-buy/<id>` อ่าน no-store แล้ว `notFound` เมื่อไม่อยู่ในรายการ (AC-619); การ์ดหน้าแรกค้างได้ตาม cache ADR-017
+- ☑ AC-693 (กฎ 89) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N39): `live: false` กลุ่ม open / หมดเวลา (open, succeeded, failed ร้านปิดก่อน) / ชนะ `sold_out` + กลุ่มเต็ม + `mine`
+  → `group-campaign-ended` ข้อความไทย + `group-product` + `group-ended-product-link` href `/th/products/<handle>` และไม่มี testid ของกลุ่มทั้ง 12 ตัว; สินค้าไม่ขายใน region/โหลดล้ม → ข้อความกฎ 80e
+  ไม่มีลิงก์หน้าสินค้า; `sold_out` + live → นับถอยหลัง + `data-reason="sold_out"` ไม่ใช่หน้าสิ้นสุด; ยังไม่เริ่ม → `group-starts-at` · describe GB-N27 ปรับเป็น `group-campaign-ended`
+- ☑ AC-694 (กฎ 89) e2e `gb-n27-group-campaign-ended.spec.ts` (ปรับ) ที่ 390 และ 1280: admin ตั้ง `ended` ก่อน `ends_at` → `group-campaign-ended` + `group-product` + `group-ended-product-link`
+  (คลิกแล้วไปหน้าสินค้า), ไม่มี `group-status`/`group-progress`/`group-member-count`/`group-countdown`/`group-join`/`group-share-link`/`group-other-groups-link`, ไม่ล้นแนวนอน;
+  `/th/group-buy/<id>` ของแคมเปญนั้น = 404 · `gb-n26-group-page-edge.spec.ts` แคมเปญหมดเวลา → `group-campaign-ended` ไม่มี `group-progress`; e2e อื่นที่อ้าง `/g/` ผ่าน
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

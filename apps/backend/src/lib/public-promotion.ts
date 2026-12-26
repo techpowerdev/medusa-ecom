@@ -18,12 +18,25 @@ export const PUBLIC_PROMOTION_FILTERS = {
   metadata: { storefront_public: true },
 } as const
 
+/**
+ * CORE-N41 (กฎข้อ 223a, Q-CORE-N41 = ข): rule ระดับ promotion ที่ผูกกับ context ของตะกร้า (ชื่อ attribute ตาม
+ * `@medusajs/medusa/dist/api/admin/promotions/utils/rule-attributes-map.js` 2.23.1 + `currency_code`) — โค้ดแบบนี้ไม่เป็นโค้ดสาธารณะ
+ */
+export const CONTEXT_RULE_ATTRIBUTES = [
+  "region.id",
+  "shipping_address.country_code",
+  "sales_channel_id",
+  "currency_code",
+] as const
+const CONTEXT_RULES = new Set<string>(CONTEXT_RULE_ATTRIBUTES)
+
 export type PublicPromotionIneligibility =
   | "not_flagged"
   | "automatic"
   | "buyget"
   | "group_buy"
   | "customer_specific"
+  | "context_specific"
   | "affiliate"
   | "fixed_shipping"
   | "code_format"
@@ -34,17 +47,21 @@ export type PublicPromotionSource = {
   is_automatic?: boolean | null
   metadata?: Record<string, unknown> | null
   rules?: { attribute?: string | null }[] | null
-  application_method?: { type?: string | null; target_type?: string | null } | null
+  application_method?: { type?: string | null; target_type?: string | null; currency_code?: string | null } | null
   group_buy_group?: { id?: string | null } | null
   group_buy_campaign?: { id?: string | null } | null
 }
 
 const GROUP_BUY_CODE = /^GBT?-/i
 
-/** กฎข้อ 209: `null` = แสดงได้ ไม่งั้นคืนเหตุผลแรกตามลำดับ (a)–(h); สถานะเวลา/budget ตรวจแยก (`isPromotionUsableNow`) */
+/**
+ * กฎข้อ 209: `null` = แสดงได้ ไม่งั้นคืนเหตุผลแรกตามลำดับ (a)–(h); สถานะเวลา/budget ตรวจแยก (`isPromotionUsableNow`)
+ * `regionCurrencies` = สกุลเงินของ region ในร้าน (กฎข้อ 223b) — `null` = ยังไม่รู้ ข้ามการเทียบสกุลเงิน (รอบกรองแรกของ route)
+ */
 export function publicPromotionIneligibility(
   p: PublicPromotionSource,
-  affiliateCodes: readonly string[]
+  affiliateCodes: readonly string[],
+  regionCurrencies: readonly string[] | null
 ): PublicPromotionIneligibility | null {
   const code = p.code ?? ""
   if (p.metadata?.storefront_public !== true) {
@@ -62,6 +79,9 @@ export function publicPromotionIneligibility(
   if ((p.rules ?? []).some((r) => r.attribute?.startsWith("customer."))) {
     return "customer_specific"
   }
+  if (isContextSpecific(p, regionCurrencies)) {
+    return "context_specific"
+  }
   const lower = code.toLowerCase()
   if (affiliateCodes.some((a) => a.toLowerCase() === lower)) {
     return "affiliate"
@@ -73,6 +93,16 @@ export function publicPromotionIneligibility(
     return "code_format"
   }
   return null
+}
+
+// กฎข้อ 223a–b: rule context หรือ `application_method.currency_code` ที่ไม่ใช่ของ region ใด (Medusa computeActions
+// เทียบ currency ทุกชนิดของส่วนลดเมื่อมีค่า — `promotion-module.js` isCurrencyCodeValid)
+function isContextSpecific(p: PublicPromotionSource, regionCurrencies: readonly string[] | null) {
+  if ((p.rules ?? []).some((r) => CONTEXT_RULES.has(r.attribute ?? ""))) {
+    return true
+  }
+  const currency = p.application_method?.currency_code?.toLowerCase()
+  return !!currency && regionCurrencies !== null && !regionCurrencies.some((c) => c.toLowerCase() === currency)
 }
 
 type Budget = { type?: string | null; limit?: BigNumberInput | null; used?: BigNumberInput | null }

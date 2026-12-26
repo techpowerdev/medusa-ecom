@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { cn } from "cn"
 
 import { Button as ShadcnButton } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -14,6 +15,11 @@ import { Spinner } from "@/components/ui/spinner"
 // SFUI-N13 (กฎ 127, Q-R69-1 = ข): คง disabled ระหว่าง busy แต่จำว่าปุ่มถือ focus ตอนเริ่ม busy (layout effect — หลัง commit ก่อน browser
 // ทำ focus fixup ของ element ที่ disabled ในรอบ render ถัดไป) แล้วเมื่อ busy จบคืน focus ให้ปุ่ม เฉพาะเมื่อปุ่มยังอยู่ใน DOM, ผู้เรียกไม่ disabled
 // และ focus ยังหลุดอยู่ (body/null) — ผู้ใช้ย้ายไปที่อื่นแล้วไม่ดึงกลับ; unmount ระหว่าง busy ไม่ทำอะไร
+// SFUI-N18 (กฎ 134): แทน `transition-all` ของ shadcn ด้วยรายการ property ที่ไม่รวม layout (สีชุดเดียวกับ `transition-colors` ของ Tailwind
+// + box-shadow ของ ring + opacity ของ disabled) — เดิม padding `has-[>svg]:px-3` ตอนมี Spinner ค่อยๆ กลับค่าปกติ 150ms หลังจบ loading (ปุ่มกว้างขึ้นแบบ animate — CORE-N37)
+// ผ่าน `cn` (tailwind-merge) จึงทับ `transition-all` ของ `ui/button` ได้ และ transition ที่ผู้เรียกส่งใน className ยังชนะ
+const TRANSITION = "transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,box-shadow,opacity]"
+
 // ใช้ hook จึงเป็น client component ("use client") — server component ที่ใช้ wrapper ส่งได้แค่ props ที่ serialize ได้ (ไม่มี handler อยู่แล้ว)
 function Button({
   isLoading = false,
@@ -21,6 +27,7 @@ function Button({
   asChild,
   disabled,
   children,
+  className,
   ref,
   "aria-busy": ariaBusy,
   ...props
@@ -56,6 +63,7 @@ function Button({
   return (
     <ShadcnButton
       ref={setRef}
+      className={cn(TRANSITION, className)}
       asChild={asChild && !isLoading}
       disabled={disabled || isLoading || busy}
       aria-busy={isBusy ? true : undefined}

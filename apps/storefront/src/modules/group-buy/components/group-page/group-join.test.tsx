@@ -237,6 +237,40 @@ describe("AC-279 (1) group-join: <form> + react-hook-form (กฎ 107)", () => {
     expect(invalidControls()).toEqual([])
   })
 
+  // GB-N29 (spec 04 กฎ 83, AC-677): หลัง 409 หน้า render ใหม่เป็น "เข้าร่วมไม่ได้" — ข้อความเดียว (error ของ join) ไม่ซ้อนกับ group-join-unavailable
+  it("GB-N29: 409 GB_GROUP_FULL แล้ว render ใหม่ joinable=false + unavailableNotice → group-join-error ที่เดียว; ไม่มี error → แสดง notice", async () => {
+    const notice = (
+      <p data-testid="group-join-unavailable" data-reason="full">
+        {groupJoinActionMessage("GB_GROUP_FULL")}
+      </p>
+    )
+    render()
+    await loadShipping()
+    chooseByKeyboard("group-shipping-option", "so_standard")
+    joinGroupBuy.mockResolvedValueOnce({ error: "GB_GROUP_FULL" })
+    await join()
+    act(() =>
+      root.render(
+        <GroupJoin token="tok" product={product} addresses={addresses} maxUnitsPerPerson={5} joinable={false} unavailableNotice={notice} />
+      )
+    )
+    expect(allByTestId("group-join-error")).toHaveLength(1)
+    expect(byTestId("group-join-error")!.textContent).toContain(groupJoinActionMessage("GB_GROUP_FULL"))
+    expect(byTestId("group-join-unavailable")).toBeNull()
+    expect(container.textContent!.split(groupJoinActionMessage("GB_GROUP_FULL")).length - 1).toBe(1)
+
+    act(() => root.unmount())
+    root = createRoot(container)
+    act(() =>
+      root.render(
+        <GroupJoin token="tok" product={product} addresses={addresses} maxUnitsPerPerson={5} joinable={false} unavailableNotice={notice} />
+      )
+    )
+    expect(byTestId("group-join-unavailable")?.getAttribute("data-reason")).toBe("full")
+    expect(byTestId("group-join-error")?.textContent ?? "").toBe("")
+    expect(byTestId("group-join")).toBeNull()
+  })
+
   it("แก้ group-selection-quantity เป็น 0 → group-selection-quantity-error ไม่ว่าง ไม่เรียก prepare/join", async () => {
     render()
     await addVariant("S")

@@ -5151,12 +5151,12 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
 | CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☑ (ยอมรับพฤติกรรม Medusa + runbook — หมายเหตุ CORE-N40, AC-669) |
-| CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☐ |
+| CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☑ |
 | CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) | review #1124 | — | ☐ |
-| CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☐ |
-| CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☐ |
+| CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☑ |
+| CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ |
 | CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
-| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus | review #1106 | — | ☐ |
+| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus (กฎ 225, AC-689–690) | review #1106 | — | ☑ |
 | CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☑ (กฎ 222, AC-668) |
 
 ### CORE-N39 — กฎ/AC (follow-up หลัง r76; แถว task อยู่ในตาราง "Tasks (r76b — spec 01)")
@@ -5204,3 +5204,62 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 - ☑ AC-669 (CORE-N40) เอกสาร: `docs/ops/production.md` มีหัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)" ที่ระบุ status `draft` เป็นวิธีซ่อน, ห้ามใช้การถอดออกจาก sales channel,
   อ้าง `applySalesChannelCrossModuleFilter` และวิธีตรวจหลังซ่อน; spec 07 เช็กลิสต์ bump ข้อ 29a ตรวจ middleware นี้ตอน bump; unit `ops-runbook`/`backup-runbook`/`line-env-docs`/
   `prod-guards`/`ci-workflow` (อ่าน `production.md`) ผ่าน
+
+
+### Business rules (follow-up หลัง r76 — spec 01)
+225. (CORE-N46 — review #1106) ปลายทาง focus หลังยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` (กฎ 218c) **สำเร็จ** (กล่องปิดตามกฎ 217f) = `add-discount-button`
+     (ปุ่ม `DialogTrigger` ที่เปิดกล่อง — ค่าเริ่มของ Radix Dialog เหมือนใส่สำเร็จจากฟอร์ม/การ์ดที่ไม่มีแฟลช และยืนยันจาก notice ของกฎ 219c) และคงอยู่หลัง cart refresh;
+     ระหว่างส่ง focus อยู่ใน `discount-dialog` (ปุ่มยืนยันถูกถอดเมื่อกลับหน้ารายการ — FocusScope ย้ายไป container) ไม่ตกที่ `body`; ล้ม → ปุ่มการ์ดเดิม (กฎ 218c, review #1120) และ
+     ยกเลิกจาก notice → `pending-promo-apply` (กฎ 219c) คงเดิม · ตรวจซ้ำบน develop `3069c404`: nit ของ review #1106 เกิดกับ `AlertDialog` ซ้อนของ CORE-N33 ซึ่ง CORE-N36 ถอดแล้ว (กฎ 218d) —
+     ทาง in-dialog ได้ปลายทางนี้อยู่แล้วทั้ง `/cart` และ `/checkout` (คลิกและ Enter) → CORE-N46 ไม่แก้โค้ด เพิ่ม test กันถอยหลัง
+
+### Acceptance criteria (follow-up หลัง r76 — spec 01)
+- ☑ AC-689 (CORE-N46, กฎ 225) unit render ของจริง `src/core-n46-flash-confirm-focus.test.tsx`: แฟลช → การ์ด → `public-promo-confirm-apply` → action ค้าง (ปุ่มการ์ด disabled) แล้วสำเร็จ → `discount-dialog` ถูกถอด
+  และ `document.activeElement` = `add-discount-button`; ตัวควบคุม: การ์ดไม่มีแฟลชใส่สำเร็จ → `add-discount-button` เช่นกัน (ผ่านบน develop — กันถอยหลัง ไม่มีขั้นล้มเพราะพฤติกรรมถูกอยู่แล้ว)
+- ☑ AC-690 (CORE-N46, กฎ 225) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` ขั้น 1280 ยืนยันแล้วกล่องปิด: `add-discount-button` focused ทันที และยัง focused หลัง subtotal เปลี่ยนเป็นราคาปกติ (cart refresh)
+
+### CORE-N44 — hint "ยังไม่เริ่ม" ของ widget CORE-N31 (กฎ 224, AC-680)
+224. (CORE-N44 — แก้กฎ 212c ส่วน hint สถานะ) `storefrontPublicHint` (`src/admin/lib/promotion-storefront-public.ts`) ใช้ช่วงเวลาเดียวกับ route สาธารณะ (กฎ 210b):
+     หลังข้อห้าม (ปิดสวิตช์) ตรวจ hint สถานะตามลำดับ `inactive` (status ≠ `active`) → `not_started` (`campaign.starts_at` มีค่าและ > now) → `expired` (`campaign.ends_at` ≤ now);
+     `not_started` บอกอย่างเดียว (`blocked: false` — เปิดสวิตช์ไว้ล่วงหน้าได้) ข้อความผ่าน i18n ของ admin (ADR-031) key `storefrontPublic.hint.not_started`:
+     `en` "The campaign hasn't started yet. This code is shown once it starts." · `th` "ยังไม่ถึงเวลาเริ่มแคมเปญ จะแสดงเมื่อเริ่มแล้ว"; widget ไม่เปลี่ยน (แสดง hint ตามผล helper)
+- ☑ AC-680 (CORE-N44, กฎ 224) unit `src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts`: `starts_at` หลัง now 1 วินาที → `{ hint: "not_started", blocked: false }`;
+  `starts_at` = now หรือ null → `null`; status `draft` + ยังไม่เริ่ม → `inactive`; ยังไม่เริ่ม + `ends_at` ผ่านแล้ว → `not_started`; key i18n มีทั้ง en/th ตรงตัว (th มีอักษรไทย)
+
+### CORE-N43 — test gap backend r76 (AC-681–683 — test ล้วน ไม่มีกฎใหม่ ไม่เปลี่ยนพฤติกรรม)
+- ☑ AC-681 (CORE-N43, กฎ 209d/210) integration `integration-tests/http/core-n29-public-promotion-codes.spec.ts`: ต้นแบบ `GBT-*` (workflow สร้างแคมเปญ — link `group_buy_campaign`)
+  และ `GB-*` ของกลุ่ม (workflow สร้างกลุ่ม — link `group_buy_group`) ที่แก้ผ่าน Promotion module ตรงเป็น code `LINKTPL`/`LINKGRP` + ธง + active (จำลองข้อมูลที่ไม่ผ่าน guard — กฎ 211c)
+  + `GB-FLAGGED`/`gbt-flagged` มีธงไม่มี link + `PUB10` → `query.graph` ด้วย `PUBLIC_PROMOTION_FILTERS` ได้ทั้ง 5 ตัวพร้อม `group_buy_group.id`/`group_buy_campaign.id` ของตัวที่มี link
+  (การตัดมาจากกฎ 209d ไม่ใช่ filter) และ `GET /store/promotion-codes` ได้ `["PUB10"]` เท่านั้น
+- ☑ AC-682 (CORE-N43, กฎ 210a1) integration ไฟล์เดียวกัน: โค้ดมีธง `PUBLIC_PROMOTION_SCAN_LIMIT` ตัวสร้างก่อน + `ZNEWEST` สร้างทีหลัง (`ends_at` ใกล้สุด) → ผล 20 ตัวและตัวแรก = `ZNEWEST`
+  (พิสูจน์ว่า `pagination.order: { created_at: "DESC" }` มีผลใน DB — เปลี่ยนเป็น `ASC` แล้ว test ล้ม ได้ `OLD000`)
+- ☑ AC-683 (CORE-N43, กฎ 212/224) unit `src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts` แทน describe "widget (กฎ 212)" ที่จับ source ด้วย regex ใน
+  `src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts` (ลบออก): render widget จริงด้วย `react-dom/server` (Switch/Copy/Container ของ `@medusajs/ui` จริง; ไม่เพิ่ม dependency —
+  `jest.config.js` เพิ่ม transform `.tsx`) → `config` = `{ id: "promotion-storefront-public", zone: "promotion.details.side" }`; Switch `role="switch"` `aria-checked` ตามธง (boolean เท่านั้น);
+  ข้อห้าม + ปิดอยู่ → `disabled` + hint en; ข้อห้ามแต่เปิดอยู่ → กดปิดได้; draft → hint `inactive`; ยังไม่เริ่ม → hint `not_started`; ลิงก์แชร์ URL เต็ม/path/ไม่แสดงระหว่างโหลด/code ผิดรูปแบบไม่แสดง
+  + ปุ่ม Copy `aria-label`; ค่าที่ส่งให้ `useMutation` จริง: `mutationFn` → `sdk.admin.promotion.update(id, { metadata: { storefront_public } })`, `onSuccess` → invalidate
+  `promotionsQueryKeys.detail(id)` + `lists()` แล้ว `toast.success`, `onError` → `toast.error` ข้อความ backend/`saveFailed` (การคลิกจริง + กันกดซ้ำยังตรวจใน e2e admin AC-644)
+
+### CORE-N41: โค้ดที่ผูกกับ context ของตะกร้าไม่เป็นโค้ดสาธารณะ (กฎ 223, AC-684–686; Q-CORE-N41 = ข owner 2026-12-26, ADR-056 ภาคผนวก)
+223. (CORE-N41: **ภาคผนวกของกฎ 209, 210a, 211b, 212c**) owner สั่งว่า "ไม่ให้โค้ดแบบนี้เป็นโค้ดสาธารณะ" ส่วนการพิมพ์โค้ดเองและลิงก์ `/promo/<code>` ใช้ได้เหมือนเดิม:
+     (a) helper กฎ 209 เพิ่ม (e2) ต่อจาก (e) `customer_specific` เป็นเหตุผล `context_specific` เมื่อ rule ระดับ promotion มี `attribute` อยู่ใน `CONTEXT_RULE_ATTRIBUTES`
+         = `region.id`, `shipping_address.country_code`, `sales_channel_id`, `currency_code` (ชื่อตาม `rule-attributes-map.js` ของ Medusa 2.23.1);
+     (b) หรือ `application_method.currency_code` มีค่าแต่ไม่ตรงกับ `currency_code` ของ region ใดในร้าน (ไม่สนตัวพิมพ์) ใช้กับ**ทุกชนิด**ส่วนลด เพราะ `computeActions` เทียบ currency ทุกชนิดเมื่อมีค่า
+         helper มีพารามิเตอร์ที่ 3 คือ `regionCurrencies: string[] | null` โดย `null` หมายถึงยังไม่รู้และข้ามข้อ (b);
+     (c) route กฎ 210 รอบแรกเรียก helper ด้วย `null` แล้ว query affiliate กับ region (`entity: "region"`, field `currency_code`) **ขนานกัน** โดย query region เฉพาะเมื่อ code ที่เหลือมี `currency_code`
+         เพดานจึงเป็น ≤ 3 query.graph ต่อ request (แก้ "≤ 2" ของกฎ 210a และ Non-functional r76) ส่วน guard กฎ 211 ใช้ค่าผล `application_method.currency_code` (body ก่อน ค่าเดิมรอง)
+         และ query region เฉพาะเมื่อมีค่า (≤ 3 query เพิ่มต่อ request) แล้วตอบ 400 `NOT_ALLOWED` ข้อความ `STOREFRONT_PUBLIC_MESSAGES.context_specific`
+         "โค้ดที่จำกัดภูมิภาค/ประเทศ/ช่องทางการขาย/สกุลเงิน แสดงต่อสาธารณะไม่ได้ / Codes limited to a region, country, sales channel or currency cannot be shown publicly";
+     (d) widget กฎ 212c: ถ้า `data.rules` มี attribute ใน (a) จะได้ hint `context_specific` ที่ปิดการเปิดสวิตช์ (ลำดับต่อจาก `group_buy` และอยู่ก่อน `fixed_shipping`; fields เริ่มต้นของ
+         `GET /admin/promotions/:id` มี `rules.attribute` อยู่แล้ว จึงไม่มี request เพิ่ม) ข้อความ i18n `storefrontPublic.hint.context_specific`
+         `en` "Codes limited to a region, country, sales channel or currency cannot be shown in the code list." · `th` "โค้ดที่จำกัดภูมิภาค ประเทศ ช่องทางการขาย หรือสกุลเงิน แสดงในรายการโค้ดไม่ได้";
+         ส่วนข้อ (b) ต้องรู้ region จึงตรวจที่ backend แล้วแสดงเป็น toast (แบบ `customer_specific`) — admin เก็บสำเนา `CONTEXT_RULE_ATTRIBUTES` ไว้ และ unit ตรวจว่าตรงกับของ backend
+- ☑ AC-684 (CORE-N41, กฎ 223) unit:
+  - `src/lib/__tests__/public-promotion.unit.spec.ts`: rule 4 attribute ได้ `context_specific`; fixed USD ในร้าน THB ได้ `context_specific`; `THB` ตัวใหญ่ได้ `null`; region ว่างได้ `context_specific`; `null` ข้ามการเทียบ; percentage USD ได้ `context_specific`; ลำดับ customer → context → affiliate
+  - `storefront-public.unit.spec.ts`: rule region/sales channel และ fixed USD ได้ 400 (query promotion + affiliate + region); THB ได้ `next()`; currency ใน body มาก่อนค่าเดิม; ไม่มี currency จะไม่ query region; ข้อความครบทุกเหตุผล
+  - `route.unit.spec.ts`: 7 แถว (rule 4 แบบ + fixed THB/USD) ได้ผล `["FIXTHB", "PUB"]` และ query 3 entity; ไม่มี currency จะไม่ query region
+  - widget: lib unit (hint + สำเนา attribute + i18n) และ render จริง (rule `region.id` ทำให้สวิตช์ disabled และขึ้น hint)
+- ☑ AC-685 (CORE-N41, กฎ 223a–c) integration `core-n29-public-promotion-codes.spec.ts` (beforeEach สร้าง region TH/THB แบบ seed): สร้าง `PUB10`, `REGPUB`/`CTRYPUB`/`SCPUB`/`CURPUB` (rule ละแบบ), `FIXTHB`, `FIXUSD`
+  แล้ว `GET /store/promotion-codes` ได้ `["FIXTHB", "PUB10"]`
+- ☑ AC-686 (CORE-N41, กฎ 223c) integration `core-n30-storefront-public-guard.spec.ts` (11): เปิดธงของ promotion ที่มี rule `region.id` และ fixed USD (ร้าน THB) ได้ 400 `context_specific` โดยธงไม่ถูกตั้ง;
+  fixed THB ได้ 200 และธงเป็น `true`; `POST /admin/promotions` พร้อมธง + rule `sales_channel_id` ได้ 400 `context_specific`

@@ -1,0 +1,55 @@
+# SFUI-N20 — ผลทดสอบ (spec 09 กฎ 133, AC-688) — focus ของ AlertDialog ยกเลิกการเชื่อม LINE
+
+## Red บน develop
+- unit sfui-n20: 4 failed (focus เปิด dialog ไม่อยู่ที่ line-unlink-cancel × 2 actor; ยืนยันแล้วล้ม focus ไม่อยู่ใน dialog × 2)
+- หลังเปลี่ยนเป็น AlertDialogCancel อย่างเดียว: 4 failed (ไม่ยกเลิก/Esc แล้ว focus ตกที่ body) → เพิ่ม onCloseAutoFocus คืน focus ปุ่มเปิด
+- e2e line-7 ขั้นยกเลิกเชื่อม: toBeFocused(line-unlink-cancel) Received: inactive
+
+## Green: unit (Vitest)
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ยังไม่เชื่อม > สถานะยังไม่เชื่อม + line-link-button ไปหน้า LINE intent=link + scope note; ไม่มีปุ่มยกเลิก
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > เชื่อมแล้ว + มีรหัสผ่าน > กดยกเลิก → AlertDialog ยืนยัน → DELETE ครั้งเดียว (กดซ้ำระหว่างส่งไม่ยิงซ้ำ) → ข้อความสำเร็จ + refresh
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor customer > เปิด dialog → focus อยู่ที่ปุ่ม line-unlink-cancel ใน dialog (ค่าเริ่มที่ปลอดภัยของ alertdialog)
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > เชื่อมแล้ว + มีรหัสผ่าน > ยกเลิกล้มด้วย LINE_UNLINK_LAST_METHOD → ข้อความไทยของ code นั้นใน dialog
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > เชื่อมแล้ว ไม่มีรหัสผ่าน (LINE อย่างเดียว) > line-unlink-blocked และไม่มีปุ่มยกเลิก
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ผลจากหน้า LINE (query line / line_error) > linked + เชื่อมจริง → ข้อความสำเร็จ แล้วลบ query ออกจาก URL (reload ไม่แสดงซ้ำ)
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ผลจากหน้า LINE (query line / line_error) > qa #818: line=linked แต่ยังไม่เชื่อมจริง → ไม่แสดงข้อความสำเร็จ (ปลอมผ่าน URL ไม่ได้)
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ผลจากหน้า LINE (query line / line_error) > ไม่มี query → ไม่เรียก router.replace
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ผลจากหน้า LINE (query line / line_error) > LINE_ALREADY_LINKED → ข้อความไทยของ code
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ผลจากหน้า LINE (query line / line_error) > LINE_ID_TOKEN_INVALID → ข้อความไทยของ code
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ผลจากหน้า LINE (query line / line_error) > LINE_LINK_BUSY → ข้อความไทยของ code
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > ผลจากหน้า LINE (query line / line_error) > failed → ข้อความไทยของ code
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > actor = affiliate > ยังไม่เชื่อม: testid prefix affiliate- + ลิงก์ไปหน้า LINE ของ portal intent=link + scope note ของ portal; ไม่มี testid ของร้าน
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > actor = affiliate > ร้าน: scope note ของร้านคงข้อความเดิม
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > actor = affiliate > เชื่อมแล้ว + มีรหัสผ่าน: ยืนยันใน AlertDialog → unlinkLineAccount('affiliate') ครั้งเดียว → ข้อความสำเร็จ
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > actor = affiliate > ยกเลิกล้ม LINE_UNLINK_LAST_METHOD → ข้อความไทยใน dialog ของ portal
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > actor = affiliate > LINE อย่างเดียว → affiliate-line-unlink-blocked ไม่มีปุ่มยกเลิก
+ ✓ src/modules/line/components/line-link/line-link.test.tsx > actor = affiliate > line=linked + เชื่อมจริง → ข้อความสำเร็จแล้วลบ query; ยังไม่เชื่อม → ไม่แสดง; line_error → ข้อความของ code
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor customer > line-unlink-cancel → dialog ปิด ไม่เรียก action และ focus กลับ line-unlink-button
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor customer > Esc → dialog ปิด ไม่เรียก action และ focus กลับ line-unlink-button
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor customer > ยืนยันแล้วล้ม → dialog คงเปิด error ใน dialog และ focus ยังอยู่ใน dialog (ปุ่ม line-unlink-cancel กดได้)
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor affiliate > เปิด dialog → focus อยู่ที่ปุ่ม line-unlink-cancel ใน dialog (ค่าเริ่มที่ปลอดภัยของ alertdialog)
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor affiliate > line-unlink-cancel → dialog ปิด ไม่เรียก action และ focus กลับ line-unlink-button
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor affiliate > Esc → dialog ปิด ไม่เรียก action และ focus กลับ line-unlink-button
+ ✓ src/sfui-n20-line-unlink-dialog-focus.test.tsx > AC-688 (SFUI-N20, กฎ 133): actor affiliate > ยืนยันแล้วล้ม → dialog คงเปิด error ใน dialog และ focus ยังอยู่ใน dialog (ปุ่ม line-unlink-cancel กดได้)
+      Tests  25 passed (25)
+
+## Green: e2e (chromium, next dev + line-mock ในเครื่อง)
+  ✓   1 [chromium] › e2e/line-7-profile-link.spec.ts:66:7 › AC-339: customer emailpass เชื่อม/ยกเลิก LINE ที่โปรไฟล์ › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → logout → login LINE ได้บัญชีเดิม → ยกเลิก + ยืนยัน → ยกเลิกแล้ว
+  ✓   2 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:90:7 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อม (intent=link) → เชื่อมแล้ว + scope note → ออกจากระบบ → login LINE ของ portal ได้บัญชีเดิม → ยกเลิก + ยืนยัน → ยกเลิกแล้ว
+  ✓   3 [chromium] › e2e/line-7-profile-link.spec.ts:164:9 › AC-339: customer emailpass เชื่อม/ยกเลิก LINE ที่โปรไฟล์ › เชื่อมล้มด้วย LINE_ALREADY_LINKED → โปรไฟล์แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓   4 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ALREADY_LINKED → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓   5 [chromium] › e2e/line-7-profile-link.spec.ts:164:9 › AC-339: customer emailpass เชื่อม/ยกเลิก LINE ที่โปรไฟล์ › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → โปรไฟล์แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓   6 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:182:9 › AC-341: affiliate emailpass เชื่อม/ยกเลิก LINE ที่ Profile ของ portal › เชื่อมล้มด้วย LINE_ID_TOKEN_INVALID → Profile ของ portal แสดงข้อความไทยของ code และยังไม่เชื่อม
+  ✓   7 [chromium] › e2e/line-7-profile-link.spec.ts:191:5 › review/qa #818: เปิดหน้า LINE intent=link โดยไม่มี session → login ก่อน (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้
+  ✓   8 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:208:5 › กฎ 20: LINE ที่ผูก customer อยู่แล้วเชื่อมกับ affiliate ได้ (actor คนละชนิดบน identity เดียว) — customer ไม่ถูกแตะ
+  ✓   9 [chromium] › e2e/line-7-profile-link.spec.ts:221:5 › AC-339: customer ที่ใช้ LINE อย่างเดียว → line-unlink-blocked ไม่มีปุ่มยกเลิกและส่วนเปลี่ยนรหัสผ่าน
+  ✓  10 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:235:5 › ไม่มี session portal: หน้า LINE ของ portal intent=link → login portal (ไม่เรียก LIFF) แล้วกลับมาเชื่อมได้
+  ✓  11 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:264:5 › AC-341: affiliate ที่ใช้ LINE อย่างเดียว → affiliate-line-unlink-blocked ไม่มีปุ่มยกเลิก
+  ✓  12 [chromium] › e2e/line-8b-portal-profile-link.spec.ts:347:5 › ปุ่ม LINE ทุกจุด (ร้าน/portal × ล็อกอิน/เชื่อม) หน้าตาเท่าเดิม
+  12 passed
+
+## unit storefront ทั้งชุด: Test Files 266 passed (266) · Tests 3701 passed (3701)
+## test:e2e:unit: 434 passed · pnpm lint: 0 errors · pnpm typecheck: ผ่าน
+
+## e2e อื่นที่อ้างหน้าโปรไฟล์ร้าน/portal (grep path account/profile, affiliate/profile, line-link): af-28-profile-link, affiliate-profile-overflow, affiliate-portal-pages, core-23-profile-order, core-22-account-fixes, line-8a-portal, sfui-19-button-size, sfui-21-heading, sfui-21d-alert, sfui-27-focus-under-header, sfui-9d-font, thai-ui-account
+  41 passed, 2 skipped (skip ตามเงื่อนไขเดิมของไฟล์)

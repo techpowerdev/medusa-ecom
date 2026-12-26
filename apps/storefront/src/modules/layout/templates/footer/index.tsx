@@ -30,7 +30,8 @@ export default async function Footer() {
               {STORE_CONTENT.footer.tagline}
             </p>
           </div>
-          <div className="text-xs leading-5 font-normal gap-10 md:gap-x-16 grid grid-cols-2 sm:grid-cols-3">
+          {/* SFUI-N19 (spec 09 กฎ 132): ชื่อคำเดียวยาว (ชื่อ collection/หมวดหมู่ที่ admin ตั้ง) ตัดในคอลัมน์ ไม่ดันหน้าล้นแนวนอนที่ 320/390 */}
+          <div className="text-xs leading-5 font-normal gap-10 md:gap-x-16 grid grid-cols-2 sm:grid-cols-3 break-words">
             {productCategories && productCategories?.length > 0 && (
               <div className="flex flex-col gap-y-2">
                 <span className="text-sm font-medium text-foreground">
@@ -107,6 +108,7 @@ export default async function Footer() {
                       <LocalizedClientLink
                         className="hover:text-foreground"
                         href={`/collections/${c.handle}`}
+                        data-testid="footer-collection-link"
                       >
                         {c.title}
                       </LocalizedClientLink>

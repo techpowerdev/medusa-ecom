@@ -1,0 +1,19 @@
+# SFUI-N19 — ผลทดสอบ (spec 09 กฎ 132, AC-687) — footer ชื่อ collection คำเดียวยาวตัดบรรทัด ไม่ล้นแนวนอนที่ 320/390
+
+## Red บน develop (ก่อนแก้ footer): documentElement.scrollWidth > innerWidth ที่ 320
+  1 failed — AC-687 (expect scrollWidth = innerWidth)
+
+## Green: e2e (chromium, next dev ในเครื่อง)
+  ✓  4 [chromium] › e2e/sfui-9a-font.spec.ts:74:5 › AC-21: หน้า 404, นโยบาย, skeleton ของ store และ footer คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  2 [chromium] › e2e/thai-ui-shell.spec.ts:10:5 › AC-46, AC-48, AC-50: หน้าแรกและ layout shell เป็นภาษาไทย ไม่มีตัวเลือกภาษา ใช้ Noto Sans Thai
+  ✓  6 [chromium] › e2e/thai-ui-shell.spec.ts:61:5 › AC-48: หน้า not-found ของ (main) เป็นภาษาไทย
+  ✓  1 [chromium] › e2e/store-content.spec.ts:46:5 › AC-61, AC-67: ไม่มีข้อความ/ลิงก์ของ starter; hero และ footer เป็นภาษาไทย
+  ✓  5 [chromium] › e2e/sfui-9a-font.spec.ts:119:5 › AC-21: cart dropdown, หน้า cart, select ที่อยู่ใบเสร็จ คงขนาดตัวอักษร/ระยะบรรทัด/น้ำหนักเดิม
+  ✓  3 [chromium] › e2e/sfui-n19-footer-long-collection.spec.ts:40:5 › AC-687: ชื่อ collection คำเดียวยาวใน footer ตัดบรรทัด หน้าไม่ล้นแนวนอนที่ 320/390
+  ✓  7 [chromium] › e2e/store-content.spec.ts:88:5 › AC-61, AC-74: title/description ของหน้า login และ profile ใช้ชื่อร้าน ไม่มีชื่อ starter
+  ✓  8 [chromium] › e2e/sfui-9a-font.spec.ts:163:5 › AC-21: cart dropdown ของลูกค้าที่ยังไม่มีสินค้า: หัวข้อ 16px/24px/600 และป้ายจำนวน 0 เป็น 12px/20px/400
+  8 passed
+
+## unit storefront (Vitest): Test Files 265 passed (265) · Tests 3693 passed (3693)
+## test:e2e:unit: 434 passed
+## pnpm lint: 0 errors · pnpm typecheck: ผ่าน

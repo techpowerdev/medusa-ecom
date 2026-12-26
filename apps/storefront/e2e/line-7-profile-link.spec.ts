@@ -137,8 +137,15 @@ test.describe("AC-339: customer emailpass เชื่อม/ยกเลิก 
 
     await step("ยกเลิกเชื่อม: line-unlink-button → AlertDialog ภาษาไทย → ยืนยัน → ยังไม่เชื่อม", async () => {
       await page.goto(PROFILE)
+      // SFUI-N20 (spec 09 กฎ 133, AC-688): เปิดแล้ว focus อยู่ที่ line-unlink-cancel ใน dialog; Esc → ปิด focus กลับปุ่มเปิด
+      await page.getByTestId("line-unlink-button").click()
+      await expect(page.getByTestId("line-unlink-cancel")).toBeFocused()
+      await page.keyboard.press("Escape")
+      await expect(page.getByTestId("line-unlink-dialog")).toHaveCount(0)
+      await expect(page.getByTestId("line-unlink-button")).toBeFocused()
       await page.getByTestId("line-unlink-button").click()
       await expect(page.getByTestId("line-unlink-dialog")).toBeVisible()
+      await expect(page.getByTestId("line-unlink-cancel")).toBeFocused()
       await expectThai(page, ["line-unlink-dialog", "line-unlink-confirm", "line-unlink-cancel"])
       await evidence("03-profile-line-unlink-confirm")
       await page.getByTestId("line-unlink-confirm").click()

@@ -11,6 +11,7 @@ const REASONS = [
   "buyget",
   "group_buy",
   "customer_specific",
+  "context_specific",
   "affiliate",
   "fixed_shipping",
   "code_format",
@@ -28,11 +29,16 @@ const EXISTING = {
   group_buy_campaign: null,
 }
 
-function setup(body: unknown, opts: { id?: string; existing?: Record<string, unknown>; affiliates?: string[] } = {}) {
+function setup(
+  body: unknown,
+  opts: { id?: string; existing?: Record<string, unknown>; affiliates?: string[]; regions?: string[] } = {}
+) {
   const graph = jest.fn(async ({ entity }: { entity: string }) =>
     entity === "affiliate"
       ? { data: (opts.affiliates ?? []).map((code) => ({ code })) }
-      : { data: [opts.existing ?? EXISTING] }
+      : entity === "region"
+        ? { data: (opts.regions ?? ["thb"]).map((currency_code) => ({ currency_code })) }
+        : { data: [opts.existing ?? EXISTING] }
   )
   const services: Record<string, unknown> = { [ContainerRegistrationKeys.QUERY]: { graph } }
   const req = {
@@ -95,6 +101,8 @@ describe("guardStorefrontPublic", () => {
     ["buyget", { ...EXISTING, type: "buyget" }],
     ["group_buy", { ...EXISTING, code: "GBT-abc", group_buy_campaign: { id: "gbc_1" } }],
     ["customer_specific", { ...EXISTING, rules: [{ attribute: "customer.groups.id" }] }],
+    ["context_specific", { ...EXISTING, rules: [{ attribute: "region.id" }] }],
+    ["context_specific", { ...EXISTING, rules: [{ attribute: "sales_channel_id" }] }],
     ["fixed_shipping", { ...EXISTING, application_method: { type: "fixed", target_type: "shipping_methods" } }],
     ["code_format", { ...EXISTING, code: "SAVE 10" }],
   ])("ค่าเดิมทำให้ helper คืน %s → 400 ข้อความของเหตุผลนั้น", async (reason, existing) => {
@@ -153,6 +161,46 @@ describe("guardStorefrontPublic", () => {
       message: STOREFRONT_PUBLIC_MESSAGES.customer_specific,
     })
     expect(entities(graph)).not.toContain("promotion")
+  })
+})
+
+// CORE-N41 (กฎข้อ 223, AC-684): สกุลเงินของ application_method ต้องเป็นของ region ในร้าน — query region เฉพาะเมื่อมี currency_code
+describe("guardStorefrontPublic — สกุลเงิน (กฎข้อ 223c)", () => {
+  const fixed = (currency_code: string) => ({
+    ...EXISTING,
+    application_method: { type: "fixed", target_type: "order", currency_code },
+  })
+
+  it("fixed USD ร้านมีแค่ THB → 400 context_specific; query promotion + affiliate + region", async () => {
+    const { req, next, graph } = setup({ metadata: { storefront_public: true } }, { existing: fixed("usd") })
+    await expect(guardStorefrontPublic(req, {} as any, next)).rejects.toMatchObject({
+      type: "not_allowed",
+      message: STOREFRONT_PUBLIC_MESSAGES.context_specific,
+    })
+    expect(entities(graph).sort()).toEqual(["affiliate", "promotion", "region"])
+  })
+
+  it("fixed THB → next()", async () => {
+    const { req, next } = setup({ metadata: { storefront_public: true } }, { existing: fixed("thb") })
+    await guardStorefrontPublic(req, {} as any, next)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it("currency_code ของ body มาก่อนค่าเดิม", async () => {
+    const { req, next } = setup(
+      { metadata: { storefront_public: true }, application_method: { currency_code: "usd" } },
+      { existing: fixed("thb") }
+    )
+    await expect(guardStorefrontPublic(req, {} as any, next)).rejects.toMatchObject({
+      message: STOREFRONT_PUBLIC_MESSAGES.context_specific,
+    })
+  })
+
+  it("ไม่มี currency_code → ไม่ query region", async () => {
+    const { req, next, graph } = setup({ metadata: { storefront_public: true } })
+    await guardStorefrontPublic(req, {} as any, next)
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(entities(graph)).not.toContain("region")
   })
 })
 

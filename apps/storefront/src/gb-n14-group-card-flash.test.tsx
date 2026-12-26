@@ -16,7 +16,12 @@ const { cardCalls } = vi.hoisted(() => ({ cardCalls: [] as Deferred[] }))
 vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: vi.fn() } } }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useParams: () => ({ countryCode: "th" }) }))
+// GB-N33: CreateTeamButton ใช้ path ของหน้าเป็น return_to (usePathname)
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useParams: () => ({ countryCode: "th" }),
+  usePathname: () => "/th",
+}))
 // `PreviewPrice` เป็น async server component — createRoot ฝั่ง client render ไม่ได้ (ไม่เกี่ยวกับสิ่งที่ตรวจ)
 vi.mock("@modules/products/components/product-preview/price", () => ({ default: () => null }))
 vi.mock("@lib/data/flash-sales", () => ({

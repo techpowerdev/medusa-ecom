@@ -227,7 +227,13 @@ test.describe("join จากหน้ากลุ่ม (AC-28, AC-47)", () => 
       await expect(error).toHaveText(groupJoinActionMessage(scenario, { maxUnitsPerPerson: 3 }))
       await expectThai(page, [testId])
       if (!full) await expect(page.getByTestId("group-join-error")).toHaveCount(0)
-      if (full) await evidence("04-group-full-error")
+      if (full) {
+        // GB-N29 (spec 04 กฎ 83, AC-678): หน้า render ใหม่เป็น "เข้าร่วมไม่ได้" (ไม่มีปุ่ม) แล้ว — ข้อความกลุ่มเต็มแสดงที่ group-join-error ที่เดียว
+        await expect(page.getByTestId("group-join-button")).toHaveCount(0)
+        await expect(error).toHaveText(groupJoinActionMessage(scenario))
+        await expect(page.getByTestId("group-join-unavailable")).toHaveCount(0)
+        await evidence("04-group-full-error")
+      }
       expect((await context.cookies()).find((c) => c.name === "_medusa_cart_id")?.value).toBe(cartC)
       const { cart: c } = await getJson(request, `${BACKEND_URL}/store/carts/${cartC}?fields=*items`, storeHeaders(ctx, customer))
       expect(c.items.map((i: { variant_id: string; quantity: number }) => [i.variant_id, i.quantity])).toEqual([[zVariant, 2]])

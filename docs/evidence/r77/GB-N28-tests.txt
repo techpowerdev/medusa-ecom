@@ -1,0 +1,18 @@
+GB-N28 — ซ่อนลิงก์แชร์เมื่อกลุ่มเข้าร่วมไม่ได้ (spec 04 กฎ 82, AC-675–676) — stack บน GB-N27
+รันในเครื่อง 2026-12-26 (backend :9252, storefront :8252 next build + start)
+
+[red ก่อนแก้]
+- unit src/gb-n26-group-page-edge.test.tsx (describe GB-N28): 6 failed (sold_out/full/target_reached/campaign_ended/สินค้าไม่ขายใน region/สมาชิกของกลุ่มเต็ม ยังมี group-share-link)
+
+[green]
+unit
+  apps/storefront src/gb-n26-group-page-edge.test.tsx               28 passed (รวม GB-N28 11 เคส)
+  pnpm --filter storefront test:unit                                265 files / 3709 tests passed (บน stack GB-N29)
+  pnpm --filter storefront test:e2e:unit                            434 passed
+e2e (chromium, build ของ stack GB-N29)
+  e2e/gb-n26-group-page-edge.spec.ts (ขยาย AC-676)                  2 passed (390, 1280)
+  e2e/gb-n27-group-campaign-ended.spec.ts (ขยาย AC-676)             2 passed
+  spec ที่อ้าง group-share-link: group-buy-group-page, group-buy-not-started, group-buy-home-campaigns, sfui-5e-features, group-buy-join — ผ่าน
+  (ชุด 22 ไฟล์ที่อ้าง /g/: 91 passed, 2 skipped Stripe — รายละเอียด flaky ในเครื่องดู GB-N27-tests.txt)
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน

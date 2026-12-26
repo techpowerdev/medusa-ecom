@@ -1,0 +1,19 @@
+GB-N39 — หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว = สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า (spec 04 กฎ 89, AC-693–694) — stack บน GB-N29
+รันในเครื่อง 2026-12-26 (backend :9257 build + start, storefront :8257 next build + start)
+
+[red ก่อนแก้]
+- unit src/gb-n26-group-page-edge.test.tsx (describe GB-N39): 6 failed — ไม่มี group-campaign-ended (หน้าเดิมยังแสดงสถานะ/ความคืบหน้า/นับถอยหลัง)
+  2 เคสที่คาดว่าคงเดิม (sold_out + live, แคมเปญยังไม่เริ่ม) ผ่านตั้งแต่ก่อนแก้
+- ภาพของ build ฐาน (GB-N29) แคมเปญที่ admin ปิด: ยังมีป้ายแบบกลุ่ม, ส่วนลด, สถานะ "กำลังรวมกลุ่ม", ความคืบหน้า, สมาชิก, นับถอยหลัง
+
+[green]
+unit
+  src/gb-n26-group-page-edge.test.tsx                               36 passed (GB-N39 8 เคส + describe GB-N27 ปรับเป็น group-campaign-ended)
+  pnpm --filter storefront test:unit                                3717 passed
+  pnpm --filter storefront test:e2e:unit                            434 passed
+e2e (chromium)
+  e2e/gb-n27-group-campaign-ended.spec.ts                           3 passed (390, 1280, หน้ารายการ 404)
+  e2e/gb-n26-group-page-edge.spec.ts                                2 passed (แคมเปญหมดเวลา → group-campaign-ended)
+  ชุด 23 ไฟล์ที่อ้าง /g/ หรือ testid ของหน้ากลุ่ม                     100 passed, 2 skipped (Stripe จริง — sfui-19 AC-57), ไม่มี flaky
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน

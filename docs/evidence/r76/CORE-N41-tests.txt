@@ -1,0 +1,200 @@
+# CORE-N41 — ผลทดสอบ (spec 01 กฎ 223, AC-684–686; Q-CORE-N41 = ข, ADR-056 ภาคผนวก) — Medusa 2.23.1
+
+## unit: TEST_TYPE=unit jest --verbose src/lib/__tests__/public-promotion.unit.spec.ts src/api/admin/promotions/__tests__/storefront-public.unit.spec.ts src/api/store/promotion-codes/__tests__/route.unit.spec.ts src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts
+PASS src/lib/__tests__/public-promotion.unit.spec.ts
+  publicPromotionIneligibility (กฎข้อ 209)
+    ✓ ปกติ percentage items มีธง (7 ms)
+    ✓ (a) ไม่มี metadata
+    ✓ (a) ธงเป็น string "true"
+    ✓ (a) ธง false
+    ✓ (b) automatic
+    ✓ (c) buy-get (1 ms)
+    ✓ (d) link group_buy_group
+    ✓ (d) link group_buy_campaign
+    ✓ (d) GBT-abc (1 ms)
+    ✓ (d) gb-x ตัวพิมพ์เล็ก
+    ✓ (e) rule customer.groups.id
+    ✓ (f) affiliate ไม่สนตัวพิมพ์
+    ✓ (g) fixed ค่าส่ง (1 ms)
+    ✓ (h) code มีช่องว่าง
+    ✓ (h) code ยาวเกิน 64
+    ✓ (a)+(b) → not_flagged
+    ✓ (b)+(c) → automatic
+    ✓ (c)+(d) → buyget
+    ✓ (d)+(e) → group_buy
+    ✓ (e)+(f) → customer_specific
+    ✓ (f)+(g) → affiliate
+    ✓ (g)+(h) → fixed_shipping
+    ✓ rule อื่น (ไม่ใช่ customer.*/context) และ fixed ที่ไม่ใช่ค่าส่ง สกุลเงินของ region แสดงได้ (1 ms)
+    ✓ CONTEXT_RULE_ATTRIBUTES = region/country/sales channel/currency ตามชื่อ attribute ของ Medusa 2.23.1 (1 ms)
+    ✓ (e2) rule region.id → context_specific
+    ✓ (e2) rule shipping_address.country_code → context_specific
+    ✓ (e2) rule sales_channel_id → context_specific
+    ✓ (e2) rule currency_code → context_specific
+    ✓ (e2) fixed USD ในร้าน THB (1 ms)
+    ✓ (e2) fixed THB ตัวพิมพ์ใหญ่
+    ✓ (e2) fixed THB ร้านไม่มี region
+    ✓ (e2) regionCurrencies = null (ยังไม่รู้) → ข้ามการเทียบสกุลเงิน
+    ✓ (e2) percentage ที่ตั้ง currency_code ไม่ใช่ของ region ก็ไม่แสดง (Medusa เทียบ currency ทุกชนิด)
+    ✓ ลำดับ: customer_specific → context_specific → affiliate
+    ✓ PROMO_LINK_CODE ตรงตามกฎข้อ 209h (1 ms)
+  isPromotionUsableNow (กฎข้อ 210b)
+    ✓ ไม่มี campaign ไม่มี limit
+    ✓ starts_at อดีต ends_at อนาคต
+    ✓ starts_at = now
+    ✓ starts_at อนาคต (1 ms)
+    ✓ ends_at อดีต
+    ✓ ends_at = now
+    ✓ limit 1 used 1
+    ✓ limit 2 used 1
+    ✓ budget usage หมด
+    ✓ budget spend เหลือ (ทศนิยม)
+    ✓ budget spend หมด (ทศนิยม)
+    ✓ budget limit null (2 ms)
+    ✓ budget use_by_attribute แสดงเสมอ (1 ms)
+    ✓ budget spend_by_attribute แสดงเสมอ
+PASS src/api/store/promotion-codes/__tests__/route.unit.spec.ts
+  GET /store/promotion-codes — queries
+    ✓ 300 แถว (GB-* 250) → ≤ 2 query, ≤ 20 ตัว เรียง ends_at (null ท้าย) แล้ว code (9 ms)
+    ✓ ไม่มีผลผ่าน (a) → ไม่ query affiliate, รายการว่าง, ไม่ warn (1 ms)
+    ✓ map เป็นรูปสาธารณะ: value จาก raw_value, currency เฉพาะ fixed, limited_items จาก target_rules (1 ms)
+    ✓ rule region/country/sales channel/currency และสกุลเงินที่ไม่ใช่ของ region → ไม่แสดง; query ≤ 3 (1 ms)
+    ✓ ไม่มี candidate ที่มี currency_code → ไม่ query region (1 ms)
+    ✓ อ่านน้อยกว่าเพดาน → ไม่ warn
+PASS src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts
+  isStorefrontPublic (กฎ 212a)
+    ✓ true เฉพาะ boolean true (3 ms)
+  storefrontPublicHint (กฎ 212c)
+    ✓ promotion ปกติที่ active → null (สวิตช์เปิดได้ ไม่มี hint)
+    ✓ automatic → สวิตช์ disabled
+    ✓ buyget → สวิตช์ disabled
+    ✓ group_buy → สวิตช์ disabled
+    ✓ group_buy → สวิตช์ disabled
+    ✓ context_specific → สวิตช์ disabled
+    ✓ context_specific → สวิตช์ disabled
+    ✓ context_specific → สวิตช์ disabled (1 ms)
+    ✓ context_specific → สวิตช์ disabled
+    ✓ fixed_shipping → สวิตช์ disabled
+    ✓ code_format → สวิตช์ disabled
+    ✓ code_format → สวิตช์ disabled
+    ✓ rule อื่น (customer/items) ไม่มี hint ฝั่ง admin; context rule มาก่อน fixed ค่าส่ง
+    ✓ CONTEXT_RULE_ATTRIBUTES ของ admin ตรงกับของ backend (กฎ 223a)
+    ✓ hint context_specific (กฎข้อ 223d): en/th ตรงตัว (1 ms)
+    ✓ เหตุผลแรกตามลำดับของกฎ 209 (automatic มาก่อน code ผิดรูปแบบ)
+    ✓ status ≠ active → hint แสดงเมื่อเปิดใช้งาน (สวิตช์ยังเปิดได้)
+    ✓ campaign หมดเวลา (ends_at ≤ now) → hint หมดเวลา (สวิตช์ยังเปิดได้)
+    ✓ campaign ยังไม่เริ่ม (starts_at > now) → hint ยังไม่เริ่ม (สวิตช์ยังเปิดได้)
+    ✓ ลำดับ hint สถานะ: inactive → not_started → expired
+    ✓ ข้อห้ามมาก่อนสถานะ
+  storefrontPromoLink (กฎ 212d)
+    ✓ PROMO_LINK_CODE ของ admin ตรงกับของ backend (กฎ 209h)
+    ✓ มี storefront_url → URL เต็ม /th/promo/<code>
+    ✓ ไม่มี storefront_url (dev ไม่ตั้ง) → path
+    ✓ code ไม่ผ่าน PROMO_LINK_CODE หรือไม่มี code → null (ไม่ขึ้นกับสวิตช์)
+    ✓ code ใส่ด้วย encodeURIComponent
+  ข้อความของ widget (กฎ 212a, ADR-031)
+    ✓ storefrontPublic.title มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.switchLabel มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.linkLabel มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.copyLink มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.saved มีทั้ง en/th และ th มีอักษรไทย (2 ms)
+    ✓ storefrontPublic.saveFailed มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.automatic มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.buyget มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.group_buy มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.context_specific มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.fixed_shipping มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.code_format มีทั้ง en/th และ th มีอักษรไทย (1 ms)
+    ✓ storefrontPublic.hint.inactive มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.not_started มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.expired มีทั้ง en/th และ th มีอักษรไทย
+    ✓ hint not_started (กฎข้อ 224): en/th ตรงตัว
+    ✓ en ของหัวข้อ = Storefront code list และ th = แสดงในรายการโค้ดของร้าน
+    ✓ hint แปลตอนเรียก (1 ms)
+PASS src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts
+  config (กฎ 212)
+    ✓ id literal + zone promotion.details.side (2 ms)
+  render (กฎ 212a, c, d)
+    ✓ promotion ปกติ ไม่มีธง → Switch role=switch ปิด เปิดได้, หัวข้อ en, ไม่มี hint (10 ms)
+    ✓ metadata.storefront_public = true → aria-checked true; "true" string → ปิด (กฎ 212a) (3 ms)
+    ✓ ข้อห้าม (automatic) + ปิดอยู่ → Switch disabled + hint ข้อความ en (2 ms)
+    ✓ rule region.id ใน data.rules → Switch disabled + hint context_specific (กฎ 223d) (1 ms)
+    ✓ ข้อห้ามแต่เปิดอยู่ → Switch ยังกดปิดได้ (กฎ 211a) (1 ms)
+    ✓ status draft → hint inactive แต่ Switch เปิดได้ (1 ms)
+    ✓ campaign ยังไม่ถึง starts_at → hint not_started (กฎ 224) แต่ Switch เปิดได้ (2 ms)
+    ✓ ลิงก์แชร์: storefront_url → URL เต็ม + ปุ่ม Copy; null → path; ยังโหลด → ไม่แสดง (8 ms)
+    ✓ code ผิดรูปแบบ → ไม่มีลิงก์แชร์ (ไม่ขึ้นกับสวิตช์ — กฎ 212d) (3 ms)
+  การบันทึก (กฎ 212b) — ค่าที่ widget ส่งให้ useMutation
+    ✓ mutationFn → sdk.admin.promotion.update(id, { metadata: { storefront_public } }) (2 ms)
+    ✓ onSuccess → invalidate promotionsQueryKeys.detail(id) + lists() แล้ว toast.success (1 ms)
+    ✓ onError → toast.error ข้อความจาก backend; ไม่มีข้อความ → saveFailed (1 ms)
+PASS src/api/admin/promotions/__tests__/storefront-public.unit.spec.ts
+  STOREFRONT_PUBLIC_MESSAGES (AC-643 (10))
+    ✓ มีข้อความครบทุกเหตุผลของกฎข้อ 209 และทุกข้อความมีอักษรไทยและละติน (8 ms)
+  guardStorefrontPublic
+    ✓ ค่าผลของธงไม่ใช่ true ({"metadata": [Object]}) → next() โดยไม่ query affiliate (2 ms)
+    ✓ ค่าผลของธงไม่ใช่ true ({"metadata": [Object]}) → next() โดยไม่ query affiliate
+    ✓ ค่าผลของธงไม่ใช่ true ({"metadata": null}) → next() โดยไม่ query affiliate (2 ms)
+    ✓ ค่าผลของธงไม่ใช่ true ({"code": "AFF1"}) → next() โดยไม่ query affiliate (1 ms)
+    ✓ ค่าผลของธงไม่ใช่ true (undefined) → next() โดยไม่ query affiliate (1 ms)
+    ✓ ปิดธงของโค้ดที่เปิดไว้ได้เสมอ (1 ms)
+    ✓ เปิดธงของ percentage ปกติ → next(); promotion + affiliate รวม 2 query (1 ms)
+    ✓ ค่าเดิมทำให้ helper คืน automatic → 400 ข้อความของเหตุผลนั้น (1 ms)
+    ✓ ค่าเดิมทำให้ helper คืน buyget → 400 ข้อความของเหตุผลนั้น (1 ms)
+    ✓ ค่าเดิมทำให้ helper คืน group_buy → 400 ข้อความของเหตุผลนั้น
+    ✓ ค่าเดิมทำให้ helper คืน customer_specific → 400 ข้อความของเหตุผลนั้น (4 ms)
+    ✓ ค่าเดิมทำให้ helper คืน context_specific → 400 ข้อความของเหตุผลนั้น (1 ms)
+    ✓ ค่าเดิมทำให้ helper คืน context_specific → 400 ข้อความของเหตุผลนั้น
+    ✓ ค่าเดิมทำให้ helper คืน fixed_shipping → 400 ข้อความของเหตุผลนั้น
+    ✓ ค่าเดิมทำให้ helper คืน code_format → 400 ข้อความของเหตุผลนั้น
+    ✓ code ตรง affiliate (ไม่สนตัวพิมพ์) → 400 affiliate
+    ✓ ธงเปิดไว้แล้ว (ค่าเดิม) แก้ code เป็นค่าที่ตรง affiliate → 400
+    ✓ ค่าใน body มาก่อนค่าเดิม (field ต่อ field)
+    ✓ create: ใช้ rules ของ body และไม่ query promotion
+  guardStorefrontPublic — สกุลเงิน (กฎข้อ 223c)
+    ✓ fixed USD ร้านมีแค่ THB → 400 context_specific; query promotion + affiliate + region
+    ✓ fixed THB → next()
+    ✓ currency_code ของ body มาก่อนค่าเดิม
+    ✓ ไม่มี currency_code → ไม่ query region (1 ms)
+  ลำดับ middleware (กฎข้อ 211 — หลัง guard เดิมทั้งหมด)
+    ✓ /admin/promotions: guardStorefrontPublic อยู่ท้ายสุด
+    ✓ /admin/promotions/:id: guardStorefrontPublic อยู่ท้ายสุด
+Test Suites: 5 passed, 5 total
+Tests:       139 passed, 139 total
+Snapshots:   0 total
+Time:        3.534 s
+Ran all test suites matching /src\/lib\/__tests__\/public-promotion.unit.spec.ts|src\/api\/admin\/promotions\/__tests__\/storefront-public.unit.spec.ts|src\/api\/store\/promotion-codes\/__tests__\/route.unit.spec.ts|src\/admin\/lib\/__tests__\/promotion-storefront-public.unit.spec.ts|src\/admin\/__tests__\/promotion-storefront-public-widget.unit.spec.ts/i.
+
+## integration: TEST_TYPE=integration:http jest integration-tests/http/core-n29-public-promotion-codes.spec.ts
+    Note: If the index "IDX_user_email" fails to create, then delete any existing users with duplicate emails before retrying the migration.
+PASS integration-tests/http/core-n29-public-promotion-codes.spec.ts (10.859 s)
+    AC-641 — เฉพาะโค้ดที่มีธงและใช้ได้ตอนนี้
+      ✓ ไม่ login → 200 มีเฉพาะ PUB10, PUBFIX, PERCUST ในรูปสาธารณะ; POST → 404 (577 ms)
+      ✓ GB-*/gbt-* ที่มีธง และ promotion ที่มี link group_buy_group/group_buy_campaign (code อื่น) → ไม่อยู่ในผล (538 ms)
+      ✓ rule region/country/sales channel/currency และสกุลเงินที่ไม่ใช่ของ region → ไม่อยู่ในผล (240 ms)
+      ✓ ไม่มีโค้ดสาธารณะ → 200 รายการว่าง (168 ms)
+    AC-642 (2) — filter ตัดใน DB ไม่โตตามจำนวน GB-*
+      ✓ ทาง ①: PUBLIC_PROMOTION_FILTERS ได้เฉพาะ promotion ที่มีธง active ไม่ automatic (419 ms)
+      ✓ โค้ดมีธงเก่า 200 ตัว + ใหม่ 1 ตัว → ตัวใหม่อยู่ในผล (อ่าน created_at ใหม่ก่อน) (402 ms)
+      ✓ โค้ดมีธง 201 ตัว → อ่านไม่เกิน 200 แถว, logger.warn 1 ครั้ง (ไม่มี code ใน log), ส่ง 20 ตัว (298 ms)
+Tests:       7 passed, 7 total
+
+## integration: TEST_TYPE=integration:http jest integration-tests/http/core-n30-storefront-public-guard.spec.ts
+    Note: If the index "IDX_user_email" fails to create, then delete any existing users with duplicate emails before retrying the migration.
+PASS integration-tests/http/core-n30-storefront-public-guard.spec.ts (8.592 s)
+    ✓ (1) percentage ปกติ → 200; GET ได้ธง true และ metadata key เดิมยังอยู่ (356 ms)
+    ✓ (2)(3)(6)(7) customer rule / affiliate code / automatic → 400 ตามเหตุผล; ส่ง false → 200 (480 ms)
+    ✓ (4)(5)(7) GBT-* ของแคมเปญ → 400 group_buy (false → 200); GB-* ของกลุ่ม → ข้อความ locked เดิม (385 ms)
+    ✓ (8) POST /admin/promotions พร้อมธง + rule customer.groups.id → 400 และไม่มี promotion ถูกสร้าง (150 ms)
+    ✓ (11) rule region/sales channel หรือ fixed USD ในร้าน THB → 400 context_specific; fixed THB → 200 (256 ms)
+    ✓ (9) โค้ดที่เปิดธงแล้ว แก้ code เป็นค่าที่ตรง affiliate → 400 และ code เดิมไม่เปลี่ยน (168 ms)
+Tests:       6 passed, 6 total
+
+## ความไวของ test (ปิดเงื่อนไข context_specific ชั่วคราวแล้วคืนค่า ไม่ได้ commit)
+- core-n29: AC-685 ล้ม 1 / core-n30: AC-686 (11) ล้ม 1
+
+## unit ทั้งชุด backend: pnpm --filter backend test:unit
+Test Suites: 172 passed, 172 total
+Tests:       3430 passed, 3430 total
+
+## pnpm lint (0 error) && pnpm typecheck && pnpm --filter backend build: ผ่าน
