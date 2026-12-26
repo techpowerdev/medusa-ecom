@@ -576,7 +576,7 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
 | FS-N6 | 03 | "เหลือ N ชิ้น" บนหัวการ์ดหน้าแรก + หน้า "ดูทั้งหมด" จาก response สดเดิมของชิ้นสินค้า (กฎ 58) | AC-662–664 | — | 110+340 | ✓ ก่อน/หลัง | ☑ #1117 (train #1118) |
 | CORE-N37 | 01 | hotfix: e2e AC-267 (D1) flaky ที่ 375 — วัดหลัง transition ของปุ่มใช้โค้ดจบ (develop แดงหลัง #1118) | AC-267 | — | 5 | — | ☑ #1122 |
 | CORE-N38 | 01 | bug (D-1 qa #1120/#1124): โค้ด `draft`/`inactive`/campaign ไม่อยู่ในช่วง ทำให้แฟลชหลุด → นับเฉพาะโค้ดที่ active (กฎ 220, ภาคผนวก ADR-009 2026-12-26) | AC-665 | — | 15+210 | — | ☑ #1126 |
-| CORE-N39 | 01 | (ทาง ข) โค้ด active ที่ไม่ผ่าน rule/limit/งบ ไม่ทำให้แฟลชหลุด — dry run `computeActions` ใน hook (กฎ 220d) | — | CORE-N38 | — | — | ☐ ยังไม่เริ่ม |
+| CORE-N39 | 01 | (ทาง ข) โค้ด active ที่ไม่ผ่าน rule/limit/งบ ไม่ทำให้แฟลชหลุด — dry run `computeActions` ใน hook (กฎ 221 แทน 220d) | AC-666–667 | CORE-N38 | 30+230 | — | ☑ |
 
 - **ลำดับ**: CORE-N33 → CORE-N35 → CORE-N36 → CORE-N34 (stack — แตะ `discount-code/index.tsx` ทุกตัว) · FS-N6 ขนานได้ · release: CORE-N32–N36 ออกพร้อมกัน
 - CORE-N35 แก้ e2e/unit เดิมราว 20 ไฟล์ผ่าน helper ใหม่ `e2e/support/discount.ts` (รายการใน AC-658) — รัน e2e ทุก spec ที่อ้าง `/cart`, `/checkout`, `discount-*` ก่อน push
@@ -587,8 +587,8 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
 - **ผลจริง**: เอกสาร #1113 → train #1118 (CORE-N35 #1115, FS-N6 #1117) → hotfix CORE-N37 #1122 (develop แดงหลัง #1118) → train #1123 (CORE-N36 #1120 + GB-N24/GB-N26) → CORE-N34 #1124 → CORE-N38 #1126 ·
   ปิด 2026-12-26 ที่ develop `36cf4536` · AC-653 ✕ (แทนด้วย AC-661) · PR ปิดรอบแก้ถ้อยคำกฎ 217a (`sfui-19` ต้องคาด `data-slot="dialog-trigger"`) · ลำดับ ฟอร์ม → conflict → รายการ (217c) ตรงโค้ดหลัง CORE-N36 แล้ว
 - **backlog หลัง r76** (ตั้งเป็นแถว ☐ ในตาราง "Follow-up หลัง r76" ของ spec 01/03/04/09 — owner สั่งเมื่อพร้อม):
-  - (spec 01) CORE-N40 `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel · CORE-N41 โค้ด rule region/country/sales channel/currency แสดงทุกคน · CORE-N42 test `expireSession` ลบ cookie โค้ดค้าง ·
-    CORE-N43 test gap backend r76 · CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39)
+  - (spec 01) CORE-N40 `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel ☑ (ยอมรับพฤติกรรม Medusa + runbook, AC-669) · CORE-N41 โค้ด rule region/country/sales channel/currency แสดงทุกคน · CORE-N42 test `expireSession` ลบ cookie โค้ดค้าง ·
+    CORE-N43 test gap backend r76 · CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39) ☑ (กฎ 222)
   - (spec 03) FS-N7 flaky `fs-33-pdp-regular-price:152` · ☑ FS-N8 PDP `flash-remaining` ใช้ helper เดียว · (qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 — ไม่ใช่บั๊ก ไม่ตั้ง task)
   - (spec 04) GB-N27 `/g/` ไม่รู้ status แคมเปญ (ended ก่อน `ends_at` → ลิงก์ 404 + ฟอร์ม join ยังขึ้น) · GB-N28 ซ่อน `group-share-link` เมื่อเข้าร่วมไม่ได้ · GB-N29 ข้อความ 409 ซ้ำสองที่ ·
     GB-N30 carousel `prefers-reduced-motion` + iOS Safari · GB-N31 e2e `gb-n25` ที่ 768 · GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · GB-N33 `CreateTeamButton` login กลับหน้าแรก ·

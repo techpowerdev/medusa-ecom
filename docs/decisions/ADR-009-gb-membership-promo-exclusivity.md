@@ -75,7 +75,7 @@ D. ระบุ flash ด้วย link ไป module `flash_sale` — ผูก
 3. hook `setPromotionContext` ตั้งค่า `exclusivity.code_applied` เป็น `"true"` หากชุด code **ผลลัพธ์**ของการเรียกนี้
    (คิดตาม `action` add/remove/replace จาก code เดิมของ cart + input) มี promotion ที่ `is_automatic=false`
    อย่างน้อยหนึ่งตัว (รวม `GB-*`) มิฉะนั้นตั้งเป็น `"false"` — ต้องตั้งค่าเสมอ ไม่ปล่อยว่าง
-   (**หมายเหตุ 2026-12-26: นับเฉพาะ promotion ที่ active — ดูภาคผนวก CORE-N38 ท้ายเอกสาร; ข้อ 5 ใช้นิยามเดียวกัน**)
+   (**หมายเหตุ 2026-12-26: นับเฉพาะ promotion ที่ active — ดูภาคผนวก CORE-N38 ท้ายเอกสาร; ข้อ 5 ใช้นิยามเดียวกัน · context ของข้อนี้เพิ่ม dry run `computeActions` — ภาคผนวก CORE-N39 (ข้อ 5 ไม่เปลี่ยน)**)
 4. ผล: มี code ใดๆ → Medusa ไม่ใส่ flash ("code ชนะ"); ลบ code ออก → flash กลับมาเองในการคำนวณครั้งถัดไป;
    เข้าร่วม group buy (`GB-*` คือ code) → ส่วนลด GB ชนะ flash หลุดด้วยกลไกเดียวกัน
 5. hook `validate`: ปฏิเสธ (`PROMOTION_NOT_COMBINABLE`) เมื่อชุด code ผลลัพธ์มี `GB-*` ร่วมกับ code อื่นที่
@@ -185,3 +185,25 @@ context `"true"` ตัดแฟลช ส่วน Medusa 2.23.1 `computeAction
 + โค้ดที่ใช้ไม่ได้ไม่ทำให้ลูกค้าเสียราคาแฟลช; storefront ยังแสดง `PROMOTION_NOT_APPLICABLE` (โค้ดไม่อยู่ใน `cart.promotions`)
 + test: `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts`
 − โค้ด active ที่ไม่ผ่าน rule/limit/งบ ยังตัดแฟลชใน call นั้น (แฟลชกลับมาตอน refresh ครั้งถัดไป) จนกว่า CORE-N39
+
+## ภาคผนวก 2026-12-26 — dry run `computeActions` ใน context exclusivity (CORE-N39)
+สถานะ: **accepted** (owner 2026-12-26, Q-CORE-N38 = "ก แล้วค่อย ข" — นี่คือทาง ข; ขอบเขตการ dry run ตัดสินโดย session หลัก 2026-12-26) · เขียนโดย builder CORE-N39 ·
+spec 01 กฎ 221, AC-666–667 · ไม่เขียนทับภาคผนวก CORE-N38 (ทาง ก ยังเป็นด่านแรก)
+
+**บริบท** — หลัง CORE-N38 โค้ดที่ active ตาม `listActivePromotions` แต่ `computeActions` ไม่ให้ส่วนลด (rule ไม่ผ่าน เช่นยอดไม่ถึงขั้นต่ำ, currency ไม่ตรง,
+`limit` ครบ, งบ campaign หมด, ไม่มี target) ยังตั้ง context `"true"` → แฟลชหลุดใน call นั้นทั้งที่ Medusa ไม่ใส่โค้ด
+
+**การตัดสินใจ**
+1. ข้อ 3 ของเรื่องที่ 2 อ่านเป็น: `"true"` เมื่อชุด code ผลลัพธ์มีโค้ด `is_automatic=false` ที่ active (ภาคผนวก CORE-N38) **และ** dry run `computeActions`
+   ด้วยชุด code เดียวกันกับ context ของ cart + `exclusivity.code_applied = "true"` ได้ action `addItemAdjustment`/`addShippingMethodAdjustment` ของโค้ดนั้นอย่างน้อยหนึ่งตัว
+2. **dry run ทุกครั้งที่มีโค้ด manual active** ไม่ตรวจว่ามีแฟลช active — การตรวจแฟลชต้องอ่าน module `flash_sale` ขัดข้อ 2 ของเรื่องที่ 2 (PROMO-1 ไม่ผูกกับ FS);
+   ไม่มีโค้ด manual active → ไม่ dry run
+3. ข้อ 5 (hook `validate`), ข้อ 6 (ด่านสำรองตอน complete) และ handler ของ `computeAdjustmentsForPreviewWorkflow` ไม่เปลี่ยน — `GB-*` + โค้ด active ที่ไม่ผ่าน rule ยัง 409
+
+**ผลที่ตามมา**
++ ลูกค้าไม่เสียราคาแฟลชเพราะโค้ดที่ใช้ไม่ได้ทุกกรณีที่ `computeActions` ปฏิเสธ; Medusa ยังเป็นผู้ตัดสินส่วนลด (เราอ่าน action อย่างเดียว ไม่คำนวณเอง — ADR-003)
++ test: `integration-tests/http/core-n39-unusable-code-keeps-flash.spec.ts`
+− `computeActions` เพิ่ม 1 ครั้งต่อ call ของ `updateCartPromotionsWorkflow` ที่มีโค้ด manual active (รวม refresh ตอน add-to-cart/แก้จำนวน/เลือก shipping ของ cart ที่มีโค้ด)
+− dry run กับ call จริงของ Medusa ห่างกันระดับ ms (ดู CORE-N47) — ถ้าโค้ดเปลี่ยนสถานะในช่วงนั้น ผลเท่าก่อน CORE-N39 เฉพาะ call นั้น
+− โค้ดที่ dry run ใน `"true"` ไม่ได้ action แต่ได้ action ใน `"false"` (ในทางปฏิบัติไม่เกิด: context ต่างกันแค่ flag exclusivity และมุมมอง `items` ของ FS-31 ที่มีหน่วยน้อยกว่า)
+  จะซ้อนกับแฟลชได้ — ด่านสำรองข้อ 6 ตอน complete ยังปฏิเสธ

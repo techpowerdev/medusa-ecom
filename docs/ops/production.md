@@ -331,6 +331,16 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
   และ/หรือ `DELETE /admin/layouts/promotion.details/configuration` แล้ว reload หน้า `/app/promotions` และหน้า detail ของ promotion แบบ fixed ว่าข้อความอยู่บนสุด
   (หน้าอาจกระโดดเล็กน้อยตอนโหลด เพราะ layout configuration โหลดเป็น request แยก)
 
+## ซ่อนสินค้าจากหน้าร้าน (CORE-N40)
+ร้านมี sales channel เดียว → Medusa 2.23.1 **ไม่กรอง sales channel** ใน `GET /store/products` (middleware `applySalesChannelCrossModuleFilter` ลบ filter
+`sales_channel_id` เมื่อทั้งระบบมี channel ≤ 1) — สินค้าที่ถอดออกจาก sales channel ยังโผล่ในรายการ/ค้นหา/`?id=` ของหน้าร้าน แม้หน้าสินค้า (`/store/products/:id`) จะ 404
+1. ซ่อนสินค้า: admin → Products → เปิดสินค้า → Status เป็น **Draft** (หรือ `POST /admin/products/:id` `{ "status": "draft" }`) — **ห้าม**ใช้การถอดออกจาก sales channel แทน
+2. ตรวจหลังซ่อน (ไม่ต้อง login): `curl -s -H "x-publishable-api-key: <key>" "<backend>/store/products?id=<product_id>"` ต้องได้ `"count":0`
+   และ `<backend>/store/products/<product_id>` ได้ 404
+3. เปิดขายอีกครั้ง: Status เป็น **Published**
+4. ถ้าวันหนึ่งร้านมี sales channel ที่สอง รายการจะกรองตาม channel ของ publishable key — สินค้าที่ไม่อยู่ใน channel ใดเลยจะหายจากหน้าร้านทันที
+   ให้ตรวจว่าสินค้าที่ขายอยู่ผูกกับ channel ของ publishable key ครบก่อนสร้าง channel ที่สอง
+
 ## ลำดับ release (backend ก่อน storefront)
 ใช้ทุก release และ**บังคับ**เมื่อ migration หรือ field ของ search index เปลี่ยน (เช่น `PRICE_CURRENCIES`, spec 01 กฎข้อ 15):
 1. `medusa db:migrate` (compose prod: service `migrate` รันก่อน server/worker ด้วย `service_completed_successfully`)
