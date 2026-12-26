@@ -156,6 +156,9 @@ for (const viewport of VIEWPORTS) {
     await step("แคมเปญจบแล้ว → ไม่มีลิงก์ดูกลุ่มอื่น", async () => {
       await page.goto(`/${CC}/g/${tok.ended}`)
       await expect(page.getByTestId("group-page")).toBeVisible()
+      // GB-N39 (กฎ 89): หมดเวลา → หน้าสิ้นสุด (ไม่มีความคืบหน้า)
+      await expect(page.getByTestId("group-campaign-ended")).toBeVisible()
+      await expect(page.getByTestId("group-progress")).toHaveCount(0)
       await expect(other).toHaveCount(0)
     })
 
