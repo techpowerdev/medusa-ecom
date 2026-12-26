@@ -101,11 +101,22 @@ describe("Button (wrapper src/components/button.tsx ของ Button ใน src/
     expect(button.disabled).toBe(true)
   })
 
-  it("ไม่ loading → DOM เท่ากับ Button ของ shadcn ทุก attribute (wrapper ไม่เปลี่ยนหน้าตา)", () => {
+  // SFUI-N18 (กฎ 134): ต่างจาก shadcn ที่เดียวคือ transition (wrapper ส่ง class transition ที่ไม่รวม layout ทับ `transition-all`)
+  it("ไม่ loading → DOM เท่ากับ Button ของ shadcn ทุก attribute ยกเว้น transition (wrapper ไม่เปลี่ยนหน้าตา)", () => {
+    const TRANSITION =
+      "transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,box-shadow,opacity]"
     const props = { variant: "outline", size: "sm", className: "w-full", "data-testid": "x", type: "submit" } as const
-    const ui = render(<UiButton {...props}>ยืนยัน</UiButton>).innerHTML
+    const ui = render(
+      <UiButton {...props} className={`${TRANSITION} w-full`}>
+        ยืนยัน
+      </UiButton>
+    ).innerHTML
     expect(render(<Button {...props}>ยืนยัน</Button>).innerHTML).toBe(ui)
-    const disabled = render(<UiButton disabled>ยืนยัน</UiButton>).innerHTML
+    const disabled = render(
+      <UiButton disabled className={TRANSITION}>
+        ยืนยัน
+      </UiButton>
+    ).innerHTML
     expect(render(<Button disabled>ยืนยัน</Button>).innerHTML).toBe(disabled)
   })
 

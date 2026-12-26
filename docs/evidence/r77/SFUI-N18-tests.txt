@@ -1,0 +1,22 @@
+# SFUI-N18 — ผลทดสอบ (spec 09 กฎ 134, AC-695–697) — ปุ่ม isLoading ไม่กว้างขึ้นแบบ animate หลังจบ loading
+
+## Red บน develop (ก่อนแก้ src/components/button.tsx)
+- unit src/sfui-n18-button-transition.test.tsx: 5 failed | 1 passed (6) — expected classes not to contain "transition-all"
+- e2e e2e/sfui-n18-button-loading-transition.spec.ts: 1 failed — computed transition-property = "all"
+- e2e ขั้น loading → จบ (ตัดขั้น computed ออกเพื่อพิสูจน์ root cause): 1 failed —
+  transitionrun ของ layout: [padding-left, padding-right, padding-left, padding-right] (เข้า loading 16→12px + ออก 12→16px)
+
+## Green หลังแก้ (build จริง next build + next start, backend medusa develop, DB/Redis ของ task)
+- unit storefront ทั้งชุด (vitest): Test Files 266 passed (266) · Tests 3699 passed (3699)
+- e2e unit project (playwright --project=unit): 434 passed
+- e2e sfui-n18-button-loading-transition.spec.ts: 1 passed; --repeat-each=5: 5 passed
+- e2e ที่วัดปุ่ม/อ้างหน้าที่ใช้ปุ่ม (chromium): 63 passed, 3 skipped (Stripe จริง — รอ CI: AC-57 ×2 ของ sfui-19-button-size, sfui-3d-payment)
+  sfui-19-button-size, sfui-26g-discount-field-error, sfui-21-forms, sfui-21d-alert, sfui-23-followups, sfui-5a-common,
+  core-42-cart-voucher-layout, core-44-cart-summary-qty, core-47-cart-375-long-title, core-118-login-notice-under-header,
+  sfui-27-focus-under-header, core-19a-nav-cart-search, core-38-mobile-layout, core-n33-public-promo-flash-confirm,
+  core-n35-discount-dialog, sfui-12a-account-forms, sfui-14-autofill-border, sfui-14-menu-animation, sfui-n9-search-pending,
+  sfui-n17-address-delete-confirm, sfui-3d-payment, core-30-login-return, core-4h-auth-reason
+- computed style ของ [data-slot=button] (/th/account, /th/store, /th/products/t-shirt, /th/cart ที่ 390 และ 1280) develop vs หลังแก้:
+  ต่างเพียง transition-property ("all" → "color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow, opacity");
+  width/height/padding/font/สี/radius/opacity/box-shadow/transition-duration/timing เท่าเดิม
+- pnpm lint: 0 errors · pnpm typecheck: ผ่าน
