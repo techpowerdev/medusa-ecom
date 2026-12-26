@@ -67,6 +67,35 @@ const manualCodes = async (container: MedusaContainer, codes: string[]) => {
   return active.map((p) => p.code as string)
 }
 
+/** CORE-N39: dry run ของ context exclusivity — เป็น object เพื่อให้ integration test นับจำนวนครั้งได้ (AC-667) */
+export const exclusivityDryRun = {
+  computeActions: (promotionModule: PromotionServiceWithActive, codes: string[], context: unknown) =>
+    promotionModule.computeActions(codes, context as never),
+}
+
+const DISCOUNT_ACTIONS = new Set(["addItemAdjustment", "addShippingMethodAdjustment"])
+
+// CORE-N39 (กฎ 221, ภาคผนวก ADR-009 CORE-N39 — ทาง ข ของ Q-CORE-N38): โค้ด active ที่ Medusa ไม่ใส่ (ไม่ผ่าน rule/currency/limit/
+// งบ campaign/ไม่มี target) ต้องไม่ทำให้แฟลชหลุด → dry run `computeActions` ด้วย context เดียวกับ step ของ Medusa (cart + `"true"`)
+// นับเฉพาะโค้ด manual ที่ได้ action เพิ่มส่วนลด — dry run ทุกครั้งที่มีโค้ด manual active (ไม่ดูว่ามีแฟลช active: ADR-009 ข้อ 2)
+const discountedManualCodes = async (
+  container: MedusaContainer,
+  cart: Record<string, unknown>,
+  resulting: string[],
+  active: string[]
+) => {
+  if (!active.length) {
+    return []
+  }
+  const promotionModule = container.resolve<PromotionServiceWithActive>(Modules.PROMOTION)
+  const actions = (await exclusivityDryRun.computeActions(promotionModule, resulting, {
+    ...cart,
+    ...exclusivityPromotionContext(true),
+  })) as { action: string; code?: string }[]
+  const discounted = new Set(actions.filter((a) => DISCOUNT_ACTIONS.has(a.action)).map((a) => a.code))
+  return active.filter((code) => discounted.has(code))
+}
+
 const notCombinable = () =>
   new MedusaError(
     MedusaError.Types.CONFLICT,
@@ -76,7 +105,7 @@ const notCombinable = () =>
 
 type PromotionContextCompensation = { cart_id: string; previous: CartAllocationRow[] }
 
-// ชุด code ผลลัพธ์มี code (is_automatic=false) ที่ active → "true" ให้ Medusa ข้าม exclusive automatic promotion เอง
+// ชุด code ผลลัพธ์มี code (is_automatic=false) ที่ active และ Medusa จะใส่ส่วนลด (CORE-N39) → "true" ให้ Medusa ข้าม exclusive automatic promotion เอง
 // FS-31 (spec 03 กฎข้อ 35): หลังตัดสิน exclusivity → มุมมองหน่วยที่มีสิทธิ์ flash (`items`) + บันทึก allocation
 // compensation: step หลัง hook ล้ม → คืนชุด allocation เดิมของ cart
 updateCartPromotionsWorkflow.hooks.setPromotionContext(
@@ -86,7 +115,7 @@ updateCartPromotionsWorkflow.hooks.setPromotionContext(
       input: promo_codes ?? [],
       action: action as PromoCodeAction,
     })
-    const codes = await manualCodes(container, resulting)
+    const codes = await discountedManualCodes(container, cart, resulting, await manualCodes(container, resulting))
     const exclusivity = exclusivityPromotionContext(codes.length > 0)
     const { items, previous } = await flashEligibleItemsContext(container, {
       cart: cart as unknown as FlashCartLike,
