@@ -1951,7 +1951,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☐ |
+| GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ (กฎ 81, AC-672–674) |
 | GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☐ |
 | GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☐ |
 | GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
@@ -1962,6 +1962,20 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
 | GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` | review #1100, #1105, #1089, #1116 | — | ☐ |
+
+#### GB-N27 — `/g/` รู้ว่าแคมเปญจบแล้ว (กฎ 81, AC-672–674)
+81. (GB-N27 — **แก้กฎ 80b–c**) `GET /store/group-buy/groups/:token` (GB-11) เพิ่ม `campaign.live: boolean` = `isCampaignLive` ตัวเดียวกับ `campaigns/active` (กฎ 28c: status `active`
+    และ `starts_at` null หรือ ≤ now และ `ends_at` > now) — ไม่ส่ง status ดิบของ admin; `campaigns/active` คง allow-list เดิม (live เสมอ — ไม่เพิ่ม key) · storefront:
+    (a) `groupCampaignLive` = `live !== false` และเงื่อนไขวันที่เดิม (ไม่มี `live` — backend เก่า → วันที่อย่างเดียว) → `group-other-groups-link` ไม่แสดงเมื่อ admin ตั้ง `ended` ก่อน `ends_at`
+    (b) กลุ่ม `open` ยังไม่หมดเวลา, แคมเปญเริ่มแล้ว แต่ไม่ live → ไม่มีฟอร์ม join (`GroupJoin` ยัง mount แบบ `joinable=false` ตาม qa #238 D2) และแสดง `group-join-unavailable`
+        `data-reason="campaign_ended"` ข้อความ "แคมเปญนี้สิ้นสุดแล้ว" — **มาก่อน**สถานะของกฎ 80b ทุกตัว (รวม `mine` — backend ปฏิเสธทุกคน 400 `not_allowed` ตามกฎ 10);
+        แคมเปญยังไม่เริ่ม → พฤติกรรมเดิมของกฎ 49 (`group-starts-at`) ไม่ขึ้นข้อความนี้
+- ☑ AC-672 (กฎ 81) integration `group-buy-public.spec.ts`: กลุ่ม pool ของแคมเปญ live → `campaign.live: true`; admin ตั้ง `ended` (ends_at ยังไม่ถึง) → `false`, `group.status` = `open`,
+  response ไม่มี status ของแคมเปญ, แคมเปญไม่อยู่ใน `campaigns/active`; ชุด key ของ campaign ใน view = allow-list ของ AC-614 + `live` (AC-46, AC-615 ปรับ)
+- ☑ AC-673 (กฎ 81) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N27): `live: false` → `group-join-unavailable[data-reason="campaign_ended"]` ข้อความไทย ไม่มีฟอร์ม/ลิงก์กลุ่มอื่น;
+  ชนะ `sold_out`/`full`/`mine`; กลุ่ม failed + `live: false` → ไม่มีลิงก์; `live: true` → พฤติกรรมเดิม; ยังไม่เริ่ม → `group-starts-at` ไม่มีข้อความนี้
+- ☑ AC-674 (กฎ 81) e2e ใหม่ `e2e/gb-n27-group-campaign-ended.spec.ts` ที่ 390 และ 1280: admin ตั้ง `ended` ก่อน `ends_at` → `/th/g/<token>` `group-status[data-status="open"]`,
+  `data-reason="campaign_ended"` ข้อความไทย, ไม่มี `group-join`/`group-join-button`/`group-other-groups-link`, หน้าไม่ล้นแนวนอน
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

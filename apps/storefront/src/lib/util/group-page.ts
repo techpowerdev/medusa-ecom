@@ -40,6 +40,11 @@ export type PublicGroupBuyCampaign = {
   product_id: string | null
   /** GB-N20 กฎ 73: ยอดเข้าร่วมทั้งแคมเปญถึง `max_total_orders` แล้ว — backend เก่าไม่ส่ง → ถือ `false` (กฎ 75) */
   sold_out: boolean
+  /**
+   * GB-N27 กฎ 81: แคมเปญยัง live ตามกฎข้อ 28c (รวม status ที่ admin ตั้ง) — มีเฉพาะ view ของ GB-11 (`/g/`);
+   * ไม่มี (backend เก่า/`campaigns/active` ที่ live เสมอ) → ตัดสินจากวันที่อย่างเดียว
+   */
+  live?: boolean
 }
 
 /** GB-N21 กฎ 74: `closed_early` = ร้านปิดกลุ่มก่อน `ends_at` (มีเฉพาะใน view ของ `/g/` ที่หน้าใช้) */
@@ -92,9 +97,15 @@ export const GROUP_STATUS_LABEL: Record<PublicGroupBuyGroup["status"], string> =
 /** GB-N26 กฎ 80a: กลุ่มที่ร้านปิดก่อนกำหนด (`closed_early`) — failed อื่นคง `GROUP_STATUS_LABEL.failed` */
 export const GROUP_CLOSED_EARLY_LABEL = "ร้านปิดกลุ่มนี้ก่อนกำหนด"
 
-/** GB-N26 กฎ 80c: แคมเปญยัง live (เงื่อนไขเดียวกับ `campaigns/active` กฎข้อ 28c) — หน้ารายการไม่ `notFound` */
-export const groupCampaignLive = (campaign: Pick<PublicGroupBuyCampaign, "starts_at" | "ends_at">, now: number) =>
-  !!campaign.ends_at && Date.parse(campaign.ends_at) > now && !groupNotStarted(campaign, now)
+/**
+ * GB-N26 กฎ 80c: แคมเปญยัง live (เงื่อนไขเดียวกับ `campaigns/active` กฎข้อ 28c) — หน้ารายการไม่ `notFound`
+ * GB-N27 กฎ 81: `live: false` จาก backend (admin ตั้ง ended ก่อน `ends_at`) → ไม่ live แม้วันที่ยังไม่ถึง
+ */
+export const groupCampaignLive = (campaign: Pick<PublicGroupBuyCampaign, "starts_at" | "ends_at" | "live">, now: number) =>
+  campaign.live !== false && !!campaign.ends_at && Date.parse(campaign.ends_at) > now && !groupNotStarted(campaign, now)
+
+/** GB-N27 กฎ 81: กลุ่มยัง open แต่แคมเปญไม่ live แล้ว (และไม่ใช่ยังไม่เริ่ม) — `group-join-unavailable[data-reason="campaign_ended"]` */
+export const GROUP_CAMPAIGN_ENDED_LABEL = "แคมเปญนี้สิ้นสุดแล้ว"
 
 /**
  * GB-N23/GB-N26 (กฎ 77a, 80b): กลุ่มของลูกค้าในแคมเปญนี้จาก membership ของ GB-8 ที่ไม่ใช่ `cancelled`

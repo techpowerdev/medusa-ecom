@@ -1,5 +1,6 @@
 import { GROUP_JOIN_STATE_LABEL, poolJoinState, type PoolJoinState } from "@lib/util/group-list"
 import {
+  GROUP_CAMPAIGN_ENDED_LABEL,
   GROUP_CLOSED_EARLY_LABEL,
   GROUP_STATUS_LABEL,
   groupCampaignLive,
@@ -21,6 +22,8 @@ import GroupJoin from "./group-join"
 
 /** กฎ 80b: สถานะที่เข้าร่วมไม่ได้ก่อนกด (ไม่มีฟอร์ม join) — `mine` เห็นฟอร์มตามเดิม, `closed` ใช้พฤติกรรมเดิมของกลุ่มที่หมดเวลา */
 const UNAVAILABLE: PoolJoinState[] = ["sold_out", "full", "target_reached", "other_group"]
+type Unavailable = Exclude<PoolJoinState, "joinable"> | "campaign_ended"
+const UNAVAILABLE_LABEL: Record<Unavailable, string> = { ...GROUP_JOIN_STATE_LABEL, campaign_ended: GROUP_CAMPAIGN_ENDED_LABEL }
 
 type Props = {
   view: PublicGroupBuyGroupView
@@ -48,9 +51,12 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
   const loaded = "product" in product ? product.product : null
   // GB-N26 (กฎ 80b): เข้าร่วมไม่ได้ก่อนกด — team ใช้ helper เดียวกับ pool
   const state = poolJoinState(group, campaign, { now, myGroupId: myGroup?.id ?? null, inOtherGroup: myGroup !== null })
-  const unavailable = joinable && !notStarted && UNAVAILABLE.includes(state) ? (state as Exclude<PoolJoinState, "joinable">) : null
+  // GB-N27 (กฎ 81): แคมเปญไม่ live แล้ว (เช่น admin ตั้ง ended ก่อน ends_at) มาก่อนสถานะอื่น — backend ปฏิเสธทุกคนรวมสมาชิกเดิม
+  const campaignLive = groupCampaignLive(campaign, now)
+  const reason: Unavailable | null = !campaignLive ? "campaign_ended" : UNAVAILABLE.includes(state) ? (state as Unavailable) : null
+  const unavailable = joinable && !notStarted ? reason : null
   // กฎ 80c: ลิงก์กลุ่มอื่นเมื่อกลุ่มนี้เข้าร่วมไม่ได้ และแคมเปญยัง live (จบแล้วหน้ารายการเป็น notFound)
-  const showOtherGroups = (!joinable || unavailable !== null) && groupCampaignLive(campaign, now)
+  const showOtherGroups = (!joinable || unavailable !== null) && campaignLive
 
   return (
     <div className="content-container flex flex-col gap-y-6 py-8 small:py-12" data-testid="group-page">
@@ -118,7 +124,7 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
 
       {unavailable && (
         <p className="text-sm leading-6 font-semibold text-foreground" data-testid="group-join-unavailable" data-reason={unavailable}>
-          {GROUP_JOIN_STATE_LABEL[unavailable]}
+          {UNAVAILABLE_LABEL[unavailable]}
         </p>
       )}
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { GroupBuyMembership } from "@lib/util/group-buy-orders"
 import { GROUP_JOIN_STATE_LABEL } from "@lib/util/group-list"
-import type { PublicGroupBuyGroupView } from "@lib/util/group-page"
+import { GROUP_CAMPAIGN_ENDED_LABEL, type PublicGroupBuyGroupView } from "@lib/util/group-page"
 
 // GB-N26 (spec 04 กฎ 80, AC-626/628): หน้า `/<cc>/g/<token>` ของจริง — mock เฉพาะชั้นข้อมูล (product ผ่าน data function จริง)
 const { data } = vi.hoisted(() => ({
@@ -232,6 +232,53 @@ describe("GB-N26 หน้ากลุ่ม /g/ กรณีขอบ (AC-626)"
     data.view = view({ status: "failed" }, { starts_at: at(1) })
     await show()
     expect(one("group-other-groups-link")).toBeNull()
+  })
+})
+
+// GB-N27 (spec 04 กฎ 81, AC-673): admin ตั้ง ended ก่อน ends_at — backend ส่ง campaign.live = false (กลุ่มยัง open)
+describe("GB-N27 แคมเปญที่ admin ปิดก่อน ends_at (AC-673)", () => {
+  it("live false + กลุ่ม open ยังไม่หมดเวลา → group-join-unavailable[campaign_ended] ข้อความไทย ไม่มีฟอร์ม join/ลิงก์กลุ่มอื่น", async () => {
+    data.view = view({}, { live: false })
+    await show()
+    const box = one("group-join-unavailable")
+    expect(box?.getAttribute("data-reason")).toBe("campaign_ended")
+    expect(box?.textContent).toBe(GROUP_CAMPAIGN_ENDED_LABEL)
+    expect(box?.textContent).toMatch(/[\u0E00-\u0E7F]/)
+    expect(one("group-join-button")).toBeNull()
+    expect(one("group-join")).toBeNull()
+    expect(one("group-other-groups-link")).toBeNull()
+    expect(one("group-progress")).not.toBeNull()
+  })
+
+  it("live false ชนะสถานะอื่น (sold_out/full/mine) และกลุ่มที่ไม่ open → ไม่มีลิงก์กลุ่มอื่น", async () => {
+    signedIn([membership("g")])
+    data.view = view({ progress_people: 3 }, { live: false, sold_out: true })
+    await show()
+    expect(one("group-join-unavailable")?.getAttribute("data-reason")).toBe("campaign_ended")
+    expect(one("group-join-button")).toBeNull()
+
+    data.view = view({ status: "failed", closed_early: true }, { live: false })
+    await show()
+    expect(one("group-other-groups-link")).toBeNull()
+    expect(one("group-join-unavailable")).toBeNull()
+  })
+
+  it("live true หรือไม่มี live (backend เก่า) → ตัดสินจากวันที่ตามเดิม", async () => {
+    data.view = view({}, { live: true })
+    await show()
+    expect(one("group-join-button")).not.toBeNull()
+    expect(one("group-join-unavailable")).toBeNull()
+
+    data.view = view({ status: "succeeded" }, { live: true })
+    await show()
+    expect(one("group-other-groups-link")?.getAttribute("href")).toBe(OTHER_HREF)
+  })
+
+  it("แคมเปญยังไม่เริ่ม (live false เพราะ starts_at > now) → แสดงเวลาเริ่มตามเดิม ไม่ขึ้นว่าแคมเปญสิ้นสุด", async () => {
+    data.view = view({}, { live: false, starts_at: at(1) })
+    await show()
+    expect(one("group-starts-at")).not.toBeNull()
+    expect(one("group-join-unavailable")).toBeNull()
   })
 })
 
