@@ -2517,14 +2517,13 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 - ~~Q1~~ ตัดสินแล้ว (owner 2026-11-26): **ยอมรับ** browser ขั้นต่ำของ Tailwind v4 (Safari 16.4+, Chrome 111+, Firefox 128+)
 - ~~Q2~~ ตัดสินแล้ว (owner 2026-11-26): **งด release `develop → main`** ระหว่าง SFUI-2 merge จนถึง SFUI-6 merge (ยกเว้น hotfix); ทำงานแบบ stack ได้ (ดูหัวข้อ Tasks)
 
-## Follow-up หลัง r78 — spec 09 (r79)
+## Follow-up หลัง r78 — spec 09 (r79 — ปิดแล้ว 2026-12-27)
 ที่มา: notes ของ qa r78 ตอนปิดรอบ 2026-12-26 · owner สั่ง 2026-12-27 "ทำ follow-up ต่อ"
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N23 | ปุ่มเลือก option บน PDP เรียงค่าแบบ string (เช่น 500/1000/2000 แสดงเป็น 1000, 2000, 500) — พฤติกรรมเดิม; ตรวจว่ามาจาก starter หรือของเรา แล้วเสนอการเรียง (ตาม `rank`/ลำดับ variant ของ Medusa หรือเลข) ให้ owner ตัดสินก่อนแก้ | qa #1166 | — | ☑ |
-| SFUI-N24 | ปุ่มค่า option บน PDP ที่เป็นอักษรไทยล้วนยาวเท่ากัน (เช่น "แดง" ฿111 กับ "ฟ้า" ฿222) ได้ id ของ radio ซ้ำกัน → กด "ฟ้า" แล้วได้ราคาและ `v_id` ของ "แดง" (บั๊กเดิมก่อน r79) | qa #1169 (D2) | SFUI-N23 | ☑ |
-
+| SFUI-N23 | ปุ่มเลือก option บน PDP เรียงค่าแบบ string (เช่น 500/1000/2000 แสดงเป็น 1000, 2000, 500) — พฤติกรรมเดิม; ตรวจว่ามาจาก starter หรือของเรา แล้วเสนอการเรียง (ตาม `rank`/ลำดับ variant ของ Medusa หรือเลข) ให้ owner ตัดสินก่อนแก้ | qa #1166 | — | ☑ #1169 (train r79) (กฎ 136, AC-744–747) |
+| SFUI-N24 | ปุ่มค่า option บน PDP ที่เป็นอักษรไทยล้วนยาวเท่ากัน (เช่น "แดง" ฿111 กับ "ฟ้า" ฿222) ได้ id ของ radio ซ้ำกัน → กด "ฟ้า" แล้วได้ราคาและ `v_id` ของ "แดง" (บั๊กเดิมก่อน r79) | qa #1169 (D2) | SFUI-N23 | ☑ #1170 (train r79) (กฎ 137, AC-748–750) |
 ### กฎ (follow-up หลัง r78 — spec 09)
 136. (SFUI-N23 — owner 2026-12-27 "ตามที่แอดมินตั้ง แล้วตามตัวเลข") ลำดับค่าของ product option บนหน้าร้าน:
      (a) ที่มา: `OptionSelect` (`product-actions/option-select.tsx` — มาจาก starter) แค่ `option.values.map` → ลำดับตามที่ store API คืน ซึ่ง Medusa ไม่เรียงให้
@@ -2567,3 +2566,11 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 - ☑ AC-750 (SFUI-N24, กฎ 137a) e2e ใหม่ `e2e/sfui-n24-thai-option-id.spec.ts` ที่ 390 และ 1280: สินค้าของ test option "สี" ค่า แดง (฿111) / ฟ้า (฿222) → กด ฟ้า → แดง → ฟ้า
   แต่ละครั้ง `v_id` ใน URL = variant ของสีนั้น, `product-price` `data-value` = ราคาของสีนั้น และปุ่มนั้นถูกเลือก (ล้มก่อนแก้ — กดฟ้าได้ `v_id` ของแดง) ·
   `afterAll` ลบสินค้าแล้วลบ option ของ test
+
+## Follow-up หลัง r79 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ review/qa r79 ตอนปิดรอบ 2026-12-27 · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| SFUI-N25 | ตัวกรองตัวเลือกบน `/store` (`store-refinements/option-refinements.tsx` — facet จาก search index `sortBy: ["name:asc"]`) ยังเรียงแบบ string (500/1000/2000 → 1000, 2000, 500) ต่างจาก PDP (กฎ 136) → เสนอวิธีให้ owner ตัดสิน (ใช้กฎ 136 ฝั่งหน้าร้าน / `rank` ใน index) | qa #1169 D1, กฎ 136c | SFUI-N23 | ☐ |
+| SFUI-N26 | hygiene หลัง SFUI-N23/N24: (1) ค่าทศนิยมเรียงผิด (`1, 1.5, 1.25` — collator numeric เทียบทีละช่วง) (2) e2e `sfui-n24` ตรวจปุ่มที่เลือกด้วย class `border-primary` → `toBeChecked()` (3) seed `t-shirt`/`sweatshirt` ไม่ตั้ง `ranks` ทำให้หน้าร้านแสดง L, M, S → ตั้ง ranks ใน seed | review #1169/#1170, qa #1170 | SFUI-N24 | ☐ |
