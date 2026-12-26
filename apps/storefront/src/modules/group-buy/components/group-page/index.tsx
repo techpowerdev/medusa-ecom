@@ -3,6 +3,7 @@ import {
   GROUP_CAMPAIGN_ENDED_LABEL,
   GROUP_CLOSED_EARLY_LABEL,
   GROUP_STATUS_LABEL,
+  groupCampaignEnded,
   groupCampaignLive,
   groupDiscountValue,
   groupJoinable,
@@ -54,7 +55,7 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
   const campaignLive = groupCampaignLive(campaign, now)
   // GB-N39 (กฎ 89 — แทนกฎ 81b): แคมเปญเริ่มแล้วแต่ไม่ live (admin ปิด/หมดเวลา) → แค่สินค้า + "สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า
   // มาก่อนสถานะกลุ่มทุกตัว (รวม sold_out/mine); sold_out ที่ยัง live ไม่เข้าทางนี้
-  if (!campaignLive && !notStarted) {
+  if (groupCampaignEnded(campaign, now)) {
     return (
       <div className="content-container flex flex-col gap-y-6 py-8 small:py-12" data-testid="group-page">
         <h1 className="text-3xl font-semibold tracking-tight break-words">{campaign.name}</h1>

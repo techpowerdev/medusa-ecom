@@ -17,7 +17,8 @@ import { Spinner } from "@/components/ui/spinner"
 // และ focus ยังหลุดอยู่ (body/null) — ผู้ใช้ย้ายไปที่อื่นแล้วไม่ดึงกลับ; unmount ระหว่าง busy ไม่ทำอะไร
 // SFUI-N18 (กฎ 134): แทน `transition-all` ของ shadcn ด้วยรายการ property ที่ไม่รวม layout (สีชุดเดียวกับ `transition-colors` ของ Tailwind
 // + box-shadow ของ ring + opacity ของ disabled) — เดิม padding `has-[>svg]:px-3` ตอนมี Spinner ค่อยๆ กลับค่าปกติ 150ms หลังจบ loading (ปุ่มกว้างขึ้นแบบ animate — CORE-N37)
-// ผ่าน `cn` (tailwind-merge) จึงทับ `transition-all` ของ `ui/button` ได้ และ transition ที่ผู้เรียกส่งใน className ยังชนะ
+// ผ่าน `cn` (package `cn` ของ shadcn — ADR-030 ข้อ 3; แทน clsx + tailwind-merge, merge class กลุ่มเดียวกัน) จึงทับ `transition-all` ของ `ui/button` ได้
+// และ transition ที่ผู้เรียกส่งใน className ยังชนะ (SFUI-N21 กฎ 135c: เดิม comment เรียกว่า tailwind-merge)
 const TRANSITION = "transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,box-shadow,opacity]"
 
 // ใช้ hook จึงเป็น client component ("use client") — server component ที่ใช้ wrapper ส่งได้แค่ props ที่ serialize ได้ (ไม่มี handler อยู่แล้ว)

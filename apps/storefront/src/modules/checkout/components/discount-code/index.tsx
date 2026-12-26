@@ -1,8 +1,7 @@
 "use client"
 
-import { Button as LoadingButton } from "@/components/button"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogClose,
@@ -521,7 +520,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
                               {error && <FieldError data-testid="public-promo-error">{error}</FieldError>}
                             </ItemContent>
                             <ItemActions>
-                              <LoadingButton
+                              <Button
                                 variant="outline"
                                 disabled={applied || busy || conflict === "group_buy"}
                                 isLoading={applyingCode === card.code}
@@ -533,7 +532,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
                                 data-testid="public-promo-apply"
                               >
                                 {applied ? "ใช้แล้ว" : "ใช้โค้ด"}
-                              </LoadingButton>
+                              </Button>
                             </ItemActions>
                           </Item>
                         )

@@ -145,6 +145,56 @@ test.describe("stripeApi", () => {
     expect(calls).toHaveLength(0)
   })
 
+  // SFUI-N21 (spec 09 กฎ 135g, AC-733): root cause ของ flaky `pay-27-promptpay-amount-changed.spec.ts:400` (j) ใน CI ของ #1152 —
+  // `authorizePromptPay` poll `GET /v1/payment_intents/<id>` ทุก 500ms ระหว่างที่ Stripe ยังประมวลผล authorize ของ PI นั้น
+  // → 429 `lock_timeout` ("another API request or Stripe process is currently accessing it ... retry the request") → stripeApi throw
+  // ใน callback ของ expect.poll → test ล้มทันที (15.5 วิ ไม่ถึง timeout 60 วิ ของ poll) แล้ว retry ผ่าน
+  // แก้: GET (อ่านอย่างเดียว) ที่ได้ 429 ลองใหม่แบบเว้นระยะ; POST ไม่ลองซ้ำ; status อื่นล้มทันทีเหมือนเดิม
+  test.describe("SFUI-N21: GET ที่ได้ 429 ลองใหม่", () => {
+    const LOCK = { error: { code: "lock_timeout", type: "invalid_request_error", message: "This object cannot be accessed right now" } }
+    /** ตอบตามลำดับ [status, body] ทีละ request (ตัวสุดท้ายซ้ำ) */
+    const stubSequence = (responses: [number, unknown][]) => {
+      globalThis.fetch = (async (url: string, init: RequestInit) => {
+        calls.push({ url, init })
+        const [status, body] = responses[Math.min(calls.length - 1, responses.length - 1)]
+        return new Response(JSON.stringify(body), { status })
+      }) as typeof fetch
+    }
+
+    test("429 lock_timeout สองครั้งแล้ว 200 → คืนผลของครั้งที่สำเร็จ (เรียก 3 ครั้ง path เดิม)", async () => {
+      stubSequence([
+        [429, LOCK],
+        [429, LOCK],
+        [200, { id: "pi_1", status: "succeeded" }],
+      ])
+      const intent = await stripeApi<{ status: string }>("GET", "/v1/payment_intents/pi_1")
+      expect(intent.status).toBe("succeeded")
+      expect(calls.map((c) => `${c.init.method} ${new URL(c.url).pathname}`)).toEqual(Array(3).fill("GET /v1/payment_intents/pi_1"))
+    })
+
+    test("429 ทุกครั้ง → ล้มหลังลองครบ (1 + 4 ครั้ง) ด้วย error เดิม (method/path/status/body ไม่มี key)", async () => {
+      test.setTimeout(15_000)
+      stubSequence([[429, LOCK]])
+      const error = (await stripeApi("GET", "/v1/payment_intents/pi_1").catch((e: unknown) => e)) as Error
+      expect(calls).toHaveLength(5)
+      expect(error.message).toContain("GET /v1/payment_intents/pi_1 → 429")
+      expect(error.message).toContain("lock_timeout")
+      expect(error.message).not.toContain(KEY)
+    })
+
+    test("POST ได้ 429 → ไม่ลองซ้ำ (ไม่ idempotent) ล้มทันที; GET 404 → ล้มทันทีเหมือนเดิม", async () => {
+      stubSequence([[429, LOCK]])
+      const post = (await stripeApi("POST", "/v1/payment_intents/pi_1/cancel", {}).catch((e: unknown) => e)) as Error
+      expect(calls).toHaveLength(1)
+      expect(post.message).toContain("POST /v1/payment_intents/pi_1/cancel → 429")
+      calls = []
+      stubSequence([[404, { error: { code: "resource_missing" } }]])
+      const get = (await stripeApi("GET", "/v1/payment_intents/pi_x").catch((e: unknown) => e)) as Error
+      expect(calls).toHaveLength(1)
+      expect(get.message).toContain("404")
+    })
+  })
+
   test("key ไม่ใช่ sk_test_ → ไม่เรียก Stripe และ error ไม่มีค่า key", async () => {
     stubFetch(200, {})
     process.env.STRIPE_API_KEY = ["sk", "live", "E2ESEC1notAllowed"].join("_")

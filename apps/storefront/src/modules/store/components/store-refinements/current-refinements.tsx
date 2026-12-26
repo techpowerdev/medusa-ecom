@@ -3,7 +3,7 @@
 import { X } from "lucide-react"
 import { useClearRefinements, useCurrentRefinements } from "react-instantsearch"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { indexedCurrency, priceAttribute } from "@lib/search-client"
 import { convertToLocale } from "@lib/util/money"
 import {

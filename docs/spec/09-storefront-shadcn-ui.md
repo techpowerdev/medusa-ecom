@@ -2432,6 +2432,7 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 | SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 (กฎ 134, AC-695–697) | review #1122 | — | ☑ |
 | SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` (กฎ 132, AC-687) | qa #1117 | — | ☑ |
 | SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) (กฎ 133, AC-688) | review #1106 | — | ☑ |
+| SFUI-N21 | hygiene หน้าร้านหลัง r77: focus หลังยกเลิกเชื่อม LINE สำเร็จ (customer + affiliate), ปุ่มที่ import `ui/button` ตรง → wrapper (กฎ 134), comment/กฎ 134a เรื่อง `cn`, e2e `sfui-n18` `unrouteAll` ใน `finally`, comment `sfui-26g`, e2e `sfui-n19` ไม่พึ่งลำดับ `slice(0,6)`, flaky `pay-27` (j) (root cause Stripe 429 `lock_timeout`), e2e เปลี่ยน option แล้ว gallery เปลี่ยน (กฎ 135, AC-730–734) | review/qa #1136–#1140, #1143, #1152, #1154 | SFUI-N18, SFUI-N19, SFUI-N20 | ☑ |
 
 ### Business rules (follow-up หลัง r76 — spec 09)
 132. (SFUI-N19 — qa #1117) ชื่อคำเดียวยาวใน footer (ชื่อ collection/หมวดหมู่ที่ admin ตั้ง เช่นตัวเลขติดกันจากข้อมูล e2e) ต้องตัดบรรทัดในคอลัมน์ของตัวเอง:
@@ -2453,7 +2454,7 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 
 ### Business rules (follow-up หลัง r76 — spec 09)
 134. (SFUI-N18 — review #1122) ปุ่มของ wrapper `src/components/button.tsx` ไม่ transition property ของ layout (padding/width/height/margin):
-     (a) wrapper ส่ง class `transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,box-shadow,opacity]` ผ่าน `cn` (tailwind-merge)
+     (a) wrapper ส่ง class `transition-[color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,box-shadow,opacity]` ผ่าน `cn` (package `cn` ของ shadcn — แทน clsx + tailwind-merge; ถ้อยคำแก้โดย SFUI-N21 กฎ 135c)
          ทับ `transition-all` ของ `ui/button` (ห้ามแก้ `src/components/ui/button.tsx` — กฎ 2–3) — รายการ = สีชุดเดียวกับ `transition-colors` ของ Tailwind + `box-shadow` (ring ของ focus) + `opacity` (disabled);
          duration/timing คงค่าเดิมของ Tailwind (150ms); `transition-*` ที่ผู้เรียกส่งใน `className` ยังชนะ (ลำดับของ `cn`) และใช้กับ `asChild` ด้วย (class ส่งให้ลูกผ่าน Slot)
      (b) root cause: `has-[>svg]:px-3` ของ size default ทำให้ padding ระหว่าง loading (มี Spinner) = 12px แล้ว `transition-all` ค่อยๆ คืน 16px 150ms หลังจบ loading
@@ -2468,6 +2469,38 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
   และ `padding-left` ทันทีที่ `aria-busy` หาย (MutationObserver ก่อน paint) = ค่าปกติ (ล้มบน develop: `transitionrun` ของ `padding-left`/`padding-right`)
 - ☑ AC-697 (SFUI-N18, กฎ 134c) e2e เดียวกัน: hover → `transitionrun` ของ `background-color`; focus ด้วยคีย์บอร์ด → `transitionrun` ของ `box-shadow`; computed style ของ `[data-slot=button]`
   บน build จริง (/account, /store, /products/t-shirt, /cart ที่ 390/1280) เทียบ develop ต่างแค่ `transition-property`; e2e เดิมที่วัดปุ่ม (`sfui-19-button-size`, `sfui-26g`, `elementFromPoint` ADR-034 ฯลฯ) ผ่าน
+
+
+### Business rules (follow-up หลัง r76 — spec 09, SFUI-N21)
+135. (SFUI-N21 — hygiene หลัง r77; ไม่เปลี่ยนหน้าตา ยกเว้น focus ของ (a))
+     (a) ยกเลิกการเชื่อม LINE สำเร็จ (`line-link/index.tsx` — customer และ affiliate) → ปุ่ม `line-unlink-button` จะหายหลัง `router.refresh` (focus เคยตกที่ `body`)
+         → `onCloseAutoFocus` ของ dialog focus ข้อความสำเร็จ `line-link-success` (`Alert` ของ shadcn + `tabIndex={-1}` — อยู่ใน state จึงคงอยู่หลัง refresh และบอกผลของการกระทำ);
+         ปิดแบบไม่ยกเลิก/Esc → focus ปุ่มเปิดตามกฎ 133b เดิม; ยืนยันแล้วล้ม → dialog คงเปิดตามเดิม
+     (b) นอก `src/components/**` ไม่ import `Button` จาก `@/components/ui/button` ตรง — ใช้ wrapper `@/components/button` (transition ไม่รวม layout ตามกฎ 134; props อื่นส่งผ่าน
+         ตรงตัวรวม `asChild`/`ref`) · `buttonVariants` (class ของลิงก์ที่หน้าตาเป็นปุ่ม) ยัง import จาก `ui/` ได้ (wrapper ไม่ export, ไม่ใช่ `<button>`) · wrapper เป็น client component —
+         server component ที่ใช้ (`affiliate/layout`, `line-button`, `login`, `overview`) ส่งเฉพาะ props ที่ serialize ได้อยู่แล้ว
+     (c) comment ใน `src/components/button.tsx` และถ้อยคำกฎ 134a เรียก `cn` ว่า package `cn` ของ shadcn (ADR-030 ข้อ 3) ไม่ใช่ tailwind-merge
+     (d) e2e `sfui-n18-button-loading-transition` ถอด route ถ่วง server action ใน `finally` (assertion ล้มกลาง step แล้ว route ไม่ค้าง)
+     (e) comment ใน `e2e/sfui-26g-discount-field-error.spec.ts` อธิบาย `transition-all` เป็นอดีต (ก่อนกฎ 134) — การรอ animation คงไว้เป็นตาข่าย
+     (f) e2e `sfui-n19-footer-long-collection`: footer แสดง `slice(0, 6)` ของ `/store/collections` ที่ Medusa เรียง id ASC (ulid — เก่าก่อน) → หลังสร้าง collection อ่านรายการด้วย
+         query เดียวกับ footer แล้วเลือกชื่อของ test ที่อยู่ใน 6 อันแรกจริง (collection ที่สร้างทีหลังเรียงต่อท้าย จึงดันออกไม่ได้) แล้วรอชื่อนั้นตรงตัว — ไม่อยู่ใน 6 อันแรก = ล้มทันทีพร้อมเหตุผล
+     (g) flaky `pay-27-promptpay-amount-changed.spec.ts:400` (j) (CI #1152 shard 5): root cause = Stripe ตอบ 429 `lock_timeout` ให้ `GET /v1/payment_intents/<id>` ที่
+         `authorizePromptPay` poll ระหว่าง Stripe ยังประมวลผล authorize ของ PI นั้น → `stripeApi` throw ใน callback ของ `expect.poll` → test ล้มทันที (15.5 วิ ไม่ถึง timeout ของ poll)
+         → `stripeApi` (`e2e/support/stripe-api.ts`) ลอง **GET** ที่ได้ 429 ใหม่ 4 ครั้งเว้น 250/500/1000/2000ms (Stripe แนะนำให้ retry); POST ไม่ลองซ้ำ; status อื่นล้มทันที;
+         ไม่แตะ assertion ของ pay-27 · ในเครื่องไม่มี Stripe key จริง (ทำซ้ำด้วย `--repeat-each` ไม่ได้) — พิสูจน์จาก log ของ CI
+     (h) `ImageGallery` ของ PDP มี testid `variant-image-gallery` (กล่อง) และ `variant-image` + `data-image-id` (ต่อรูป) ให้ e2e ตรวจว่ารูปตาม variant ที่เลือก (`?v_id=`)
+
+### Acceptance criteria (follow-up หลัง r76 — spec 09, SFUI-N21)
+- ☑ AC-730 (SFUI-N21, กฎ 135a) unit render ของจริง `src/sfui-n20-line-unlink-dialog-focus.test.tsx` (customer + affiliate): ยืนยันสำเร็จ → dialog ปิด, `document.activeElement` = `line-link-success`
+  และหลัง render ใหม่เป็นยังไม่เชื่อม (ปุ่มเปิดหาย) focus ยังอยู่ที่ข้อความสำเร็จ ไม่ใช่ `body` (ล้มบน develop — focus ไปปุ่มเปิดที่กำลังจะหาย) ·
+  e2e `line-7-profile-link.spec.ts`/`line-8b-portal-profile-link.spec.ts` ขั้นยกเลิกเชื่อม: หลัง `line-link-button` ขึ้น `line-link-success` focused
+- ☑ AC-731 (SFUI-N21, กฎ 135b–c) static unit `e2e/sfui-n21-button-wrapper.unit.spec.ts` (parse ด้วย TypeScript): นอก `src/components/**` ไม่มีไฟล์ import `Button` จาก `ui/button`
+  (ล้มบน develop — 16 ไฟล์) + self-check (alias/หลายบรรทัดถูกจับ, `buttonVariants`/comment ไม่ถูกจับ) · unit/e2e เดิมของหน้าที่ปุ่มเปลี่ยน import ผ่าน
+- ☑ AC-732 (SFUI-N21, กฎ 135d–f) e2e `sfui-n18-button-loading-transition`, `sfui-26g-discount-field-error`, `sfui-n19-footer-long-collection` ผ่าน (n19 เลือกชื่อจาก query ของ footer)
+- ☑ AC-733 (SFUI-N21, กฎ 135g) unit `e2e/sec-1-stripe-key-out-of-trace.unit.spec.ts` (describe "SFUI-N21"): GET 429 `lock_timeout` 2 ครั้งแล้ว 200 → คืนผล (เรียก 3 ครั้ง);
+  429 ทุกครั้ง → ล้มหลัง 5 ครั้งด้วย error เดิม (ไม่มี key); POST 429 → 1 ครั้ง; GET 404 → 1 ครั้ง (สองเคสแรกล้มบน develop) · guard SEC-1 เดิมผ่าน · pay-27 รัน CI (ต้องใช้ Stripe key)
+- ☑ AC-734 (SFUI-N21, กฎ 135h) e2e ใหม่ `e2e/sfui-n21-pdp-variant-gallery.spec.ts` ที่ 390 และ 1280: สินค้า 2 สี 3 รูป (variant images) → เลือกแดง → `v_id` ของแดง และ gallery = รูปที่ 1;
+  เปลี่ยนเป็นน้ำเงิน → รูปที่ 2–3; กลับเป็นแดง → รูปที่ 1
 
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),

@@ -1963,6 +1963,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☑ (กฎ 91, AC-709–711) |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` (กฎ 92, AC-716–717) | review #1100, #1105, #1089, #1116 | — | ☑ |
 | GB-N39 | หน้า `/g/` ของแคมเปญที่ไม่ live (admin ปิด/หมดเวลา) ยังแสดงนับถอยหลัง/ความคืบหน้าของกลุ่ม → แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า; sold_out ที่ยัง live คงเดิม (owner Q-GB-N39 2026-12-26 · ข้ามเลข GB-N38 — ดูหมายเหตุด้านบน) | review #1132–#1134 | GB-N27, GB-N28, GB-N29 | ☑ (กฎ 89, AC-693–694) |
+| GB-N40 | hygiene กลุ่มหลัง r77: e2e `gb-n27` ยอม `?v_id=` ท้าย URL หน้าสินค้า, JSDoc `GROUP_CAMPAIGN_ENDED_LABEL`, หมายเหตุกฎ 81(b)/82(b) → 89, `/g/` หน้าสิ้นสุดไม่อ่านลูกค้า/membership, Progress เคารพ `prefers-reduced-motion`, unit GB-N34 reset ตัวนับ, unit AC-677 render หน้าจริง, unit `membership-status` ตรวจ import ด้วย AST, `LiveCardGroup` ใช้ `useCardFlashState` | review/qa #1144, #1135, #1132–#1134, #1149, #1150, #1155 | GB-N39 | ☑ (กฎ 93, AC-725–729) |
 
 #### GB-N27 — `/g/` รู้ว่าแคมเปญจบแล้ว (กฎ 81, AC-672–674)
 81. (GB-N27 — **แก้กฎ 80b–c**) `GET /store/group-buy/groups/:token` (GB-11) เพิ่ม `campaign.live: boolean` = `isCampaignLive` ตัวเดียวกับ `campaigns/active` (กฎ 28c: status `active`
@@ -1971,6 +1972,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
     (b) กลุ่ม `open` ยังไม่หมดเวลา, แคมเปญเริ่มแล้ว แต่ไม่ live → ไม่มีฟอร์ม join (`GroupJoin` ยัง mount แบบ `joinable=false` ตาม qa #238 D2) และแสดง `group-join-unavailable`
         `data-reason="campaign_ended"` ข้อความ "แคมเปญนี้สิ้นสุดแล้ว" — **มาก่อน**สถานะของกฎ 80b ทุกตัว (รวม `mine` — backend ปฏิเสธทุกคน 400 `not_allowed` ตามกฎ 10);
         แคมเปญยังไม่เริ่ม → พฤติกรรมเดิมของกฎ 49 (`group-starts-at`) ไม่ขึ้นข้อความนี้
+        (หมายเหตุ GB-N40: ข้อ (b) ถูกแทนด้วยกฎ 89 (GB-N39) — แคมเปญเริ่มแล้วแต่ไม่ live แสดงหน้าสิ้นสุด `group-campaign-ended` ไม่มี `GroupJoin`/`data-reason="campaign_ended"`; ข้อ (a) คงเดิม)
 - ☑ AC-672 (กฎ 81) integration `group-buy-public.spec.ts`: กลุ่ม pool ของแคมเปญ live → `campaign.live: true`; admin ตั้ง `ended` (ends_at ยังไม่ถึง) → `false`, `group.status` = `open`,
   response ไม่มี status ของแคมเปญ, แคมเปญไม่อยู่ใน `campaigns/active`; ชุด key ของ campaign ใน view = allow-list ของ AC-614 + `live` (AC-46, AC-615 ปรับ)
 - ☑ AC-673 (กฎ 81) (ส่วน `campaign_ended` แก้โดย GB-N39 กฎ 89 → `group-campaign-ended`) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N27): `live: false` → `group-join-unavailable[data-reason="campaign_ended"]` ข้อความไทย ไม่มีฟอร์ม/ลิงก์กลุ่มอื่น;
@@ -1983,6 +1985,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
     (a) `poolJoinState` แบบ**ไม่ระบุลูกค้า** (`myGroupId: null`, `inOtherGroup: false`) = `joinable` — ซ่อนเมื่อกลุ่มไม่ open/หมดเวลา, `sold_out`, `target_reached`, `full`
         (รวมสมาชิกของกลุ่มที่เต็มแล้ว); ผู้ดูที่อยู่กลุ่มอื่น (`other_group`) หรือเป็นสมาชิก (`mine`) ของกลุ่มที่ยังรับคน **ยังเห็น** (เพื่อนยังเข้าร่วมได้)
     (b) แคมเปญไม่จบตามกฎ 81 (`groupCampaignLive` หรือยังไม่เริ่ม — กลุ่มของแคมเปญที่ยังไม่เริ่มแชร์ล่วงหน้าได้ตามเดิม)
+        (หมายเหตุ GB-N40: ตั้งแต่กฎ 89 (GB-N39) แคมเปญที่จบแล้วเข้าหน้าสิ้นสุดซึ่งไม่มีส่วนแชร์เลย — ข้อนี้จึงมีผลผ่านกฎ 89 ไม่ใช่เงื่อนไขของ `shareable`)
     (c) สินค้าไม่ใช่ "ไม่ขายใน region" (`{ product: null }` ของกฎ 80e); โหลดสินค้าล้ม (`{ error: true }` — ชั่วคราว) ยังแสดง
 - ☑ AC-675 (กฎ 82) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N28): `sold_out`/`full`/`target_reached`/`live: false`/สินค้าว่าง/สมาชิกของกลุ่มเต็ม → ไม่มี `group-share-link`/`group-share-copy`;
   กลุ่มปกติ/ผู้ดูอยู่กลุ่มอื่น/สมาชิกของกลุ่มที่ยังรับคน/โหลดสินค้าล้ม/แคมเปญยังไม่เริ่ม → มี href `/th/g/<token>`
@@ -2111,6 +2114,33 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
   (ลบเงื่อนไข `!campaign.sold_out` ของ `group-list-empty` แล้ว test ล้ม)
 - ☑ AC-717 (GB-N37, กฎ 92a, c) e2e: `gb-n12-card-group-price` (afterAll แบบใหม่), `fs-43-flash-campaign-page`, `fs-n5-campaign-quota-full`, `fs-n6-campaign-remaining-live`, `sfui-5b-catalog`, `sfui-6-parity`,
   `gb-n25-home-campaigns-layout`, `gb-n23-group-list` ผ่าน
+
+
+#### GB-N40 — hygiene กลุ่มหลัง r77 (กฎ 93, AC-725–729)
+93. (GB-N40 — ไม่เปลี่ยนพฤติกรรมที่ผู้ใช้เห็น ยกเว้น (e)) nit ของ review/qa r77:
+    (a) e2e `gb-n27-group-campaign-ended` หลังกด `group-ended-product-link` ตรวจ path `/<cc>/products/<handle>` และยอม query ต่อท้าย (`?v_id=` ที่หน้าสินค้าใส่เองด้วย History API — spec 03 FS-N7)
+        — แก้แล้วใน train #1159 (regex `(\\?|$)`) จึงไม่แก้ซ้ำใน GB-N40 (กัน conflict)
+    (b) JSDoc ของ `GROUP_CAMPAIGN_ENDED_LABEL` (`src/lib/util/group-page.ts`) อ้าง `group-campaign-ended` ของกฎ 89 (เลิกอ้าง `data-reason="campaign_ended"`)
+    (c) กฎ 81(b) และ 82(b) เติมหมายเหตุชี้กฎ 89 (ไม่เขียนทับถ้อยคำเดิม)
+    (d) หน้า `/<cc>/g/<token>` ตัดสินหน้าสิ้นสุดด้วย helper `groupCampaignEnded` (= `!groupCampaignLive && !groupNotStarted` ตัวเดียวกับ `GroupPage` — กฎ 89) ด้วย `now` ค่าเดียวกับที่ส่งให้หน้า;
+        หน้าสิ้นสุด → **ไม่เรียก** `retrieveCustomer()` และ `listGroupBuyMemberships()` (หน้าไม่ใช้ที่อยู่/membership) · แคมเปญ live/ยังไม่เริ่ม → อ่านตามกฎ 80b เดิม
+    (e) wrapper `src/components/progress.tsx` ใส่ class `motion-reduce:*:data-[slot=progress-indicator]:transition-none` ที่ Root → ผู้ใช้ที่ตั้ง `prefers-reduced-motion: reduce`
+        indicator ไม่มี transition (`transition-property: none`); ไม่ reduce → `transition-all` ของ CLI คงเดิม (กฎ 88); ไม่แก้ `ui/progress.tsx` (spec 09 กฎ 2–3)
+    (f) unit GB-N34 (`gb-n23-group-list-page.test.tsx`) reset ตัวนับ `listGroupBuyMemberships` ก่อนเคส `retrieveCustomer` reject แล้วคาด 0 ของเคสนั้นเอง
+    (g) unit AC-677 ส่วนแรก render `GroupPage` ของจริง (หน้า + `GroupJoin`) แทน `GroupJoin` เดี่ยว — join ได้ 409 `GB_GROUP_FULL` แล้วหน้า render ใหม่เป็นกลุ่มเต็ม → ข้อความกลุ่มเต็มครั้งเดียว
+        (render `GroupJoin` เดี่ยวผ่านบนโค้ดก่อน GB-N29 เพราะ prop `unavailableNotice` ถูกเมิน จึงจับบั๊กข้อความซ้ำของหน้าไม่ได้)
+    (h) unit `membership-status.unit.spec.ts` (backend) ตรวจการ import `ACTIVE_MEMBERSHIP_STATUSES` ด้วย parser ของ TypeScript (`ts.createSourceFile`) + resolve path ของ module specifier
+        แทน regex บนข้อความ (regex เดิมไม่รับ quote เดี่ยว/alias และนับบรรทัด comment ว่า import)
+    (i) `LiveCardGroup` (`card-group-price/live.tsx`) อ่าน `CardFlashState` ทั้งก้อนด้วย `useCardFlashState()` แล้วส่งให้ `flashPriceAbsent` ตรง (เดิมประกอบ `{ ready, prices }` เอง)
+- ☑ AC-725 (กฎ 93a–c) e2e `gb-n27-group-campaign-ended.spec.ts` ผ่านที่ 390/1280 (ข้อ (a) มาจาก #1159); JSDoc และหมายเหตุกฎ 81(b)/82(b) ตามข้อ (b)–(c)
+- ☑ AC-726 (กฎ 93d) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N39): ลูกค้า login + แคมเปญ admin ปิด/หมดเวลา → หน้าสิ้นสุด, `retrieveCustomer` 0 ครั้ง, `listGroupBuyMemberships` 0 ครั้ง
+  (ล้มบน develop — ได้ 1); แคมเปญ live และยังไม่เริ่ม → อ่านลูกค้า + membership อย่างละ 1 ครั้งต่อการเปิดหน้า
+- ☑ AC-727 (กฎ 93e) unit `src/gb-n32-group-progress.test.tsx`: Root ของแถบ (`/g/` + หน้ารายการ) มี class reduced-motion (ล้มบน develop) · e2e `gb-n32-group-progress.spec.ts` test ใหม่:
+  `/g/<token>` และหน้ารายการ ไม่ reduce → indicator `transition-property: all`; `emulateMedia({ reducedMotion: "reduce" })` → `none` · AC-703 เดิมผ่าน
+- ☑ AC-728 (กฎ 93f–g) unit `gb-n23-group-list-page.test.tsx` เคส reject คาด 0 หลัง reset และแถวตามสถานะแบบไม่ระบุลูกค้า; unit `group-join.test.tsx` GB-N29 ส่วนแรก render `GroupPage`
+  → `group-join-error` 1, ไม่มี `group-join-unavailable`, ข้อความกลุ่มเต็มครั้งเดียว — mutation: ให้หน้าแสดง `unavailableNotice` เองเสมอ → test ล้ม (บน `GroupJoin` เดี่ยวไม่ล้ม); ส่วน mount ใหม่ไม่มี error คงเดิม
+- ☑ AC-729 (กฎ 93h–i) unit `membership-status.unit.spec.ts`: 4 ไฟล์ import ผ่าน AST; test ใหม่ของตัวตรวจ — import หลายบรรทัด/quote เดี่ยว/alias ผ่าน; `import type`/`{ type … }`/import จากไฟล์อื่น/ชื่ออื่น/บรรทัด comment ไม่ผ่าน
+  (regex เดิมให้ผลผิดกับ quote เดี่ยว + alias และบรรทัด comment) · `LiveCardGroup` ใช้ `useCardFlashState` — unit `gb-n13-live-card-group-price`/`fs-n3-card-flash-ready` ผ่านไม่แก้
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

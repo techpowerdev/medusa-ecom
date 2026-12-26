@@ -1,10 +1,13 @@
 import { deleteAllThenExpectOk } from "./support/cleanup"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
-import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok } from "./support/medusa"
+import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok, publishableKey } from "./support/medusa"
 
 // SFUI-N19 (spec 09 กฎข้อ 132, AC-687): ชื่อ collection เป็นคำเดียวยาว (ตัวเลขติดกันแบบชื่อที่ e2e สร้าง — qa #1117) ใน footer
 // ตัดบรรทัดในคอลัมน์ของตัวเอง หน้าไม่ล้นแนวนอนที่ 320/390 — สร้าง 4 collection (> 3 = รายการ 2 คอลัมน์ กรณีแคบที่สุด)
 // footer อ่าน collection ผ่าน Data Cache (`CATALOG_REVALIDATE_SECONDS` 60 — FS-17) → reload จนเห็นชื่อ (≤ 150 วิ)
+// SFUI-N21 (spec 09 กฎ 135f, AC-733): footer แสดง `slice(0, 6)` ของ `/store/collections` (query เดียวกับ footer) ซึ่ง Medusa เรียง id ASC เป็นค่าเริ่ม
+// (ulid — เก่าก่อน) → collection ของ test อยู่ท้ายรายการ: หลังสร้างอ่านรายการด้วย query เดียวกันแล้วเลือกชื่อของเราที่อยู่ใน 6 อันแรกจริง
+// (collection ที่สร้างทีหลังเรียงต่อท้าย จึงดันตัวที่เลือกออกไม่ได้) แล้วรอชื่อนั้นตรงตัว — ไม่พึ่งลำดับที่สมมติ
 test.use({ evidenceTarget: { feature: "r77", taskId: "SFUI-N19" } })
 
 const VIEWPORTS = [
@@ -15,6 +18,8 @@ const VIEWPORTS = [
 let admin: Headers
 const collectionIds: string[] = []
 let title = ""
+/** ชื่อ collection ของ test ที่อยู่ใน 6 อันแรกของ footer จริง (เลือกจาก query เดียวกับ footer ใน beforeAll) */
+let visibleTitle = ""
 
 test.beforeAll(async ({ request }) => {
   admin = await adminHeaders(request)
@@ -31,6 +36,16 @@ test.beforeAll(async ({ request }) => {
     )
     collectionIds.push(collection.id)
   }
+  const pk = await publishableKey(request, admin)
+  const { collections } = await ok(
+    await request.get(`${BACKEND_URL}/store/collections?fields=id,handle,title&limit=100&offset=0`, { headers: { "x-publishable-api-key": pk } }),
+    "list collections (query ของ footer)"
+  )
+  const shown = (collections as { id: string; title: string }[]).slice(0, 6)
+  const mine = shown.find((c) => collectionIds.includes(c.id))
+  expect(mine, `collection ของ test อยู่ใน 6 อันแรกของ footer (มี collection เก่ากว่า ${shown.length} อันแรกทั้งหมด)`).toBeDefined()
+  visibleTitle = mine!.title
+  expect((collections as unknown[]).length, "> 3 collection = รายการ 2 คอลัมน์").toBeGreaterThan(3)
 })
 
 test.afterAll(async ({ request }) => {
@@ -41,7 +56,8 @@ test("AC-687: ชื่อ collection คำเดียวยาวใน foote
   test.setTimeout(240_000)
   expect(title.length).toBeGreaterThanOrEqual(30)
   expect(title).not.toMatch(/\s/)
-  const links = page.getByTestId("footer-collection-link").filter({ hasText: title })
+  expect(visibleTitle.startsWith(title)).toBe(true)
+  const links = page.getByTestId("footer-collection-link").filter({ hasText: new RegExp(`^${visibleTitle}$`) })
 
   await step("footer แสดง collection ชื่อยาวของ test (รอ Data Cache)", async () => {
     await page.setViewportSize(VIEWPORTS[0])

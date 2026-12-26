@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Spinner } from "@/components/ui/spinner"
 import { loginAffiliateWithLine } from "@lib/data/affiliate-portal"
 import { loginWithLine } from "@lib/data/line-auth"

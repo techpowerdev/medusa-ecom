@@ -8,7 +8,7 @@ import {
   StorePrice,
 } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { cn } from "@/lib/utils"
 import { CircleCheck, X } from "lucide-react"
 import { useState } from "react"

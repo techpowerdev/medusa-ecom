@@ -1,6 +1,7 @@
 "use client"
 
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/button"
+import { buttonVariants } from "@/components/ui/button"
 import {
   Popover,
   PopoverAnchor,

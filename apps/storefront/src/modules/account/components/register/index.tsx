@@ -8,7 +8,7 @@ import { LOGIN_VIEW, loginViewHref } from "@modules/account/templates/login-temp
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PendingAddToCartFields from "@modules/account/components/pending-add-to-cart-fields"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"

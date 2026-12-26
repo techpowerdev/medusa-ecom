@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { cardGroupPrice } from "@lib/util/card-group-price"
 import { flashPriceAbsent } from "@lib/util/flash-sale"
 import type { ActiveGroupBuyCampaign } from "@lib/util/home-campaigns"
-import { CardFlashView, useCardFlashPrice, useCardFlashReady } from "../flash-sale"
+import { CardFlashView, useCardFlashState } from "../flash-sale"
 import { CardGroupBadge, CardGroupPriceView, CardGroupTarget } from "."
 
 /**
@@ -33,13 +33,14 @@ export function LiveCardGroup({
   /** ราคาเดิมของการ์ด (`PreviewPrice`) */
   fallback: ReactNode
 }) {
-  const ready = useCardFlashReady()
-  const entry = useCardFlashPrice(productId)
+  // GB-N40 (spec 04 กฎ 93i): อ่าน CardFlashState ทั้งก้อนจาก Provider (แบบ group-campaign-gate) ไม่ประกอบ state เอง
+  const flash = useCardFlashState()
+  const entry = flash.prices[productId]
   const group = cardGroupPrice({
     campaigns: groupCampaigns,
     amount,
     currencyCode,
-    flashAbsent: flashPriceAbsent({ ready, prices: entry ? { [productId]: entry } : {} }, productId),
+    flashAbsent: flashPriceAbsent(flash, productId),
     // eslint-disable-next-line react-hooks/purity -- ตัดสิน ณ ตอนข้อมูลแฟลชพร้อม (กฎ 66b); ไม่ประเมินซ้ำ (66c)
     now: Date.now(),
   })

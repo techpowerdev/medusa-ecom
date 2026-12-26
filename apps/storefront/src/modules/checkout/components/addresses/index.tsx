@@ -18,7 +18,7 @@ import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
 import { SubmitButton } from "../submit-button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Spinner } from "@/components/ui/spinner"
 
 const INITIAL_STATE: SetAddressesState = { error: null }

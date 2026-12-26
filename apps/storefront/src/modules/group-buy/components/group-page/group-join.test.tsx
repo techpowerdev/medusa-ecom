@@ -238,27 +238,77 @@ describe("AC-279 (1) group-join: <form> + react-hook-form (กฎ 107)", () => {
   })
 
   // GB-N29 (spec 04 กฎ 83, AC-677): หลัง 409 หน้า render ใหม่เป็น "เข้าร่วมไม่ได้" — ข้อความเดียว (error ของ join) ไม่ซ้อนกับ group-join-unavailable
-  it("GB-N29: 409 GB_GROUP_FULL แล้ว render ใหม่ joinable=false + unavailableNotice → group-join-error ที่เดียว; ไม่มี error → แสดง notice", async () => {
-    const notice = (
-      <p data-testid="group-join-unavailable" data-reason="full">
-        {groupJoinActionMessage("GB_GROUP_FULL")}
-      </p>
-    )
-    render()
+  // GB-N40 (กฎ 93g, AC-728): ส่วนแรก render `GroupPage` ของจริง (หน้า + GroupJoin) — ข้อความซ้ำเกิดจากหน้า render notice เองข้าง GroupJoin
+  // (render GroupJoin เดี่ยวผ่านบนโค้ดก่อน GB-N29 เพราะ prop `unavailableNotice` ถูกเมิน จึงจับบั๊กไม่ได้)
+  it("GB-N29: 409 GB_GROUP_FULL แล้วหน้า render ใหม่เป็นกลุ่มเต็ม → group-join-error ที่เดียว; ไม่มี error → แสดง notice", async () => {
+    const { default: GroupPage } = await import(".")
+    const NOW = Date.parse("2026-12-26T00:00:00Z")
+    const at = (hours: number) => new Date(NOW + hours * 3600_000).toISOString()
+    const pageView = (progress_people: number) => ({
+      group: {
+        id: "g",
+        name: null,
+        join_token: "tok",
+        status: "open" as const,
+        kind: "pool" as const,
+        starts_at: null,
+        ends_at: at(10),
+        progress_orders: 0,
+        progress_units: 1,
+        progress_people,
+        closed_early: false,
+      },
+      campaign: {
+        id: "gbc_1",
+        name: "แคมเปญกลุ่ม",
+        starts_at: null,
+        ends_at: at(48),
+        live: true,
+        target_type: "units" as const,
+        target_value: 5,
+        group_mode: "pool" as const,
+        max_people_per_group: 3,
+        max_units_per_person: 5,
+        team_duration_hours: null,
+        pay_within_hours: 24,
+        discount: { type: "percentage" as const, value: 10, currency_code: null },
+        product_id: "prod_1",
+        sold_out: false,
+      },
+    })
+    const loaded = { ...product, handle: "shirt", thumbnail: null, images: [] } as unknown as HttpTypes.StoreProduct
+    const renderPage = (progress_people: number) =>
+      act(() =>
+        root.render(
+          <GroupPage
+            view={pageView(progress_people)}
+            product={{ product: loaded }}
+            shareUrl="http://shop.test/g/tok"
+            addresses={addresses}
+            myGroup={null}
+            now={NOW}
+          />
+        )
+      )
+    const fullText = groupJoinActionMessage("GB_GROUP_FULL")
+    renderPage(1)
     await loadShipping()
     chooseByKeyboard("group-shipping-option", "so_standard")
     joinGroupBuy.mockResolvedValueOnce({ error: "GB_GROUP_FULL" })
     await join()
-    act(() =>
-      root.render(
-        <GroupJoin token="tok" product={product} addresses={addresses} maxUnitsPerPerson={5} joinable={false} unavailableNotice={notice} />
-      )
-    )
+    // action สั่ง router.refresh → หน้าได้ข้อมูลใหม่: กลุ่มเต็ม (3/3 คน) — GroupJoin ตัวเดิมยังคง error
+    renderPage(3)
+    expect(byTestId("group-join-button")).toBeNull()
     expect(allByTestId("group-join-error")).toHaveLength(1)
-    expect(byTestId("group-join-error")!.textContent).toContain(groupJoinActionMessage("GB_GROUP_FULL"))
+    expect(byTestId("group-join-error")!.textContent).toContain(fullText)
     expect(byTestId("group-join-unavailable")).toBeNull()
-    expect(container.textContent!.split(groupJoinActionMessage("GB_GROUP_FULL")).length - 1).toBe(1)
+    expect(container.textContent!.split(fullText).length - 1).toBe(1)
 
+    const notice = (
+      <p data-testid="group-join-unavailable" data-reason="full">
+        {fullText}
+      </p>
+    )
     act(() => root.unmount())
     root = createRoot(container)
     act(() =>
