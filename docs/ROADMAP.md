@@ -1,7 +1,7 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
 อัปเดตล่าสุด: 2026-12-26 (ปิด follow-up r74 + r75 + r76 + r76b บน develop `36cf4536`: 29 task ☑ #1086–#1126 (train #1098, #1104, #1108, #1114, #1118, #1123) + เอกสาร #1085, #1088, #1091, #1097, #1113 + PR ปิดรอบ;
-CORE-N39 ☐ ยังไม่เริ่ม; ถ้อยคำ AC-612/626/643(7)/653(✕), กฎ 57c, 77c, 78b, 210a1, 212c, 217a + Non-functional r76 ตรงโค้ด; follow-up หลัง r76 ตั้งเป็นแถว CORE-N40..N47, GB-N27..N37, FS-N7..N9, SFUI-N18..N20 — ยังไม่ release) ·
+CORE-N39 ☐ ยังไม่เริ่ม; ถ้อยคำ AC-612/626/643(7)/653(✕), กฎ 57c, 77c, 78b, 210a1, 212c, 217a + Non-functional r76 ตรงโค้ด; follow-up หลัง r76 ตั้งเป็นแถว CORE-N40..N47, GB-N27..N37, FS-N7..N8, SFUI-N18..N20 — ยังไม่ release) ·
 2026-12-25 (r74 Q-R74-5 = แบบ Shopee: เพิ่ม FS-N5 การ์ดแคมเปญ/หน้า "ดูทั้งหมด" ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + "สิทธิ์หมดแล้ว" ไม่มีป้ายกลุ่ม (AC-604–605);
 แก้ตาม review #1088 — AC-591 ห้ามสตริง `flash-card-sold-out`) ·
 2026-12-25 (r74 คำตัดสินที่สองของ owner: เอาป้ายสิทธิ์แฟลชหมดออกจากการ์ด + สิทธิ์หมดแสดงป้ายซื้อแบบกลุ่มได้ — เพิ่ม FS-N4 (AC-602–603), แก้ FS-N3 #1086 (กฎ 55b `flashPriceAbsent`), GB-N12..N15; Q-R74-5 ไม่ block) ·
@@ -62,7 +62,7 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
 - **รอบปัจจุบัน**: ไม่มีรอบเปิด (CORE-N39 + follow-up หลัง r76 รอ owner สั่ง) · follow-up r74/r75/r76/r76b ปิด 2026-12-26 (29 task ☑ #1086–#1126 ผ่าน train #1098/#1104/#1108/#1114/#1118/#1123 บางส่วน; migration script ใหม่ 1 ตัว GB-N18 + migration model GB-N21; dependency ใหม่ `embla-carousel-react`; ยังไม่ release) · follow-up r73 ปิด 2026-12-25 (15 task ☑ #1068–#1084 ผ่าน train #1077 บางส่วน; migration script 4 ตัว; ยังไม่ release) · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **ค้างจาก r76b**: CORE-N39 (ทาง ข dry run `computeActions` — ต้องตัดสินก่อนว่า dry run ทุกครั้งหรือเฉพาะเมื่อมีแฟลช active) · follow-up หลัง r76 (หัวข้อ "follow-up r76b" bullet "backlog หลัง r76") — FS-N9 (cap แฟลชในตะกร้า) ควรตรวจก่อน
+- **ค้างจาก r76b**: CORE-N39 (ทาง ข dry run `computeActions` — ต้องตัดสินก่อนว่า dry run ทุกครั้งหรือเฉพาะเมื่อมีแฟลช active) · follow-up หลัง r76 (หัวข้อ "follow-up r76b" bullet "backlog หลัง r76")
 - **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: smoke test LINE จริง (owner) → release v0.9.0 (รอบ 60–62) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
@@ -589,13 +589,14 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
 - **backlog หลัง r76** (ตั้งเป็นแถว ☐ ในตาราง "Follow-up หลัง r76" ของ spec 01/03/04/09 — owner สั่งเมื่อพร้อม):
   - (spec 01) CORE-N40 `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel · CORE-N41 โค้ด rule region/country/sales channel/currency แสดงทุกคน · CORE-N42 test `expireSession` ลบ cookie โค้ดค้าง ·
     CORE-N43 test gap backend r76 · CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39)
-  - (spec 03) FS-N7 flaky `fs-33-pdp-regular-price:152` · FS-N8 PDP `flash-remaining` ใช้ helper เดียว · **FS-N9 ตรวจ cap แฟลชในตะกร้า (5 ชิ้น โควตาเหลือ 2 → total 4610 complete ได้ — qa #1117; ความสำคัญสูง)**
+  - (spec 03) FS-N7 flaky `fs-33-pdp-regular-price:152` · FS-N8 PDP `flash-remaining` ใช้ helper เดียว · (qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 — ไม่ใช่บั๊ก ไม่ตั้ง task)
   - (spec 04) GB-N27 `/g/` ไม่รู้ status แคมเปญ (ended ก่อน `ends_at` → ลิงก์ 404 + ฟอร์ม join ยังขึ้น) · GB-N28 ซ่อน `group-share-link` เมื่อเข้าร่วมไม่ได้ · GB-N29 ข้อความ 409 ซ้ำสองที่ ·
     GB-N30 carousel `prefers-reduced-motion` + iOS Safari · GB-N31 e2e `gb-n25` ที่ 768 · GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · GB-N33 `CreateTeamButton` login กลับหน้าแรก ·
     GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · GB-N35 test/hygiene backend r75 · GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ)
   - (spec 09) SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · SFUI-N20 `line-link` AlertDialog focus
   - รอ owner ตัดสินถ้อยคำ (ไม่ตั้ง task): หัวข้อ "โค้ดส่วนลดที่ใช้:" เป็น h2 ใต้ h2 "สรุปคำสั่งซื้อ" (ควร h3?) · sr-only description ของ `discount-dialog` พูดถึงรายการแม้ไม่มีโค้ด ·
-    หัว "โค้ดส่วนลด" ซ้ำกับ label ช่อง · "มี N โค้ดให้เลือก" นับรวมโค้ดที่ใช้แล้ว (ตามกฎ 217b/d) — qa #1103, #1115
+    หัว "โค้ดส่วนลด" ซ้ำกับ label ช่อง · "มี N โค้ดให้เลือก" นับรวมโค้ดที่ใช้แล้ว (ตามกฎ 217b/d) — qa #1103, #1115 ·
+    hint `inactive` "แสดงเมื่อเปิดใช้งาน" แสดงแม้สวิตช์ storefront_public ปิด — ควรเพิ่มเงื่อนไขสวิตช์ไหม (review #1107 nit 1; กฎ 212c ตอนนี้เขียนตามโค้ด)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 
