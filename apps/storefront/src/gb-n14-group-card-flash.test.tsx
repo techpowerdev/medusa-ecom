@@ -183,13 +183,15 @@ describe("GB-N14 HomeCampaigns + การ์ดกลุ่ม (AC-598)", () =>
     expect(q('[data-testid="home-campaigns"]')).toHaveLength(0)
   })
 
-  it("(4) แคมเปญที่ product = null → การ์ด render ทันทีโดยไม่รอแฟลช", async () => {
+  // GB-N24 (กฎ 78d แก้กฎ 67b): สินค้าไม่มีใน products ของหน้าแรก → ไม่ render การ์ด และไม่มีหัวข้อเปล่า
+  it("(4) แคมเปญที่ product = null → ไม่มีการ์ด และไม่มี home-campaigns เมื่อไม่มีการ์ดอื่น", async () => {
     await show(false, [group("gbc_null", "not_in_region")])
     expect(cardCalls).toHaveLength(0)
-    expect(q('[data-testid="home-campaigns"]')).toHaveLength(1)
-    expect(groupIds()).toEqual(["gbc_null"])
+    expect(q('[data-testid="home-campaigns"]')).toHaveLength(0)
+    expect(groupIds()).toEqual([])
 
-    await show(true, [group("gbc_null", null), G2])
-    expect(groupIds()).toEqual(["gbc_null"])
+    await show(true, [group("gbc_null", null), G1])
+    await settle((d) => d.resolve({ data: actionData, complete: true }))
+    expect(groupIds()).toEqual(["gbc_1"])
   })
 })
