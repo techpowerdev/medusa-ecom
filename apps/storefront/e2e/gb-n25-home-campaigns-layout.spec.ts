@@ -120,7 +120,7 @@ async function expectSingleDom(page: Page) {
   for (const id of ids) await expect(cardOf(page, id)).toHaveCount(1)
 }
 
-test("AC-625 390: แถวเดียวปัดด้านข้าง เห็นขอบใบถัดไป ปัด/ลูกศรแล้วใบที่สองเข้ามา หน้าไม่ล้นแนวนอน (+320)", async ({ page, step, evidence }) => {
+test("AC-625 390: แถวเดียวปัดด้านข้าง เห็นขอบใบถัดไป ปัด/ลูกศรแล้วใบที่สองเข้ามา หน้าไม่ล้นแนวนอน (+320, +768 AC-700)", async ({ page, step, evidence }) => {
   test.setTimeout(FRESH_WITHIN_MS + 90_000)
   await page.setViewportSize({ width: 390, height: 844 })
 
@@ -169,6 +169,13 @@ test("AC-625 390: แถวเดียวปัดด้านข้าง เ�
     await page.setViewportSize({ width: 320, height: 700 })
     await expectMobileRow(page, 320)
     await evidence("03-home-campaigns-320")
+  })
+
+  // GB-N31 (spec 04 กฎ 87, AC-700): ช่วง 640–1023 (เกิน breakpoint `sm` ของ Tailwind แต่ยังต่ำกว่า `small` 1024) ยังเป็นแถวปัดแบบจอเล็ก
+  await step("768: แถวเดียว การ์ด ~85% ของ viewport การ์ดที่สองเห็นขอบ หน้าไม่ล้นแนวนอน (ยังไม่เป็น grid)", async () => {
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await expectMobileRow(page, 768)
+    await expect(page.getByTestId("home-campaigns-list")).not.toHaveCSS("display", "grid")
   })
 })
 
