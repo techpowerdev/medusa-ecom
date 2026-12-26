@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { promoConflict, PROMO_CONFLICT_GROUP_BUY, type PublicPromotionCode } from "@lib/util/public-promotion"
 
 // CORE-N33 (spec 01 กฎข้อ 215): เตือนก่อนใช้โค้ดที่ทำให้ส่วนลดอื่นหลุด — helper pure (AC-648) +
-// `DiscountCode` จริง (ไม่ mock AlertDialog/Button — บทเรียน PAY-16; mock แค่ server action) (AC-650 + พฤติกรรม 215c)
+// `DiscountCode` จริง (ไม่ mock Dialog/Button — บทเรียน PAY-16; mock แค่ server action) (AC-650 + พฤติกรรม 215c)
+// CORE-N36 (กฎข้อ 218): หน้ายืนยันแฟลชอยู่ใน `discount-dialog` เดิม (ไม่มี AlertDialog) — ยกเลิก/ESC กลับหน้ารายการ dialog ยังเปิด
 const applyPromotions = vi.fn()
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
@@ -126,7 +127,7 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
     expect(applyPromotions).toHaveBeenCalledWith(["PUB10"])
   })
 
-  it("แฟลช: กดใช้โค้ด → dialog; ยกเลิก → ปิด ไม่มี request; ยืนยัน → ส่งชุดเดิม + code", async () => {
+  it("แฟลช: กดใช้โค้ด → หน้ายืนยัน; ยกเลิก → กลับรายการ ไม่มี request; ยืนยัน → ส่งชุดเดิม + code", async () => {
     applyPromotions.mockResolvedValueOnce({ ok: true, codes: ["PUB10"] })
     await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: { l1: 1 } })
     await openDialog()
@@ -142,6 +143,7 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
 
     await click(byTestId("public-promo-confirm-cancel"))
     await vi.waitFor(() => expect(byTestId("public-promo-confirm")).toBeNull())
+    expect(byTestId("discount-dialog")).not.toBeNull()
     expect(applyPromotions).not.toHaveBeenCalled()
 
     await click(applyOf("PUB10"))
@@ -151,7 +153,7 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
     expect(applyPromotions).toHaveBeenCalledWith(["PUB10"])
   })
 
-  it("แฟลช: focus — เปิดแล้วอยู่ที่ปุ่มยกเลิกใน dialog; ยกเลิก/ESC ไม่ส่ง request และ focus คืนปุ่มการ์ด (review #1106)", async () => {
+  it("แฟลช: focus — หน้ายืนยัน focus ปุ่มยกเลิก; ยกเลิก/ESC ไม่ส่ง request และ focus คืนปุ่มการ์ด (review #1106, กฎข้อ 218b)", async () => {
     await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: { l1: 1 } })
     await openDialog()
 
@@ -170,14 +172,18 @@ describe("DiscountCode เตือนก่อนใช้โค้ดสาธ
 
     await open()
     await act(async () => {
-      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+      // cancelable เหมือน keydown จริง — ESC ที่หน้ายืนยัน preventDefault แล้วกลับหน้ารายการ (กฎข้อ 218b)
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+      )
     })
     await vi.waitFor(() => expect(byTestId("public-promo-confirm")).toBeNull())
+    expect(byTestId("discount-dialog")).not.toBeNull()
     await vi.waitFor(() => expect(document.activeElement).toBe(applyOf("PUB10")))
     expect(applyPromotions).not.toHaveBeenCalled()
   })
 
-  it("แฟลช: ฟอร์มพิมพ์โค้ดเองไม่มี dialog (กฎข้อ 215d)", async () => {
+  it("แฟลช: ฟอร์มพิมพ์โค้ดเองไม่มีหน้ายืนยัน (กฎข้อ 215d)", async () => {
     applyPromotions.mockResolvedValueOnce({ ok: true, codes: ["TYPED"] })
     await render({ cart: cart(), publicCodes: [pub("PUB10")], flashUnits: { l1: 1 } })
     await click(byTestId("add-discount-button"))

@@ -1,0 +1,217 @@
+# CORE-N36 — ผลทดสอบ (spec 01 กฎ 218, AC-659–660) — หน้ายืนยันแฟลชอยู่ในกล่อง `discount-dialog` เดิม แทน `AlertDialog` ซ้อน
+# stack บน CORE-N35 (#1115) — รันในเครื่อง 2026-12-26 (storefront prod build + backend prod build, DB/Redis แยกของ task)
+
+## unit storefront (Vitest): ใหม่ src/core-n36-flash-confirm-in-dialog.test.tsx + unit ของ CORE-N33/N35 ที่ปรับ (กฎ 217c ลำดับ conflict, กฎ 217h)
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > มีโค้ด GB-* → group_buy แม้มีแฟลช
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > GB- ไม่สนตัวพิมพ์
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 1 } → flash
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > flashUnits { l1: 0 } / ว่าง / ไม่ส่ง → null
+ ✓ src/core-n33-promo-conflict.test.ts > promoConflict (AC-648, กฎข้อ 215a) > code ที่มีคำว่า GB แต่ไม่ขึ้นต้น GB- → ไม่นับ
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > GET /store/promotion-codes ด้วย force-cache + revalidate ของแคตตาล็อก ไม่ส่ง JWT
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > fetch ล้ม → [] (ไม่บล็อกหน้า)
+ ✓ src/core-n32-public-promo-list.test.ts > listPublicPromotionCodes (AC-647) > body ผิดรูป → []
+ ✓ src/core-28-promotion-error.test.ts > CORE-28: promotion-error เห็นได้แม้ช่องใส่โค้ดปิด (AC-121) > ช่องปิด + ลบโค้ดได้ unauthorized → promotion-error = SIGN_IN_AGAIN_MESSAGE โดยไม่ต้องเปิดช่อง
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (1) dialog ปิด → ไม่มีช่อง/การ์ดใน DOM; มีปุ่ม aria-expanded=false + discount-row; นับโค้ด + aria-describedby
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (1) publicCodes=[] → ไม่มี public-promo-count และปุ่มไม่มี aria-describedby
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > AC-650: cart มี GB-X → ปุ่ม public-promo-apply ทุกใบ disabled + public-promo-conflict
+ ✓ src/core-34-remove-promotion-error.test.ts > CORE-34: ลบโค้ดส่วนลดล้าง error เดิมก่อนส่ง (AC-128) > ระหว่างรอผลการลบไม่มี promotion-error; ลบสำเร็จแล้วก็ยังไม่มี
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > publicCodes=[] → ไม่มี public-promo-list (AC-647)
+ ✓ src/core-34-remove-promotion-error.test.ts > CORE-34: ลบโค้ดส่วนลดล้าง error เดิมก่อนส่ง (AC-128) > ระหว่างรอไม่มี promotion-error; ลบได้ unauthorized → SIGN_IN_AGAIN_MESSAGE
+ ✓ src/sfui-26g-discount-field-error.test.ts > SFUI-26g: promotion-error ของการใส่โค้ดเป็น FieldError ของ discount-input (AC-267) > ใส่โค้ดล้ม → FieldError ใน Field เดียวกับช่อง, ข้อความจาก actionErrorMessage, aria-invalid + aria-describedby
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218a) กดใช้โค้ด → หน้ายืนยันใน discount-dialog: ไม่มี alertdialog, ชื่อ dialog เปลี่ยน, ฟอร์ม/รายการ/ปุ่มปิดหาย, focus ปุ่มยกเลิก
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (2) คลิกปุ่ม → role=dialog ชื่อ โค้ดส่วนลด มีฟอร์ม + รายการ เลือกโค้ดของร้าน; ไม่ autofocus ช่อง; ข้อความไทยทั้งหมด ไม่มี Close
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (2) publicCodes=[] → dialog มีแค่ฟอร์ม ไม่มีหัวข้อ เลือกโค้ดของร้าน
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > ไม่มีความขัดแย้ง → ไม่มี conflict/dialog ใช้โค้ดทันที
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: กดใช้โค้ด → หน้ายืนยัน; ยกเลิก → กลับรายการ ไม่มี request; ยืนยัน → ส่งชุดเดิม + code
+ ✓ src/core-28-promotion-error.test.ts > CORE-28: promotion-error เห็นได้แม้ช่องใส่โค้ดปิด (AC-121) > ใส่โค้ดที่ใช้ไม่ได้แล้วปิดช่อง → promotion-error ยังมีข้อความ; ลบโค้ดสำเร็จ → ว่าง
+ ✓ src/core-28-promotion-error.test.ts > CORE-28: comment ใน e2e core-19c ตรงกับพฤติกรรมหลัง CORE-14g > ไม่มีวลี 'ก่อนถึง action'
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > กดสองครั้งใน act เดียว → เรียก applyPromotions ครั้งเดียว; disabled + aria-busy ระหว่างรอ; resolve แล้วกดได้อีก
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ลบล้มแบบ reject → ข้อความไทยเฉพาะการลบ ไม่เท่ากับ PROMOTION_FAILED
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ลบได้ { error: 'failed' } → PROMOTION_REMOVE_FAILED
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ลบได้ unauthorized → SIGN_IN_AGAIN_MESSAGE
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > ไม่ส่ง publicCodes → ไม่มี public-promo-list
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > การ์ดของ fixed สกุลอื่นถูกตัด; หัวข้อ + code/headline/detail ต่อการ์ด
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > โค้ดที่อยู่ใน cart แล้ว (ไม่สนตัวพิมพ์) → ปุ่ม ใช้แล้ว disabled
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: focus — หน้ายืนยัน focus ปุ่มยกเลิก; ยกเลิก/ESC ไม่ส่ง request และ focus คืนปุ่มการ์ด (review #1106, กฎข้อ 218b)
+ ✓ src/core-n33-promo-conflict.test.ts > DiscountCode เตือนก่อนใช้โค้ดสาธารณะ (กฎข้อ 215b–d) > แฟลช: ฟอร์มพิมพ์โค้ดเองไม่มีหน้ายืนยัน (กฎข้อ 215d)
+ ✓ src/sfui-26g-discount-field-error.test.ts > SFUI-26g: promotion-error ของการใส่โค้ดเป็น FieldError ของ discount-input (AC-267) > แก้ค่าช่อง → aria-invalid และ promotion-error หาย
+ ✓ src/sfui-26g-discount-field-error.test.ts > SFUI-26g: promotion-error ของการใส่โค้ดเป็น FieldError ของ discount-input (AC-267) > ช่องเปิด + ลบโค้ดได้ unauthorized → Alert ระดับฟอร์ม ช่องไม่ aria-invalid (กฎ 85, Q2 = ค)
+ ✓ src/sfui-26g-discount-field-error.test.ts > SFUI-26g: promotion-error ของการใส่โค้ดเป็น FieldError ของ discount-input (AC-267) > error ของการใส่โค้ดแล้วปิดช่อง → ยังเห็นเป็น Alert (กฎ 85); เปิดช่องอีกครั้ง → กลับเป็น FieldError
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218b) ESC → กลับหน้ารายการ (dialog ยังเปิด) ไม่ส่ง request focus ปุ่มการ์ดเดิม; ปุ่มยกเลิกก็เช่นกัน
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218b) คลิก overlay (pointerdown → click) ที่หน้ายืนยัน → dialog ยังเปิดที่หน้ายืนยัน; หน้ารายการคลิกนอกยังปิดได้ (กฎ 217h)
+ ✓ src/sfui-26g-discount-field-error.test.ts > SFUI-26g: promotion-error ของการใส่โค้ดเป็น FieldError ของ discount-input (AC-267) > ใส่โค้ดสำเร็จ → ไม่มี promotion-error และช่องว่าง
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218c) ยืนยัน → applyPromotions 1 ครั้งด้วยชุดเดิม + code; สำเร็จ → dialog ปิด
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218c) ยืนยันแล้วใช้ไม่ได้ → กลับหน้ารายการ dialog ยังเปิด + public-promo-error ใต้การ์ด
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218d) ไฟล์ DiscountCode ไม่ import alert-dialog
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > กดใช้โค้ด → ส่งชุดเดิม + code; ระหว่างส่งปุ่มทุกใบ + ฟอร์ม disabled, ปุ่มที่กด aria-busy; คลิกซ้ำไม่ส่งซ้ำ
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > Medusa ไม่ใส่โค้ด → public-promo-error ใต้การ์ดนั้น = PROMOTION_NOT_APPLICABLE
+ ✓ src/core-n32-public-promo-list.test.ts > DiscountCode การ์ดโค้ดสาธารณะ (กฎข้อ 214b–d) > action ล้ม → PROMOTION_FAILED ใต้การ์ด; กดการ์ดอื่น → error เดิมหาย
+ ✓ src/core-28-promotion-error.test.ts > CORE-36: ปุ่มลบโค้ดส่วนลดกันคลิกซ้อน + ข้อความล้มเฉพาะการลบ (AC-130) > ใส่โค้ดล้ม (failed) → ยังเป็น PROMOTION_FAILED เดิม
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบค้าง → ปุ่มใส่โค้ด disabled และส่งฟอร์มไม่ยิง action; resolve แล้วกดได้
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบสำเร็จด้วย codes: [] โดยไม่ re-render prop (cart ยังมี SAVE10) แล้วใส่ B → ส่ง [B] ไม่มีโค้ดที่ลบ
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (3) ESC → dialog ปิด focus กลับ add-discount-button; ปุ่มปิด ก็ปิดได้
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (4) ไม่มี form ครอบ trigger/dialog; form ที่มี discount-input มีตัวเดียวใน dialog; ส่งครั้งเดียว → applyPromotions 1 ครั้ง
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (1) การ์ดค้าง → ปุ่มทุกตัว (รวมลบนอก dialog) disabled, คลิกซ้ำไม่ส่ง; สำเร็จ → ปิด focus ปุ่มเปิด
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (1) การ์ดได้ผลแบบไม่ใส่ code → dialog ยังเปิด + public-promo-error ใต้การ์ด = PROMOTION_NOT_APPLICABLE
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบล้ม (failed) → ใส่ B ครั้งถัดไปส่ง [SAVE10, B] (โค้ดเดิมยังอยู่)
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ลบสำเร็จ (จำ codes: []) แล้ว cart prop refresh เป็น array ใหม่ [SAVE10, X] → ใส่ B ใช้ prop: [SAVE10, X, B]
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ส่งฟอร์มช่องว่าง → ล้าง error ของรอบก่อน และไม่ยิง action (พฤติกรรมเดิมก่อน CORE-40)
+ ✓ src/core-28-promotion-error.test.ts > CORE-40: action โค้ดค้างได้ทีละหนึ่ง + ใส่โค้ดไม่พาโค้ดที่เพิ่งลบกลับมา (AC-134) > ใส่โค้ดค้าง → ทุก remove-discount-button disabled และคลิกไม่ยิง action เพิ่ม
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (2) ฟอร์มสำเร็จ → ปิด; ล้ม → FieldError ใน dialog → ปิด → error ในสรุป → เปิด → กลับเป็น FieldError
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (3) ปิด dialog ขณะการ์ดค้าง แล้วผลไม่ใส่ code → dialog ยังปิด + promotion-error ในสรุป = PROMOTION_NOT_APPLICABLE
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (4) ลบโค้ดได้ unauthorized → promotion-error ในสรุป = SIGN_IN_AGAIN_MESSAGE โดยไม่เปิด dialog
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (5) cart มี GB-X → ใน dialog มี public-promo-conflict และทุก public-promo-apply disabled
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: ปิด dialog ไม่ล้างค่าที่พิมพ์ (กฎข้อ 217h) > ESC / คลิก overlay / ปุ่มปิด → dialog ปิด, เปิดอีกครั้งค่าที่พิมพ์ยังอยู่ และไม่ส่ง request
+ Test Files  7 passed (7)
+      Tests  60 passed (60)
+
+## unit storefront ทั้งชุด
+ Test Files  255 passed (255)
+      Tests  3566 passed (3566)
+
+## e2e (Playwright, chromium, prod build) — ทุก spec ที่อ้าง testid discount-*/public-promo-*/flash-not-combinable หรือ support/discount
+  ✓   2 [chromium] › e2e/core-14g-action-stale-jwt.spec.ts:87:5 › AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ยนจำนวน/ลบโค้ด/ใส่โค้ด/ลบสินค้า → SIGN_IN_AGAIN_MESSAGE แถวสินค้ายังอยู่
+  ✓   1 [chromium] › e2e/core-40-discount-action-race.spec.ts:52:5 › AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค้ด disabled; ปล่อยแล้วใส่ B → cart มีแค่ B
+  ✓   3 [chromium] › e2e/core-4g-checkout-polish.spec.ts:74:5 › AC-99: โค้ดหมดอายุแสดง promotion-error ไทย, dropdown ที่อยู่ที่มี field ว่าง, ความสูง CountrySelect
+  ✓   4 [chromium] › e2e/core-4j-checkout-discount-address.spec.ts:40:5 › AC-111: โค้ดมีช่องว่างหัวท้ายใช้ได้ และค่าที่พิมพ์ในฟอร์มที่อยู่ไม่หายหลังใส่โค้ด
+  ✓   5 [chromium] › e2e/core-60-cart-subtotal-label.spec.ts:44:5 › AC-159 (กฎข้อ 158): ป้ายแถวแรกของ cart-totals คงเดิมเมื่อมีโค้ด ป้ายส่วนลดมีโค้ด และไม่ล้นที่ 375
+  ✓   8 [chromium] › e2e/core-60-cart-subtotal-label.spec.ts:162:7 › CORE-62 › AC-161: ส่วนลดค่าส่งอย่างเดียว ป้ายแถวแรกเท่ากับเมื่อไม่มีส่วนลด และแถวรวมได้ยอดสุทธิ
+  ✓   7 [chromium] › e2e/core-66-checkout-preview-unit-price.spec.ts:69:5 › AC-165/AC-202 (d): preview ของ checkout — ราคาต่อชิ้น × จำนวนทุก qty ไม่มียอดรวมต่อแถว ที่ 1280 และ 375; /cart ไม่มี × n
+  ✓   6 [chromium] › e2e/core-65-order-item-unit-price.spec.ts:67:5 › AC-164/AC-202 (d): แถวสินค้าของ order — ราคาต่อชิ้น × จำนวนทุก qty ไม่มียอดรวมต่อแถว ที่ 1280 และ 375
+  ✓   9 [chromium] › e2e/core-n32-public-promo-list.spec.ts:75:5 › AC-646: การ์ดโค้ดสาธารณะใน /cart (390, 1280) + ใช้โค้ด + error ใต้การ์ด + checkout
+  ✓  12 [chromium] › e2e/flash-sale-storefront.spec.ts:185:5 › AC-4, AC-13: PDP แสดง banner, countdown, ราคา flash + ราคาขีดฆ่า, เหลือ N ชิ้น และหายเมื่อเลย ends_at (T−1min / T+1min)
+  ✓  13 [chromium] › e2e/flash-sale-storefront.spec.ts:214:5 › AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แล้วแสดงข้อความว่าใช้ร่วมกันไม่ได้
+  ✓  10 [chromium] › e2e/core-n33-public-promo-flash-confirm.spec.ts:85:5 › AC-660: แฟลช → หน้ายืนยันใน discount-dialog; ยกเลิกไม่ส่ง; คลิกนอกไม่ปิด; ยืนยันใส่โค้ด; ฟอร์มไม่มีหน้ายืนยัน
+  ✓  11 [chromium] › e2e/core-n35-discount-dialog.spec.ts:44:5 › AC-657: dialog โค้ดส่วนลดที่ /cart และ checkout (390, 1280) — ก่อนเปิดไม่มีการ์ด, error ค้างเปิด, สำเร็จปิด, ใช้แล้ว, ESC
+  ✓  14 [chromium] › e2e/flash-sale-storefront.spec.ts:249:5 › AC-13 (e) + AC-40 (b): units_sold ถึง total_cap → PDP แสดง flash-sold-out (ซื้อได้ราคาปกติ)
+  ✓  17 [chromium] › e2e/flash-sale-storefront.spec.ts:292:5 › AC-1: หลัง ends_at cart ใหม่แสดงราคาเต็ม
+  -  18 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:38:5 › AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โค้ดได้ข้อความไทย 30d, ได้ order ยอดเดิม 1 รายการ payment captured 1 รายการ
+  -  19 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:128:5 › PI ยังไม่จ่าย + โค้ดใช้ไม่ได้ระหว่างแสดง QR พร้อมเพย์ → คงขั้น review และ QR เดิม
+  ✓  15 [chromium] › e2e/group-buy-admin-form.spec.ts:105:5 › AC-32 + AC-50: ไม่เลือกสินค้าไม่ส่ง, max_quantity < max_units_per_person ไม่ส่ง, ends_at อดีตเตือนแต่ส่งได้, dblclick ส่ง POST 1 ครั้ง
+  ✓  21 [chromium] › e2e/group-buy-admin-form.spec.ts:187:5 › AC-50: เลือก A แล้วเลือก B ใน gb-product-picker → เหลือ B ตัวเดียว และ target_rules = [B]
+  ✓  16 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:164:5 › (f) manual payment ขั้น review ใส่โค้ด → review-payment-reset-notice → เลือกวิธีใหม่แล้วชำระได้
+  ✓  20 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:177:5 › AC-34, AC-37: checkout ที่อยู่จัดส่ง + ใบเสร็จ — label เหนือช่อง, placeholder, option เท่าเดิม, แถวละช่อง < 768px / คู่ ≥ 768px
+  ✓  22 [chromium] › e2e/group-buy-admin-form.spec.ts:241:5 › AC-50: เลือกสินค้าหน้า 1 แล้วเลือกตัวหน้า 2 → หน้า 1 ไม่ติ๊กแล้ว และ target_rules = [ตัวหน้า 2]
+  ✓  24 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:226:5 › AC-34, AC-37: checkout ของ cart digital-only — อีเมลแถวเดียว, ช่องใบเสร็จเป็นคู่ ≥ 768px
+  ✓  23 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:182:5 › (g) manual: ใส่โค้ดแล้ว URL ยัง step=review ตลอด 5 วินาที (server ไม่ redirect) → reload → step=payment ไม่มี notice
+  -  27 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:211:7 › (a) 1280px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่
+  -  28 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:211:7 › (a) 375px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่
+  -  29 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:243:5 › (b) ใส่โค้ดแล้วลบโค้ดติดกัน → QR เดียวของยอดล่าสุด, PI ก่อนหน้า canceled, ไม่ confirm secret เก่า
+  -  30 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:272:5 › (c) จ่าย QR เดิมแล้วก่อนใส่โค้ด → 409 ข้อความกฎข้อ 30d, ไม่สร้าง session ใหม่, ภายใน 30 วินาทีได้ order ยอดเดิม
+  -  31 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:303:5 › (d) โค้ดที่ใช้ไม่ได้ (ยอดเท่าเดิม) → QR เดิม (PI เดิม) แสดงต่อ ไม่มี promptpay-amount-changed
+  -  32 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:324:5 › (e) หลัง QR ใหม่ กดแก้วิธีชำระ เลือกบัตร 4242 → ได้ order และ PI พร้อมเพย์ล่าสุด canceled
+  ✓  26 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:258:5 › AC-34: โค้ดส่วนลด — label เหนือช่อง และ promotion-error ผูก aria-describedby ขณะช่องเปิด (กฎ 32d)
+  -  33 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:346:5 › (h) บัตร: ขั้น review มี session บัตร (ยังไม่ confirm) → ใส่โค้ด → notice ไม่ redirect → เลือกบัตรใหม่ 4242 → order ยอดใหม่
+  -  34 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:366:7 › PAY-N10 เปลี่ยนวิธีชำระ/แก้จำนวนระหว่างแสดง QR พร้อมเพย์ › (i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled
+  -  36 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:400:7 › PAY-N10 เปลี่ยนวิธีชำระ/แก้จำนวนระหว่างแสดง QR พร้อมเพย์ › (j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ
+  ✓  25 [chromium] › e2e/group-buy-admin-form.spec.ts:298:5 › AC-52: body มี idempotency_key รูป UUID, submit ซ้ำหลัง network error ส่ง key เดิม, เปิดฟอร์มใหม่ได้ key ใหม่
+  ✓  37 [chromium] › e2e/sfui-21-forms.spec.ts:55:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  ✓  38 [chromium] › e2e/group-buy-admin-form.spec.ts:367:5 › AC-10: กรอก starts 2026-12-01 10:00 / ends 2026-12-31 23:30 (เวลาไทย) แล้ว Meta/Control+Enter → POST 1 ครั้ง body เป็น UTC
+  ✓  40 [chromium] › e2e/group-buy-admin-form.spec.ts:403:7 › ADM-13: หัวตารางรายการแคมเปญ › AC-17: heading และปุ่ม Create campaign อยู่แถวเดียวกันใน gb-campaigns-table และยังเห็นคำเตือน GBT-
+  ✓  39 [chromium] › e2e/sfui-21-forms.spec.ts:55:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  ✓  42 [chromium] › e2e/sfui-21d-alert.spec.ts:58:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert
+  ✓  41 [chromium] › e2e/group-buy-admin-form.spec.ts:440:7 › ADM-15: ฟอร์มสร้างแคมเปญ — NumberInput และ focus › AC-19: "e" ใน Max total orders → error ใต้ช่องไม่ POST, ว่าง → null, dblclick เปิด dialog เดียว, Escape คืน focus, เปิดใหม่ได้ฟอร์มว่าง + key ใหม่
+  ✓  44 [chromium] › e2e/group-buy-admin-form.spec.ts:529:7 › ADM-32: error ใต้ช่องตัวเลขของฟอร์มสร้างแคมเปญ › AC-37b: max_total_orders -1/1.5/0/2147483648/99999999999999999999, target_value -3, discount_value -10 → error ใต้ช่องไม่ POST; 2147483647 → POST 200
+  ✓  45 [chromium] › e2e/group-buy-admin-form.spec.ts:597:7 › ADM-32: error ใต้ช่องตัวเลขของฟอร์มสร้างแคมเปญ › AC-37c: 400 ที่ schema ไม่ครอบ → toast ข้อความของ backend 1 ตัว ไม่มี error ใต้ช่อง และ modal ยังเปิด
+  ✓  43 [chromium] › e2e/sfui-21d-alert.spec.ts:81:5 › AC-70 (3) checkout: address-error-message (error จาก API) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g)
+  ✓  46 [chromium] › e2e/group-buy-admin-form.spec.ts:638:7 › GB-N19: ฟอร์มสร้างแคมเปญ — เป้าที่ไม่มีทางครบ › AC-613: people 6 / max people per group 5 → gb-target-value-error + gb-max-people-per-group-error, POST 0; แก้เป็น 5 → สร้างสำเร็จ
+  ✓  48 [chromium] › e2e/sfui-23-followups.spec.ts:85:5 › AC-72: ฟอร์ม login/สมัคร affiliate ระยะระหว่างช่อง 16px (กฎ 81)
+  ✓  47 [chromium] › e2e/sfui-21d-alert.spec.ts:137:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert
+  ✓  50 [chromium] › e2e/sfui-21d-alert.spec.ts:190:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert
+  ✓  51 [chromium] › e2e/sfui-21d-alert.spec.ts:198:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว
+  ✓  49 [chromium] › e2e/sfui-23-followups.spec.ts:102:5 › AC-73: popup ค่าส่งฟรีไม่ล้นจอ 375/390, ≥ 640px หน้าตาเดิม, ลิงก์เป็น Button ghost/secondary ที่มี focus ring (กฎ 82–83)
+  ✓  53 [chromium] › e2e/sfui-23-followups.spec.ts:218:5 › AC-74: ข้อความของปุ่ม ghost/link ในตารางกฎ 84 ตรงแนวคอลัมน์ (checkout review, เมนูบัญชี)
+  ✓  54 [chromium] › e2e/sfui-23-followups.spec.ts:303:5 › AC-74: register-login-link ข้อความตรงแนวข้อความ error ใน AlertDescription (1280, 375)
+  ✓  55 [chromium] › e2e/sfui-23-followups.spec.ts:320:5 › AC-75: ประโยคลิงก์สลับ login/สมัคร ขนาด 14px เดียวกับปุ่ม ไม่มี '.' เว้นด้วย padding ของปุ่ม (กฎ 85)
+  ✓  56 [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:37:5 › AC-204: หัวข้อรายการโค้ดใน /th/cart เป็น 14px / 600 (1280 + 375)
+  ✓  35 [chromium] › e2e/sfui-19-button-size.spec.ts:143:7 › AC-56 / AC-67 (1280): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  ✓  52 [chromium] › e2e/sfui-24c-line-rows.spec.ts:140:5 › AC-202, AC-203: แถวทุกหน้าแสดงราคาต่อชิ้น × จำนวน ขีดฆ่าเฉพาะลดอัตโนมัติ/sale และรายการโค้ดไม่มี promotion อัตโนมัติ (1280 + 375)
+  -  59 [chromium] › e2e/sfui-24c-line-rows.spec.ts:272:7 › AC-202 (e): order ของซื้อกลุ่ม — Stripe test mode › order ซื้อกลุ่มที่จ่ายแล้ว (draft แปลงแล้ว) ในรายละเอียดคำสั่งซื้อ: แถวมีราคาขีดฆ่า และไม่มีแถวส่วนลด (GB = อัตโนมัติ)
+  ✓  57 [chromium] › e2e/sfui-24d-discount-heading-group-pay.spec.ts:87:5 › AC-205: หน้าจ่ายของ order ซื้อกลุ่มมีแถวขีดฆ่า + CartTotals ที่บวกลงตัวกับ total ของ GB-8 (1280 + 375)
+  ✓  60 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:96:5 › AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message
+  ✓  61 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:13:5 › AC-267: โค้ดที่ไม่มี → promotion-error เป็น FieldError ของ discount-input; แก้ค่าแล้ว aria-invalid หาย
+  ✓  62 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:131:5 › AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย
+  ✓  64 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:162:5 › AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม
+  ✓  63 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:80:5 › AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้างขึ้นหรือปุ่มเลื่อน — cart/checkout ที่ 1280 และ 375
+  ✓  65 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:195:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก
+  ✓  67 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:228:5 › AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B
+  ✓  66 [chromium] › e2e/thai-ui-checkout.spec.ts:22:5 › AC-48 (4d), AC-75: checkout ทุกขั้นเป็นภาษาไทย
+  ✓  68 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:273:5 › AC-298: บันทึก A → แท็บที่สองบันทึก B + อีเมลใหม่ → แท็บแรกกดแก้ไข → ช่อง shipping = B, อีเมล = ใหม่ ไม่ reload
+  ✓  69 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:316:5 › AC-298 digital-only: แท็บที่สองบันทึกอีเมลใหม่ → แท็บแรกกดแก้ไข → billing-email-input = ใหม่ ไม่มีช่อง shipping
+  ✓  70 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:424:9 › AC-299 (1280×720) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload
+  ✓  71 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:447:9 › AC-299 (1280×720) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload
+  ✓  58 [chromium] › e2e/sfui-19-button-size.spec.ts:143:7 › AC-56 / AC-67 (390): ทุกปุ่มบนชุดหน้า P + login/register สูง 36px (icon 36×36) ตามขนาดมาตรฐานของ shadcn
+  -  73 [chromium] › e2e/sfui-19-button-size.spec.ts:303:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › บัตร 3DS (4000 0027 6000 3184) → submit-order-button 36px → challenge → คำสั่งซื้อสำเร็จ
+  -  74 [chromium] › e2e/sfui-19-button-size.spec.ts:330:7 › AC-57: ปุ่มจ่ายเงิน 36px ใช้งานได้กับ Stripe test จริง › พร้อมเพย์ → ปุ่มของพร้อมเพย์ 36px → กดแล้ว QR แสดง
+  ✓  75 [chromium] › e2e/sfui-19-button-size.spec.ts:370:5 › AC-59: ปุ่ม/ลิงก์ข้อ 14–20 เป็น Button ของ shadcn ตามบทบาท สูง 36px (icon 36×36 + aria-label ไทย)
+  ✓  72 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:468:9 › AC-299 (1280×720) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก
+  ✓  76 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:496:9 › AC-299 (1280×720) › (d) กรณีควบคุม: เลิกติ๊กค้าง/ติ๊กค้าง (ไม่บันทึก) → ใส่โค้ด (สถานะที่บันทึกเดิม) → checkbox คงตามผู้ใช้
+  ✓  77 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:424:9 › AC-299 (375×812) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload
+  ✓  78 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:447:9 › AC-299 (375×812) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload
+  ✓  79 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:468:9 › AC-299 (375×812) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก
+  ✓  80 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:496:9 › AC-299 (375×812) › (d) กรณีควบคุม: เลิกติ๊กค้าง/ติ๊กค้าง (ไม่บันทึก) → ใส่โค้ด (สถานะที่บันทึกเดิม) → checkbox คงตามผู้ใช้
+  ✓  81 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:538:7 › ไม่มี JS (กฎ 101) › HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก
+  14 skipped
+  67 passed (3.2m)
+(skipped = test ที่ต้องใช้ Stripe test จริง — ไม่มี key ในเครื่อง รอ CI)
+
+## e2e static (project unit) ของไฟล์ที่อ้าง discount-*
+  87 passed
+
+## เพิ่มเติม: helper openDiscountDialog ตัดสินจาก data-state="open" (qa #1115) — red ก่อนแก้: step "ESC ปิดกล่อง แล้วเปิดใหม่ทันที" ล้ม (dialog ถูกถอด) → แก้แล้วผ่าน
+## e2e ทุก spec ที่ import support/discount (15 ไฟล์) รันซ้ำหลังแก้ helper
+  ✓   3 [chromium] › e2e/core-40-discount-action-race.spec.ts:52:5 › AC-134: ลบโค้ด A ค้าง → ปุ่มใส่โค้ด disabled; ปล่อยแล้วใส่ B → cart มีแค่ B
+  ✓   2 [chromium] › e2e/core-14g-action-stale-jwt.spec.ts:87:5 › AC-120: ลบ _medusa_jwt บน /th/cart แล้วเปลี่ยนจำนวน/ลบโค้ด/ใส่โค้ด/ลบสินค้า → SIGN_IN_AGAIN_MESSAGE แถวสินค้ายังอยู่
+  ✓   1 [chromium] › e2e/core-4g-checkout-polish.spec.ts:74:5 › AC-99: โค้ดหมดอายุแสดง promotion-error ไทย, dropdown ที่อยู่ที่มี field ว่าง, ความสูง CountrySelect
+  ✓   4 [chromium] › e2e/core-4j-checkout-discount-address.spec.ts:40:5 › AC-111: โค้ดมีช่องว่างหัวท้ายใช้ได้ และค่าที่พิมพ์ในฟอร์มที่อยู่ไม่หายหลังใส่โค้ด
+  ✓   5 [chromium] › e2e/core-n32-public-promo-list.spec.ts:75:5 › AC-646: การ์ดโค้ดสาธารณะใน /cart (390, 1280) + ใช้โค้ด + error ใต้การ์ด + checkout
+  ✓   6 [chromium] › e2e/core-n33-public-promo-flash-confirm.spec.ts:85:5 › AC-660: แฟลช → หน้ายืนยันใน discount-dialog; ยกเลิกไม่ส่ง; คลิกนอกไม่ปิด; ยืนยันใส่โค้ด; ฟอร์มไม่มีหน้ายืนยัน
+  ✓   8 [chromium] › e2e/flash-sale-storefront.spec.ts:185:5 › AC-4, AC-13: PDP แสดง banner, countdown, ราคา flash + ราคาขีดฆ่า, เหลือ N ชิ้น และหายเมื่อเลย ends_at (T−1min / T+1min)
+  ✓  10 [chromium] › e2e/flash-sale-storefront.spec.ts:214:5 › AC-1, AC-8 (g): cart ได้ส่วนลด flash; ใส่ code แล้วแสดงข้อความว่าใช้ร่วมกันไม่ได้
+  ✓  11 [chromium] › e2e/flash-sale-storefront.spec.ts:249:5 › AC-13 (e) + AC-40 (b): units_sold ถึง total_cap → PDP แสดง flash-sold-out (ซื้อได้ราคาปกติ)
+  ✓  12 [chromium] › e2e/flash-sale-storefront.spec.ts:292:5 › AC-1: หลัง ends_at cart ใหม่แสดงราคาเต็ม
+  -  13 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:38:5 › AC-40: จ่ายบัตรแล้วรอ webhook → ใส่โค้ดได้ข้อความไทย 30d, ได้ order ยอดเดิม 1 รายการ payment captured 1 รายการ
+  -  14 [chromium] › e2e/pay-28-cart-edit-paid-guard.spec.ts:128:5 › PI ยังไม่จ่าย + โค้ดใช้ไม่ได้ระหว่างแสดง QR พร้อมเพย์ → คงขั้น review และ QR เดิม
+  ✓   9 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:164:5 › (f) manual payment ขั้น review ใส่โค้ด → review-payment-reset-notice → เลือกวิธีใหม่แล้วชำระได้
+  ✓   7 [chromium] › e2e/core-n35-discount-dialog.spec.ts:44:5 › AC-657: dialog โค้ดส่วนลดที่ /cart และ checkout (390, 1280) — ก่อนเปิดไม่มีการ์ด, error ค้างเปิด, สำเร็จปิด, ใช้แล้ว, ESC
+  ✓  15 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:177:5 › AC-34, AC-37: checkout ที่อยู่จัดส่ง + ใบเสร็จ — label เหนือช่อง, placeholder, option เท่าเดิม, แถวละช่อง < 768px / คู่ ≥ 768px
+  ✓  18 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:226:5 › AC-34, AC-37: checkout ของ cart digital-only — อีเมลแถวเดียว, ช่องใบเสร็จเป็นคู่ ≥ 768px
+  ✓  16 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:182:5 › (g) manual: ใส่โค้ดแล้ว URL ยัง step=review ตลอด 5 วินาที (server ไม่ redirect) → reload → step=payment ไม่มี notice
+  -  20 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:211:7 › (a) 1280px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่
+  -  21 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:211:7 › (a) 375px: ใส่โค้ดระหว่างแสดง QR → QR ใหม่ยอดใหม่ + promptpay-amount-changed → จ่ายได้ order ยอดใหม่
+  -  22 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:243:5 › (b) ใส่โค้ดแล้วลบโค้ดติดกัน → QR เดียวของยอดล่าสุด, PI ก่อนหน้า canceled, ไม่ confirm secret เก่า
+  -  23 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:272:5 › (c) จ่าย QR เดิมแล้วก่อนใส่โค้ด → 409 ข้อความกฎข้อ 30d, ไม่สร้าง session ใหม่, ภายใน 30 วินาทีได้ order ยอดเดิม
+  -  24 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:303:5 › (d) โค้ดที่ใช้ไม่ได้ (ยอดเท่าเดิม) → QR เดิม (PI เดิม) แสดงต่อ ไม่มี promptpay-amount-changed
+  -  25 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:324:5 › (e) หลัง QR ใหม่ กดแก้วิธีชำระ เลือกบัตร 4242 → ได้ order และ PI พร้อมเพย์ล่าสุด canceled
+  -  26 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:346:5 › (h) บัตร: ขั้น review มี session บัตร (ยังไม่ confirm) → ใส่โค้ด → notice ไม่ redirect → เลือกบัตรใหม่ 4242 → order ยอดใหม่
+  -  27 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:366:7 › PAY-N10 เปลี่ยนวิธีชำระ/แก้จำนวนระหว่างแสดง QR พร้อมเพย์ › (i) QR แรก (ยอดไม่เปลี่ยน) กดแก้วิธีชำระ เลือกบัตร 4242 → order 1 รายการ และ PI พร้อมเพย์เดิม canceled
+  -  28 [chromium] › e2e/pay-27-promptpay-amount-changed.spec.ts:400:7 › PAY-N10 เปลี่ยนวิธีชำระ/แก้จำนวนระหว่างแสดง QR พร้อมเพย์ › (j) QR แสดงอยู่ → แก้จำนวนที่ /cart → PI เดิม canceled → ชำระพร้อมเพย์ใหม่ยอดใหม่ได้ order 1 รายการ
+  ✓  19 [chromium] › e2e/sfui-12b-checkout-forms.spec.ts:258:5 › AC-34: โค้ดส่วนลด — label เหนือช่อง และ promotion-error ผูก aria-describedby ขณะช่องเปิด (กฎ 32d)
+  ✓  17 [chromium] › e2e/sfui-21-forms.spec.ts:55:7 › AC-66 (2) 1280: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  ✓  30 [chromium] › e2e/sfui-21d-alert.spec.ts:58:5 › AC-70 (3) login/register: login-error-message และ register-email-exists เป็น Alert
+  ✓  29 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:96:5 › AC-266 (1): ตำบลช่องว่างล้วน + อีเมล abc → error ใต้สองช่อง ไม่ส่ง server action ไม่มี address-error-message
+  ✓  32 [chromium] › e2e/sfui-21d-alert.spec.ts:81:5 › AC-70 (3) checkout: address-error-message (error จาก API) เป็น Alert และ promotion-error ของการใส่โค้ดเป็น FieldError (SFUI-26g)
+  ✓  34 [chromium] › e2e/sfui-21d-alert.spec.ts:137:5 › AC-70 (3) บัญชี: address-error ใน modal และ error-message ของ account-info เป็น Alert
+  ✓  33 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:131:5 › AC-266 (2): ใบเสร็จแยกว่าง → error ใต้ช่อง billing; เลือกที่อยู่ที่บันทึกไว้ → error ของช่องจัดส่งที่ถูกเติมหาย
+  ✓  35 [chromium] › e2e/sfui-21d-alert.spec.ts:190:5 › AC-70 (3) add-variant-error (variant ที่ไม่มีอยู่ — แนว core-14d) เป็น Alert
+  ✓  31 [chromium] › e2e/sfui-21-forms.spec.ts:55:7 › AC-66 (2) 390: gap ของฟอร์ม 16px, shipping-address-select 36px และปุ่มปิด overlay 36×36
+  ✓  37 [chromium] › e2e/sfui-21d-alert.spec.ts:198:5 › AC-70 (3) 390: product-error-message (stock ไม่พอ) และ cart-item-remove-error (ลบไม่สำเร็จ) เป็น FieldError ในแถว
+  ✓  36 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:162:5 › AC-266 (4): error จาก API (ไม่ผูกช่อง) → address-error-message, checkbox ยังติ๊ก ค่าที่กรอกคงเดิม
+  ✓  38 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:13:5 › AC-267: โค้ดที่ไม่มี → promotion-error เป็น FieldError ของ discount-input; แก้ค่าแล้ว aria-invalid หาย
+  ✓  39 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:195:5 › AC-295: บันทึกแบบติ๊ก → แก้ไข (ไม่ reload) → เลิกติ๊ก → ช่อง billing = ที่อยู่จัดส่งที่บันทึก
+  ✓  40 [chromium] › e2e/sfui-26g-discount-field-error.spec.ts:80:5 › AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้างขึ้นหรือปุ่มเลื่อน — cart/checkout ที่ 1280 และ 375
+  ✓  41 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:228:5 › AC-295: บันทึก A → แท็บที่สองบันทึก B → แท็บแรกกดแก้ไข → เลิกติ๊ก → ช่อง billing = B
+  ✓  42 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:273:5 › AC-298: บันทึก A → แท็บที่สองบันทึก B + อีเมลใหม่ → แท็บแรกกดแก้ไข → ช่อง shipping = B, อีเมล = ใหม่ ไม่ reload
+  ✓  43 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:316:5 › AC-298 digital-only: แท็บที่สองบันทึกอีเมลใหม่ → แท็บแรกกดแก้ไข → billing-email-input = ใหม่ ไม่มีช่อง shipping
+  ✓  44 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:424:9 › AC-299 (1280×720) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload
+  ✓  45 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:447:9 › AC-299 (1280×720) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload
+  ✓  46 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:468:9 › AC-299 (1280×720) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก
+  ✓  47 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:496:9 › AC-299 (1280×720) › (d) กรณีควบคุม: เลิกติ๊กค้าง/ติ๊กค้าง (ไม่บันทึก) → ใส่โค้ด (สถานะที่บันทึกเดิม) → checkbox คงตามผู้ใช้
+  ✓  48 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:424:9 › AC-299 (375×812) › (a) บันทึก A แบบติ๊ก → แท็บสองเลิกติ๊กบันทึก C → แท็บแรกกดแก้ไข → ไม่ติ๊ก ช่อง billing = C ไม่ reload
+  ✓  49 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:447:9 › AC-299 (375×812) › (b) บันทึกแบบเลิกติ๊ก (C) → แท็บสองติ๊กบันทึก → แท็บแรกกดแก้ไข → ติ๊ก ไม่มีช่อง billing ไม่ reload
+  ✓  50 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:468:9 › AC-299 (375×812) › (c) ฟอร์มปิด: แท็บสองเลิกติ๊กบันทึก C → แท็บแรกใส่โค้ด → สรุปใบเสร็จ = C → กดแก้ไข → ไม่ติ๊ก
+  ✓  51 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:496:9 › AC-299 (375×812) › (d) กรณีควบคุม: เลิกติ๊กค้าง/ติ๊กค้าง (ไม่บันทึก) → ใส่โค้ด (สถานะที่บันทึกเดิม) → checkbox คงตามผู้ใช้
+  ✓  52 [chromium] › e2e/sfui-26f-checkout-field-errors.spec.ts:538:7 › ไม่มี JS (กฎ 101) › HTML ไม่มี novalidate; ตำบลช่องว่างล้วน (ผ่าน required ของ browser) → server ตอบ error ใต้ช่อง ไม่บันทึก
+  11 skipped
+  41 passed (2.3m)
+(skipped = ต้องใช้ Stripe test จริง — รอ CI)
