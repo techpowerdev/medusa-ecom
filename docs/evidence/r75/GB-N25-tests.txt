@@ -1,0 +1,47 @@
+GB-N25 — ผล test (spec 04 กฎ 79, AC-624–625; ADR-055) · 2026-12-26 · ฐาน origin/develop 6a49c782
+
+## Red (ก่อนเขียนโค้ด)
+playwright --project=unit e2e/gb-n25-carousel.unit.spec.ts + sfui-7-ui-pristine → 3 failed
+  × carousel.tsx ไม่อยู่ใน manifest · × embla-carousel-react ไม่ใช่ "8.6.0" (CLI ใส่ ^8.6.0) · × AC-19 ไฟล์ใน ui/ ≠ manifest
+vitest src/gb-n25-home-campaigns-carousel.test.tsx กับไฟล์ campaigns/* ของ develop → 3 failed / 3 (ไม่มี region/home-campaigns-list/home-campaigns-item)
+e2e/gb-n25-home-campaigns-layout.spec.ts บน build ของ develop (campaigns/* เดิม) → failed: home-campaigns-list count 0
+  (ภาพก่อน: 390 การ์ดเรียงลงแนวตั้ง, 1280 grid 3 คอลัมน์)
+
+## Green — unit
+vitest src/gb-n25-home-campaigns-carousel.test.tsx → 3 passed / 3
+  ✓ region role=region aria-roledescription=carousel aria-label "แคมเปญที่กำลังจัด", home-campaigns-list ชุดเดียว, ใบละหนึ่งการ์ด
+    (role=group/slide) ลำดับเดิม (แฟลชก่อนกลุ่ม), ไม่มีปุ่มลูกศร/ปุ่มนอกการ์ด, ทุก li อยู่ใน ul
+  ✓ ใบ basis-[calc(83vw+1rem)] (ชื่อใบ "i จาก N" นับใบที่ render จริง), list small:grid small:grid-cols-2, Embla matchMedia "(min-width: 1024px)" (breakpoints active:false),
+    การ์ดแฟลชที่มีแถวสินค้า small:col-span-full (FS-44 49d) อื่นไม่
+  ✓ แคมเปญเดียว → ใบเดียว only:basis-[calc(100%-1.5rem)] ชื่อ "1 จาก 1"
+playwright --project=unit e2e/gb-n25-carousel.unit.spec.ts → 3 passed (AC-624: manifest, pin 8.6.0, embla import เฉพาะ src/components/**)
+pnpm dlx shadcn@4.23.1 add carousel --dry-run --diff → carousel.tsx "No changes." · git diff ui/button.tsx ว่าง (CLI ข้าม ไม่ overwrite)
+pnpm --filter storefront test:unit → Test Files 263 passed / 263, Tests 3654 passed / 3654
+  (gb-n14 เพิ่ม stub matchMedia/ResizeObserver/IntersectionObserver ของ jsdom; fs-44 unit ย้ายการตรวจ col-span-full ไป gb-n25)
+playwright --project=unit → 434 passed / 434 (sfui-15 เพิ่มข้อยกเว้น src/components/carousel.tsx พร้อมเหตุผล)
+pnpm lint → 0 errors (warning ใหม่ 1 ตัวใน src/components/ui/carousel.tsx = ผล CLI ตรงตัว แก้ไม่ได้) · pnpm typecheck → ผ่าน
+
+## Green — e2e (medusa start build production :9240 + next build/start :8240 ในเครื่อง, Stripe ค่าปลอม)
+e2e/gb-n25-home-campaigns-layout.spec.ts → 2 passed / 2 (AC-625)
+  ✓ 390 และ 320: ทุกใบ top เท่ากัน, ใบและการ์ดกว้าง 0.8–0.9 ของ innerWidth (การ์ด 83vw — แถวล้นถึงขอบจอ), การ์ดที่สองเริ่มก่อนขอบขวา
+    แต่ยังไม่เข้าทั้งใบ, ชื่อใบ "1 จาก N"/"2 จาก N", scrollWidth = innerWidth, ไม่มีปุ่มลูกศร, region ชื่อไทย;
+    mouse drag → ใบที่สองเข้ามาในจอทั้งใบหยุดตรงแนว content (วัดหลัง Embla นิ่ง); focus ลิงก์ + ArrowLeft → กลับใบแรก
+  ✓ 1280: grid (display:grid, transform:none) ใบ 1–2 top/width เท่ากัน ใบ 3 แถวถัดไปคอลัมน์แรก; testid การ์ดไม่ซ้ำ
+e2e ทุก spec ที่อ้างหน้าแรก/testid ของแคมเปญ (33 ไฟล์ 133 test, --workers=2): 114 passed
+  - fs-44-flash-campaign-card: locator `home-campaigns ul.first()` ไปเจอ ul ของแถวสินค้า → เปลี่ยนเป็น home-campaigns-list → ผ่าน
+  - core-19c/core-20d/core-30 (4 test): ENOENT ของ trace เพราะรัน playwright unit ใน worktree เดียวกันพร้อมกัน (ล้าง test-results/)
+  รันซ้ำ --workers=1: core-19c, core-20d, core-30, core-50, fs-44 → 26 passed / 27
+  - core-50 1280 "ตำแหน่ง/ขนาดเท่า develop": nav-menu-button width ต่าง 1.27px จาก baseline ตัวเลขที่วัดบน CI (font ของ macOS) — ไม่เกี่ยวกับส่วนแคมเปญ รอ CI
+  - line-6c-liff-state (9 failed + 4 did not run): ต้อง build storefront ด้วย NEXT_PUBLIC_LIFF_STUB + LINE mock แบบ CI — ในเครื่องไม่ได้ตั้ง รอ CI
+bundle JS หน้า /th (รวม <script src>): 1,134,559 B (gzip 333,244) → 1,154,812 B (gzip 341,873) = +20.3 KB (+8.6 KB gzip)
+
+## แก้ตาม review #1125 (REQUEST CHANGES — กฎ 79b "~85% ของ viewport")
+wrapper src/components/carousel.tsx: จอ < 1024px root `-mx-6` (ล้นถึงขอบจอ) + padding ซ้ายของแถว/margin ขวาของใบสุดท้าย 1.5rem,
+  การ์ด 83vw, Embla `align` = 24px (ใบที่ปัดมาหยุดตรงแนว content); ≥ 1024px คืนค่าเดิม (grid 2 คอลัมน์)
+  + ชื่อใบ aria-label "i จาก N" ผ่าน CampaignSlide (นับเฉพาะใบที่ render — hook ใหม่ useCardFlashState ของ CardFlashPricesProvider)
+รอบแรกของ e2e ใหม่ (align "start") ล้มที่ "ใบที่สองเข้ามาจากซ้าย" (-16) → ตั้ง align แล้วผ่าน
+vitest 3654 passed / 3654 · playwright --project=unit 434 passed / 434 · lint 0 errors · typecheck ผ่าน
+e2e/gb-n25-home-campaigns-layout.spec.ts → 2 passed / 2 (390 + 320 + 1280)
+e2e ที่อ้างหน้าแรก 32 ไฟล์ (ไม่รวม line-6c ที่ต้องใช้ LIFF stub ของ CI) --workers=2 → 122 passed / 124
+  - core-50 1280: baseline px ของ font CI (เหมือนรอบก่อน ไม่เกี่ยวกับ PR) — รอ CI
+  - core-91 (b) timeout ตอนรัน 2 worker → รันซ้ำเดี่ยว 5 passed / 5

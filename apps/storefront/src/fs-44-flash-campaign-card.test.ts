@@ -102,7 +102,7 @@ describe("FlashCampaignCard (กฎข้อ 49b, d, e, 57d)", () => {
     expect(html).toContain('data-testid="flash-campaign-product-thumbnail"')
     expect(html).toContain('href="/th/products/h-p1"')
     expect(html).toMatch(/data-testid="flash-campaign-view-all"[^>]*href="\/th\/flash-sales\/camp_1"|href="\/th\/flash-sales\/camp_1"[^>]*data-testid="flash-campaign-view-all"/)
-    expect(html).toContain("col-span-full")
+    // การ์ดเต็มแถว (กฎข้อ 49d) ตั้งที่ใบของ carousel ตั้งแต่ GB-N25 — ตรวจใน gb-n25-home-campaigns-carousel.test.tsx
   })
 
   it("≤ 4 ชิ้น → ไม่มีลิงก์ดูทั้งหมด", async () => {
@@ -111,11 +111,10 @@ describe("FlashCampaignCard (กฎข้อ 49b, d, e, 57d)", () => {
     expect(html).not.toContain("flash-campaign-view-all")
   })
 
-  it("0 ชิ้น → การ์ดเดิม ไม่มีแถวสินค้า/ลิงก์ และไม่กินเต็มแถว", async () => {
+  it("0 ชิ้น → การ์ดเดิม ไม่มีแถวสินค้า/ลิงก์", async () => {
     const html = await render(sale(), [], 0)
     expect(html).not.toContain("flash-campaign-products")
     expect(html).not.toContain("flash-campaign-view-all")
-    expect(html).not.toContain("col-span-full")
     expect(html).toContain("เหลือ 3 ชิ้น")
   })
 

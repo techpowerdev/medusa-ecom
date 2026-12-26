@@ -8,9 +8,10 @@ import { CardFlashPricesProvider } from "@modules/products/components/flash-sale
 import FlashCampaignCard from "./flash-campaign-card"
 import GroupCampaignCard from "./group-campaign-card"
 import {
+  CampaignSlides,
   CampaignsSection,
+  type FlashCardItem,
   type GroupCardItem,
-  GroupCampaignCards,
   GroupOnlyCampaigns,
 } from "./group-campaign-gate"
 
@@ -72,6 +73,19 @@ export default function HomeCampaigns({
     ].map((p) => [p.id, (p.variants ?? []).map((v) => v.id)])
   )
 
+  const flashItems: FlashCardItem[] = flashSales.map((sale) => ({
+    id: sale.id,
+    wide: flashCards[sale.id].length > 0,
+    card: (
+      <FlashCampaignCard
+        sale={sale}
+        now={now}
+        products={flashCards[sale.id]}
+        count={flashProducts[sale.id]?.count ?? 0}
+      />
+    ),
+  }))
+
   // GB-N14 (กฎข้อ 67e): ไม่มีการ์ดแฟลช → ส่วนนี้ render เมื่อมีการ์ดกลุ่มที่แสดงได้ ≥ 1 ใบเท่านั้น
   if (!flashSales.length) {
     return (
@@ -89,16 +103,7 @@ export default function HomeCampaigns({
         regionId={regionId}
         variantIdsByProduct={variantIdsByProduct}
       >
-        {flashSales.map((sale) => (
-          <FlashCampaignCard
-            key={sale.id}
-            sale={sale}
-            now={now}
-            products={flashCards[sale.id]}
-            count={flashProducts[sale.id]?.count ?? 0}
-          />
-        ))}
-        <GroupCampaignCards items={groupItems} />
+        <CampaignSlides flash={flashItems} items={groupItems} />
       </CardFlashPricesProvider>
     </CampaignsSection>
   )

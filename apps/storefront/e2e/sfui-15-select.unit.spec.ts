@@ -43,6 +43,8 @@ const KNOWN_COMPONENT_FILES = [
   "src/modules/common/components/password-input/index.tsx",
   // CORE-N27 (spec 01 กฎ 207a): แถวรูปสินค้า 64px ของการ์ด order — ผู้ใช้ 2 ที่ (order-card + แถวซื้อกลุ่ม GB-N11) ไม่ใช่ select
   "src/modules/common/components/order-items-preview/index.tsx",
+  // GB-N25 (spec 04 กฎ 79a; ADR-055): wrapper ของ carousel (shadcn/Embla) ที่ spec กำหนดให้อยู่ใน src/components/ — ไม่ใช่ select
+  "src/components/carousel.tsx",
 ]
 
 function filesUnder(dir: string): string[] {

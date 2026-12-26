@@ -36,8 +36,8 @@ export default function GroupCampaignCard({ campaign, product, countryCode, now 
   const muted = soldOut && "text-muted-foreground"
 
   return (
-    <li
-      className="flex flex-col gap-y-3 rounded-rounded border border-border p-4"
+    <div
+      className="flex h-full flex-col gap-y-3 rounded-rounded border border-border p-4"
       data-testid="group-campaign-card"
       data-campaign-id={campaign.id}
       data-quota-full={soldOut ? "true" : undefined}
@@ -126,6 +126,6 @@ export default function GroupCampaignCard({ campaign, product, countryCode, now 
         </p>
       )}
       {!soldOut && canCreateTeam(campaign) && <CreateTeamButton campaignId={campaign.id} countryCode={countryCode} />}
-    </li>
+    </div>
   )
 }
