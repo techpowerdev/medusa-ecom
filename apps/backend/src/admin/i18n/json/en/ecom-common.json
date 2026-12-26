@@ -35,6 +35,7 @@
       "fixed_shipping": "Fixed-amount shipping discounts cannot be shown in the code list.",
       "code_format": "Only codes with A-Z a-z 0-9 _ - (up to 64 characters) can be shown in the code list or shared by link.",
       "inactive": "Shown once the promotion is active.",
+      "not_started": "The campaign hasn't started yet. This code is shown once it starts.",
       "expired": "The campaign has ended, so this code is not shown."
     }
   }

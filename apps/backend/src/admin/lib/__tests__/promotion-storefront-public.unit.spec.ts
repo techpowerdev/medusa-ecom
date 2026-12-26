@@ -80,6 +80,26 @@ describe("storefrontPublicHint (กฎ 212c)", () => {
     expect(storefrontPublicHint({ ...base, ...running }, NOW)).toBeNull()
   })
 
+  // CORE-N44 (กฎข้อ 224, AC-680): campaign ที่ยังไม่ถึง starts_at — route สาธารณะไม่แสดง (กฎ 210b) จึงต้องมี hint ไม่ใช่ null
+  it("campaign ยังไม่เริ่ม (starts_at > now) → hint ยังไม่เริ่ม (สวิตช์ยังเปิดได้)", () => {
+    const upcoming = { campaign: { starts_at: "2026-12-26T12:00:01Z", ends_at: "2026-12-31T00:00:00Z" } }
+    expect(storefrontPublicHint({ ...base, ...upcoming }, NOW)).toEqual({ hint: "not_started", blocked: false })
+    const started = { campaign: { starts_at: "2026-12-26T12:00:00Z", ends_at: null } }
+    expect(storefrontPublicHint({ ...base, ...started }, NOW)).toBeNull()
+    expect(storefrontPublicHint({ ...base, campaign: { starts_at: null } }, NOW)).toBeNull()
+  })
+
+  it("ลำดับ hint สถานะ: inactive → not_started → expired", () => {
+    const upcoming = { campaign: { starts_at: "2026-12-27T00:00:00Z" } }
+    expect(storefrontPublicHint({ ...base, ...upcoming, status: "draft" }, NOW)).toEqual({
+      hint: "inactive",
+      blocked: false,
+    })
+    // ข้อมูลผิดรูป (starts_at หลัง ends_at ที่ผ่านไปแล้ว) ยังได้ hint เดียว — not_started มาก่อน
+    const odd = { campaign: { starts_at: "2026-12-27T00:00:00Z", ends_at: "2026-12-25T00:00:00Z" } }
+    expect(storefrontPublicHint({ ...base, ...odd }, NOW)).toEqual({ hint: "not_started", blocked: false })
+  })
+
   it("ข้อห้ามมาก่อนสถานะ", () => {
     expect(storefrontPublicHint({ ...base, status: "draft", is_automatic: true }, NOW)).toEqual({
       hint: "automatic",
@@ -130,6 +150,13 @@ describe("ข้อความของ widget (กฎ 212a, ADR-031)", () => {
   it.each(KEYS)("%s มีทั้ง en/th และ th มีอักษรไทย", (key) => {
     expect(typeof at("en", key)).toBe("string")
     expect(at("th", key)).toEqual(expect.stringMatching(THAI))
+  })
+
+  it("hint not_started (กฎข้อ 224): en/th ตรงตัว", () => {
+    expect(at("en", "storefrontPublic.hint.not_started")).toBe(
+      "The campaign hasn't started yet. This code is shown once it starts."
+    )
+    expect(at("th", "storefrontPublic.hint.not_started")).toBe("ยังไม่ถึงเวลาเริ่มแคมเปญ จะแสดงเมื่อเริ่มแล้ว")
   })
 
   it("en ของหัวข้อ = Storefront code list และ th = แสดงในรายการโค้ดของร้าน", () => {

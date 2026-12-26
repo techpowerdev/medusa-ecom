@@ -5154,7 +5154,15 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 | CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☐ |
 | CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) | review #1124 | — | ☐ |
 | CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☐ |
-| CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☐ |
+| CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ |
 | CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
 | CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus | review #1106 | — | ☐ |
 | CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☐ |
+
+### CORE-N44 — hint "ยังไม่เริ่ม" ของ widget CORE-N31 (กฎ 224, AC-680)
+224. (CORE-N44 — แก้กฎ 212c ส่วน hint สถานะ) `storefrontPublicHint` (`src/admin/lib/promotion-storefront-public.ts`) ใช้ช่วงเวลาเดียวกับ route สาธารณะ (กฎ 210b):
+     หลังข้อห้าม (ปิดสวิตช์) ตรวจ hint สถานะตามลำดับ `inactive` (status ≠ `active`) → `not_started` (`campaign.starts_at` มีค่าและ > now) → `expired` (`campaign.ends_at` ≤ now);
+     `not_started` บอกอย่างเดียว (`blocked: false` — เปิดสวิตช์ไว้ล่วงหน้าได้) ข้อความผ่าน i18n ของ admin (ADR-031) key `storefrontPublic.hint.not_started`:
+     `en` "The campaign hasn't started yet. This code is shown once it starts." · `th` "ยังไม่ถึงเวลาเริ่มแคมเปญ จะแสดงเมื่อเริ่มแล้ว"; widget ไม่เปลี่ยน (แสดง hint ตามผล helper)
+- ☑ AC-680 (CORE-N44, กฎ 224) unit `src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts`: `starts_at` หลัง now 1 วินาที → `{ hint: "not_started", blocked: false }`;
+  `starts_at` = now หรือ null → `null`; status `draft` + ยังไม่เริ่ม → `inactive`; ยังไม่เริ่ม + `ends_at` ผ่านแล้ว → `not_started`; key i18n มีทั้ง en/th ตรงตัว (th มีอักษรไทย)

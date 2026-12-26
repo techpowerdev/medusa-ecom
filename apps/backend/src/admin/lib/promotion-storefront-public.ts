@@ -6,7 +6,7 @@ import { t } from "../i18n/t"
  */
 export const PROMO_LINK_CODE = /^[A-Za-z0-9_-]{1,64}$/
 
-/** เหตุผลของ hint (กฎข้อ 212c): ห้าตัวแรกปิดสวิตช์ ตามลำดับของกฎ 209; `inactive`/`expired` บอกอย่างเดียว */
+/** เหตุผลของ hint (กฎข้อ 212c, 224): ห้าตัวแรกปิดสวิตช์ ตามลำดับของกฎ 209; `inactive`/`not_started`/`expired` บอกอย่างเดียว */
 export const STOREFRONT_PUBLIC_HINTS = [
   "automatic",
   "buyget",
@@ -14,6 +14,7 @@ export const STOREFRONT_PUBLIC_HINTS = [
   "fixed_shipping",
   "code_format",
   "inactive",
+  "not_started",
   "expired",
 ] as const
 export type StorefrontPublicHintReason = (typeof STOREFRONT_PUBLIC_HINTS)[number]
@@ -25,7 +26,7 @@ type PromotionLike = {
   is_automatic?: boolean | null
   metadata?: Record<string, unknown> | null
   application_method?: { type?: string | null; target_type?: string | null } | null
-  campaign?: { ends_at?: string | Date | null } | null
+  campaign?: { starts_at?: string | Date | null; ends_at?: string | Date | null } | null
 }
 
 const GROUP_BUY_CODE = /^GBT?-/i
@@ -61,6 +62,11 @@ export const storefrontPublicHint = (
   }
   if (promotion.status !== "active") {
     return { hint: "inactive", blocked: false }
+  }
+  // กฎข้อ 224 (CORE-N44): ช่วงเวลาเดียวกับที่ route สาธารณะตรวจ (กฎ 210b) — ยังไม่ถึง starts_at ก็ไม่แสดง
+  const startsAt = promotion.campaign?.starts_at
+  if (startsAt && new Date(startsAt).getTime() > now.getTime()) {
+    return { hint: "not_started", blocked: false }
   }
   const endsAt = promotion.campaign?.ends_at
   if (endsAt && new Date(endsAt).getTime() <= now.getTime()) {
