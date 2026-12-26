@@ -20,7 +20,12 @@ const { cardCalls, mediaQueries } = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: vi.fn() } } }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useParams: () => ({ countryCode: "th" }) }))
+// GB-N33: CreateTeamButton ใช้ path ของหน้าเป็น return_to (usePathname)
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useParams: () => ({ countryCode: "th" }),
+  usePathname: () => "/th",
+}))
 vi.mock("@modules/products/components/product-preview/price", () => ({ default: () => null }))
 vi.mock("@lib/data/flash-sales", () => ({
   getProductFlash: vi.fn(),
