@@ -9,6 +9,8 @@ import { promoConflict, PROMO_CONFLICT_GROUP_BUY, type PublicPromotionCode } fro
 // `DiscountCode` จริง (ไม่ mock Dialog/Button — บทเรียน PAY-16; mock แค่ server action) (AC-650 + พฤติกรรม 215c)
 // CORE-N36 (กฎข้อ 218): หน้ายืนยันแฟลชอยู่ใน `discount-dialog` เดิม (ไม่มี AlertDialog) — ยกเลิก/ESC กลับหน้ารายการ dialog ยังเปิด
 const applyPromotions = vi.fn()
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
 }))

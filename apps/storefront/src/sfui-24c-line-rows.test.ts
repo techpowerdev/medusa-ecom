@@ -17,6 +17,8 @@ import { lineReferenceUnitPrice, lineUnitPrice, priceBreakdown } from "@lib/util
 // SFUI-24c (spec 01 กฎข้อ 159–160, AC-202, AC-203): แถวสินค้าแสดงราคาต่อชิ้น × จำนวน (ไม่มียอดรวมต่อแถว),
 // ราคาขีดฆ่าเฉพาะลดโดยไม่ต้องใส่โค้ด และรายการ "โค้ดส่วนลดที่ใช้" มีเฉพาะโค้ดของลูกค้า — render component ของจริง
 
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({ updateLineItem: vi.fn(), deleteLineItem: vi.fn(), applyPromotions: vi.fn() }))
 vi.mock("@modules/products/components/thumbnail", () => ({ default: () => null }))
 vi.mock("@modules/common/components/localized-client-link", () => ({

@@ -71,3 +71,12 @@ export function promoConflict({
   }
   return null
 }
+
+/** CORE-N34 (spec 01 กฎข้อ 209h, 216): รูปแบบ code ที่ลิงก์ `/<cc>/promo/<code>` และ cookie `_pending_promo` รับ — ตรวจซ้ำทุกครั้งที่อ่าน cookie */
+export const PROMO_LINK_CODE = /^[A-Za-z0-9_-]{1,64}$/
+/** CORE-N34 (กฎข้อ 216a): cookie โค้ดที่รอใช้ (httpOnly) — มีแค่ code ของร้าน ไม่ผูกตัวตน */
+export const PENDING_PROMO_COOKIE = "_pending_promo"
+/** CORE-N34 (Q-R76-3 = ก): 24 ชม. */
+export const PENDING_PROMO_MAX_AGE = 60 * 60 * 24
+
+export const isPromoLinkCode = (code: string | null | undefined): code is string => !!code && PROMO_LINK_CODE.test(code)

@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest"
 
 // SFUI-24d (spec 01 กฎข้อ 161, AC-204): หัวข้อรายการ "โค้ดส่วนลดที่ใช้:" 14px/24px/600 (ไม่ใช่ text-2xl) + testid — render component ของจริง
 
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({ applyPromotions: vi.fn() }))
 
 async function render(promotions: unknown[]) {
