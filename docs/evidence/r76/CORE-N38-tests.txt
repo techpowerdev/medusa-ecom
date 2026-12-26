@@ -1,0 +1,62 @@
+# CORE-N38 — ผล test (spec 01 กฎ 220, AC-665) — base develop 6a49c782
+
+## Red บน develop (ก่อนแก้): core-n38-inactive-code-keeps-flash.spec.ts
+    ✓ control: ตะกร้าที่ไม่มีโค้ดได้แฟลช (832 ms)
+    ✕ โค้ด status draft → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (785 ms)
+    ✕ โค้ด status inactive → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (452 ms)
+    ✕ โค้ด campaign หมดเวลา → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (472 ms)
+    ✕ โค้ด campaign ยังไม่เริ่ม → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (407 ms)
+    ✓ โค้ดที่ active ยังชนะแฟลช (ADR-009) — แฟลชหลุด (406 ms)
+    ✓ GB-* ที่ active ยังชนะแฟลชเหมือนเดิม (457 ms)
+    ✓ GB-* + โค้ดที่ active ยังถูกปฏิเสธ 409 PROMOTION_NOT_COMBINABLE (428 ms)
+    ✕ GB-* + โค้ดที่ไม่ active → ไม่นับเป็นการซ้อน: 200 และ GB-* คงอยู่ (412 ms)
+Tests:       5 failed, 4 passed, 9 total
+
+## Green หลังแก้
+### integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts
+    ✓ control: ตะกร้าที่ไม่มีโค้ดได้แฟลช (405 ms)
+    ✓ โค้ด status draft → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (547 ms)
+    ✓ โค้ด status inactive → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (409 ms)
+    ✓ โค้ด campaign หมดเวลา → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (540 ms)
+    ✓ โค้ด campaign ยังไม่เริ่ม → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (388 ms)
+    ✓ โค้ดที่ active ยังชนะแฟลช (ADR-009) — แฟลชหลุด (417 ms)
+    ✓ GB-* ที่ active ยังชนะแฟลชเหมือนเดิม (359 ms)
+    ✓ GB-* + โค้ดที่ active ยังถูกปฏิเสธ 409 PROMOTION_NOT_COMBINABLE (422 ms)
+    ✓ GB-* + โค้ดที่ไม่ active → ไม่นับเป็นการซ้อน: 200 และ GB-* คงอยู่ (501 ms)
+Tests:       9 passed, 9 total
+
+### integration-tests/http/promotion-exclusivity.spec.ts
+    ✓ accepts the exclusivity rule (custom attribute, operator eq false) via admin API (232 ms)
+      ✓ 404 not_found from Medusa for an unknown product (278 ms)
+      ✓ 400 invalid_data for an invalid body (550 ms)
+      ✓ 400 for a promo code that does not exist (Medusa's own invalid_data) (397 ms)
+      ✓ (d) cart without a code gets F as usual (338 ms)
+      ✓ (d) adding a flash item to a code-free cart applies F (539 ms)
+      ✓ (a) applying SAVE10 to a cart with F → 200, SAVE10 kept, F dropped (500 ms)
+      ✓ (b) adding a flash item to a cart with SAVE10 keeps SAVE10 and no F (822 ms)
+      ✓ (a) via POST /store/carts/:id promo_codes: SAVE10 kept, F dropped (491 ms)
+      ✓ (c) removing SAVE10 brings F back (608 ms)
+      ✓ (e) SAVE10 stacks with N (automatic without the rule) (414 ms)
+      ✓ rejects GB-* on a cart that already has another code (460 ms)
+      ✓ rejects another code on a cart that has GB-* (478 ms)
+      ✓ rejects GB-* and another code applied together (367 ms)
+      ✓ GB-* wins over F (flash dropped) (422 ms)
+      ✓ GB-* stacks with N; adding items to a GB cart still works (487 ms)
+      ✓ (f) F + SAVE10 on the same cart → complete fails PROMOTION_NOT_COMBINABLE (526 ms)
+      ✓ GB-* + another code on the same cart → complete fails PROMOTION_NOT_COMBINABLE (641 ms)
+      ✓ refresh (add-to-cart) on a cart already holding GB-* + another code does not error (785 ms)
+      ✓ a valid cart (SAVE10 + N) completes into an order (1537 ms)
+Tests:       20 passed, 20 total
+
+## integration ที่เกี่ยวข้อง (รันทีละไฟล์)
+- fs-31-flash-split-pricing: Tests: 11 passed, 11 total
+- fs-36-skip-flash-dry-run: Tests: 4 passed, 4 total
+- group-buy-promotion-lock: Tests: 30 passed, 30 total
+- ops-47-exclusivity-orders: Tests: 8 passed, 8 total
+- core-n29-public-promotion-codes: Tests: 4 passed, 4 total
+
+## backend unit (pnpm --filter backend test:unit)
+Test Suites: 171 passed, 171 total
+Tests:       3391 passed, 3391 total
+
+## pnpm lint && pnpm typecheck: ผ่าน · pnpm --filter backend build: ผ่าน
