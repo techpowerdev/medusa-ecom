@@ -1,0 +1,45 @@
+# CORE-N39 — ผล test (spec 01 กฎ 221, AC-666–667) — base develop 3069c404
+
+## Red บน develop (ก่อนแก้ — มีแค่ export `exclusivityDryRun` ที่ยังไม่ถูกใช้): core-n39-unusable-code-keeps-flash.spec.ts
+    ✕ โค้ด active ที่ ยอดไม่ถึงขั้นต่ำ (rule) → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม)
+    ✕ โค้ด active ที่ currency ไม่ตรงกับ cart → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม)
+    ✕ โค้ด active ที่ ใช้ครบ limit → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม)
+    ✕ โค้ด active ที่ งบ campaign หมด → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม)
+    ✕ โค้ด active ที่ ส่งฟรีแต่ยังไม่มี shipping method → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม)
+    ✓ โค้ดที่ใช้ได้จริงยังชนะแฟลช (ADR-009) — แฟลชหลุด
+    ✓ โค้ดใช้ได้ + โค้ดที่ไม่ผ่าน rule ในคำขอเดียว → โค้ดที่ใช้ได้ชนะ แฟลชหลุด
+    ✓ GB-* ที่ active ยังชนะแฟลช และ GB-* + โค้ดที่ active ยัง 409 (ไม่เปลี่ยน)
+    ✕ performance: dry run 1 ครั้งเฉพาะ call ที่มีโค้ด manual active — ไม่มีโค้ด/โค้ดไม่ active ไม่ dry run
+    (5 กรณีแรก: promotions/adjustment ได้ [] แทน [N39FLASH] — แฟลชหลุด; performance: Expected 1 call, Received 0)
+Tests:       6 failed, 3 passed, 9 total
+
+## Green หลังแก้
+### integration-tests/http/core-n39-unusable-code-keeps-flash.spec.ts
+    ✓ โค้ด active ที่ ยอดไม่ถึงขั้นต่ำ (rule) → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (485 ms)
+    ✓ โค้ด active ที่ currency ไม่ตรงกับ cart → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (532 ms)
+    ✓ โค้ด active ที่ ใช้ครบ limit → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (383 ms)
+    ✓ โค้ด active ที่ งบ campaign หมด → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (377 ms)
+    ✓ โค้ด active ที่ ส่งฟรีแต่ยังไม่มี shipping method → 200, โค้ดไม่อยู่ใน promotions และแฟลชคงอยู่ (item_total เท่าเดิม) (439 ms)
+    ✓ โค้ดที่ใช้ได้จริงยังชนะแฟลช (ADR-009) — แฟลชหลุด (383 ms)
+    ✓ โค้ดใช้ได้ + โค้ดที่ไม่ผ่าน rule ในคำขอเดียว → โค้ดที่ใช้ได้ชนะ แฟลชหลุด (357 ms)
+    ✓ GB-* ที่ active ยังชนะแฟลช และ GB-* + โค้ดที่ active ยัง 409 (ไม่เปลี่ยน) (426 ms)
+    ✓ performance: dry run 1 ครั้งเฉพาะ call ที่มีโค้ด manual active — ไม่มีโค้ด/โค้ดไม่ active ไม่ dry run (522 ms)
+Tests:       9 passed, 9 total
+
+### regression (integration ทีละไฟล์ในเครื่อง)
+promotion-exclusivity                    Tests: 20 passed, 20 total
+core-n38-inactive-code-keeps-flash       Tests:  9 passed,  9 total
+fs-31-flash-split-pricing                Tests: 11 passed, 11 total
+fs-36-skip-flash-dry-run                 Tests:  4 passed,  4 total
+group-buy-promotion-lock                 Tests: 30 passed, 30 total
+ops-47-exclusivity-orders                Tests:  8 passed,  8 total
+core-n25-fixed-shipping-discount         Tests: 13 passed, 13 total
+core-64-promotion-tax-inclusive          Tests:  5 passed,  5 total
+core-n18-promotion-fixed-tax-inclusive   Tests: 10 passed, 10 total
+fs-27-promotion-ended                    Tests:  5 passed,  5 total
+
+### backend unit
+Test Suites: 171 passed, 171 total
+Tests:       3391 passed, 3391 total
+
+### pnpm lint && pnpm typecheck — ผ่าน
