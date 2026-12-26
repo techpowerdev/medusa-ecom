@@ -143,6 +143,8 @@ describe("GB-N25 ส่วนแคมเปญหน้าแรกเป็น
       expect(item.querySelectorAll('[data-testid="flash-campaign-card"], [data-testid="group-campaign-card"]')).toHaveLength(1)
     }
     expect(items().map((el) => el.firstElementChild?.getAttribute("data-campaign-id"))).toEqual(["fs_a", "fs_b", "gbc_1", "gbc_2"])
+    // ชื่อใบตาม WAI-ARIA APG — นับเฉพาะใบที่ render จริง
+    expect(items().map((el) => el.getAttribute("aria-label"))).toEqual(["1 จาก 4", "2 จาก 4", "3 จาก 4", "4 จาก 4"])
 
     // กฎ 79b: ไม่มีปุ่มลูกศร (CarouselPrevious/Next ของ CLI มีข้อความอังกฤษ)
     expect(q('[data-slot="carousel-previous"], [data-slot="carousel-next"]')).toHaveLength(0)
@@ -161,16 +163,17 @@ describe("GB-N25 ส่วนแคมเปญหน้าแรกเป็น
     expect(mediaQueries).toContain("(min-width: 1024px)")
 
     const [wide, narrow, groupItem] = items()
-    for (const item of items()) expect(item.className.split(/\s+/)).toContain("basis-[85%]")
+    for (const item of items()) expect(item.className.split(/\s+/)).toContain("basis-[calc(83vw+1rem)]")
     expect(wide.className.split(/\s+/)).toContain("small:col-span-full")
     expect(narrow.className.split(/\s+/)).not.toContain("small:col-span-full")
     expect(groupItem.className.split(/\s+/)).not.toContain("small:col-span-full")
   })
 
-  it("กฎ 79d: แคมเปญเดียว → ใบเดียว เต็มความกว้าง (only:basis-full)", async () => {
+  it("กฎ 79d: แคมเปญเดียว → ใบเดียว เต็มแนว content (only:basis-[calc(100%-1.5rem)]) ชื่อ 1 จาก 1", async () => {
     await show([], {}, [group("gbc_1", "p")])
     expect(items()).toHaveLength(1)
-    expect(items()[0].className.split(/\s+/)).toContain("only:basis-full")
+    expect(items()[0].className.split(/\s+/)).toContain("only:basis-[calc(100%-1.5rem)]")
+    expect(items()[0].getAttribute("aria-label")).toBe("1 จาก 1")
     expect(q('[data-testid="group-campaign-card"]')).toHaveLength(1)
   })
 })

@@ -1,11 +1,7 @@
 "use client"
 
 import { type CardFlashState, flashPriceAbsent } from "@lib/util/flash-sale"
-import {
-  useCardFlashPrice,
-  useCardFlashPrices,
-  useCardFlashReady,
-} from "@modules/products/components/flash-sale"
+import { useCardFlashPrices, useCardFlashState } from "@modules/products/components/flash-sale"
 import type { ReactNode } from "react"
 
 import { SwipeRow, SwipeRowItem } from "@/components/carousel"
@@ -17,7 +13,7 @@ const SECTION_TITLE = "แคมเปญที่กำลังจัด"
 
 /**
  * GB-7c: โครงส่วน `home-campaigns` (ใช้ทั้งฝั่ง server เมื่อมีการ์ดแฟลช และ `GroupOnlyCampaigns`)
- * GB-N25 (spec 04 กฎ 79, ADR-055): จอ < small ปัดด้านข้าง / ≥ small grid 2 คอลัมน์ — ลูกทุกตัวต้องเป็น `CampaignSlide`
+ * GB-N25 (spec 04 กฎ 79, ADR-055): จอ < small ปัดด้านข้าง / ≥ small grid 2 คอลัมน์ — ลูกคือ `CampaignSlides`/`Slides`
  */
 export function CampaignsSection({ children }: { children: ReactNode }) {
   return (
@@ -30,10 +26,23 @@ export function CampaignsSection({ children }: { children: ReactNode }) {
   )
 }
 
-/** GB-N25: ใบของส่วนแคมเปญ (`wide` = การ์ดแฟลชที่มีแถวสินค้า เต็มแถวบนจอ ≥ small — FS-44 กฎข้อ 49d) */
-export function CampaignSlide({ wide, children }: { wide?: boolean; children: ReactNode }) {
+/** การ์ดแฟลชที่ render แล้วฝั่ง server (`wide` = มีแถวสินค้า เต็มแถวบนจอ ≥ small — FS-44 กฎข้อ 49d) */
+export type FlashCardItem = { id: string; wide: boolean; card: ReactNode }
+
+/** GB-N25: ใบของส่วนแคมเปญ — ชื่อใบ "i จาก N" ตามแบบ carousel ของ WAI-ARIA APG */
+export function CampaignSlide({
+  index,
+  total,
+  wide,
+  children,
+}: {
+  index: number
+  total: number
+  wide?: boolean
+  children: ReactNode
+}) {
   return (
-    <SwipeRowItem wide={wide} data-testid="home-campaigns-item">
+    <SwipeRowItem wide={wide} aria-label={`${index} จาก ${total}`} data-testid="home-campaigns-item">
       {children}
     </SwipeRowItem>
   )
@@ -44,22 +53,29 @@ export function CampaignSlide({ wide, children }: { wide?: boolean; children: Re
 const shown = (state: Pick<CardFlashState, "ready" | "prices">, item: GroupCardItem) =>
   item.productId !== null && flashPriceAbsent(state, item.productId)
 
-function FlashGate({ item }: { item: GroupCardItem & { productId: string } }) {
-  const ready = useCardFlashReady()
-  const price = useCardFlashPrice(item.productId)
-  const state = { ready, prices: price ? { [item.productId]: price } : {} }
-  return shown(state, item) ? <CampaignSlide>{item.card}</CampaignSlide> : null
-}
-
-/** มีการ์ดแฟลช: อยู่ใต้ `CardFlashPricesProvider` ของส่วนแคมเปญ (request เดียว — กฎข้อ 67a) ตัดสินทีละใบ */
-export function GroupCampaignCards({ items }: { items: GroupCardItem[] }) {
+/** ใบทั้งหมดตามลำดับเดิม (แฟลชก่อน แล้วการ์ดกลุ่มที่แสดงได้) — นับ N จากใบที่ render จริง */
+function Slides({ flash, groups }: { flash: FlashCardItem[]; groups: GroupCardItem[] }) {
+  const total = flash.length + groups.length
   return (
     <>
-      {items.map((item) =>
-        item.productId === null ? null : <FlashGate key={item.id} item={{ ...item, productId: item.productId }} />
-      )}
+      {flash.map((item, i) => (
+        <CampaignSlide key={item.id} index={i + 1} total={total} wide={item.wide}>
+          {item.card}
+        </CampaignSlide>
+      ))}
+      {groups.map((item, i) => (
+        <CampaignSlide key={item.id} index={flash.length + i + 1} total={total}>
+          {item.card}
+        </CampaignSlide>
+      ))}
     </>
   )
+}
+
+/** มีการ์ดแฟลช: อยู่ใต้ `CardFlashPricesProvider` ของส่วนแคมเปญ (request เดียว — กฎข้อ 67a) ตัดสินการ์ดกลุ่มทีละใบ */
+export function CampaignSlides({ flash, items }: { flash: FlashCardItem[]; items: GroupCardItem[] }) {
+  const state = useCardFlashState()
+  return <Slides flash={flash} groups={items.filter((item) => shown(state, item))} />
 }
 
 /**
@@ -80,9 +96,7 @@ export function GroupOnlyCampaigns({
   if (!visible.length) return null
   return (
     <CampaignsSection>
-      {visible.map((item) => (
-        <CampaignSlide key={item.id}>{item.card}</CampaignSlide>
-      ))}
+      <Slides flash={[]} groups={visible} />
     </CampaignsSection>
   )
 }

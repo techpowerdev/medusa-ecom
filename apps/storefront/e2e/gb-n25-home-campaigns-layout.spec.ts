@@ -7,7 +7,7 @@ import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders } from "./support/medus
 import { THAI } from "./support/thai-text"
 
 // GB-N25 (spec 04 กฎ 79b–d, AC-625; ADR-055): ส่วน `home-campaigns` — จอ < 1024px แถวเดียวปัดด้านข้าง (Embla), ≥ 1024px grid 2 คอลัมน์
-// ใน DOM ชุดเดียว · แคมเปญกลุ่ม pool 3 แคมเปญบนสินค้าของ test เอง (ไม่มีแฟลช — ไม่มีการ์ดเต็มแถว) · หน้าแรก static (ISR, ADR-017) → reload
+// ใน DOM ชุดเดียว · แคมเปญกลุ่ม pool 3 แคมเปญบนสินค้าของ test เอง (ไม่มีแฟลช — ไม่มีการ์ดเต็มแถว) · จอ < 1024px แถวล้นถึงขอบจอ การ์ด ~85% ของ viewport · หน้าแรก static (ISR, ADR-017) → reload
 // จนเห็นการ์ดภายใน 90 วินาที · หา element ด้วย data-testid (ADR-014) · ค่าตำแหน่งอ่านหลัง Embla หยุดเคลื่อน (poll จนนิ่ง — ไม่วัดกลาง animation)
 test.use({ evidenceTarget: { feature: "r75", taskId: "GB-N25" } })
 test.describe.configure({ mode: "serial" })
@@ -86,6 +86,32 @@ async function settledBoxes(page: Page): Promise<Box[]> {
 const pageOverflow = (page: Page) =>
   page.evaluate(() => ({ scrollWidth: document.scrollingElement!.scrollWidth, innerWidth: window.innerWidth }))
 
+/**
+ * กฎ 79b ที่จอ vw: ทุกใบ top เท่ากัน, ใบและการ์ดในใบกว้าง 0.8–0.9 ของ innerWidth (~85% ของ viewport), การ์ดแรกอยู่ในจอ,
+ * การ์ดที่สองเริ่มก่อนขอบขวาแต่ยังไม่เข้ามาทั้งใบ (เห็นขอบ), หน้าไม่ล้นแนวนอน (scrollWidth = innerWidth); ชื่อใบ "1 จาก N"
+ */
+async function expectMobileRow(page: Page, vw: number) {
+  const boxes = await settledBoxes(page)
+  const cards = await boxesOf(items(page).locator('[data-testid$="-campaign-card"]'))
+  expect(boxes.length, "อย่างน้อย 3 ใบ").toBeGreaterThanOrEqual(3)
+  expect(cards.length, "ใบละหนึ่งการ์ด").toBe(boxes.length)
+  expect(new Set(boxes.map((b) => b.y)).size, "ทุกใบ top เท่ากัน").toBe(1)
+  for (const [what, b] of [["ใบ", boxes[0]], ["การ์ด", cards[0]]] as const) {
+    expect(b.width / vw, `${what}กว้าง ~85% ของ viewport (≥ 0.8)`).toBeGreaterThanOrEqual(0.8)
+    expect(b.width / vw, `${what}กว้าง ~85% ของ viewport (≤ 0.9)`).toBeLessThanOrEqual(0.9)
+  }
+  expect(cards[0].x, "การ์ดแรกอยู่ในจอ").toBeGreaterThanOrEqual(0)
+  expect(cards[0].x + cards[0].width, "การ์ดแรกอยู่ในจอทั้งใบ").toBeLessThanOrEqual(vw)
+  expect(cards[1].x, "การ์ดที่สองเริ่มก่อนขอบขวา (เห็นขอบ)").toBeLessThan(vw)
+  expect(cards[1].x + cards[1].width, "การ์ดที่สองยังไม่เข้ามาทั้งใบ").toBeGreaterThan(vw)
+  const n = boxes.length
+  await expect(items(page).first()).toHaveAttribute("aria-label", `1 จาก ${n}`)
+  await expect(items(page).nth(1)).toHaveAttribute("aria-label", `2 จาก ${n}`)
+  const o = await pageOverflow(page)
+  expect(o.innerWidth).toBe(vw)
+  expect(o.scrollWidth, "หน้าไม่ล้นแนวนอน").toBe(o.innerWidth)
+}
+
 /** testid ของการ์ดไม่ซ้ำ: ใบละหนึ่งการ์ด จำนวนใบ = จำนวนการ์ด และการ์ดของ test ละหนึ่งใบ */
 async function expectSingleDom(page: Page) {
   const cards = page.getByTestId("home-campaigns-list").locator('[data-testid="group-campaign-card"], [data-testid="flash-campaign-card"]')
@@ -103,23 +129,13 @@ test("AC-625 390: แถวเดียวปัดด้านข้าง เ�
     await expectSingleDom(page)
   })
 
-  await step("ทุกใบ top เท่ากัน ใบกว้าง ~85% ใบที่สองเริ่มก่อนขอบขวา (เห็นบางส่วน); ไม่มีปุ่มลูกศร", async () => {
+  await step("ทุกใบ top เท่ากัน การ์ด ~85% ของ viewport การ์ดที่สองเห็นขอบ หน้าไม่ล้น; ไม่มีปุ่มลูกศร", async () => {
     await page.getByTestId("home-campaigns").scrollIntoViewIfNeeded()
-    const boxes = await settledBoxes(page)
-    expect(boxes.length, "อย่างน้อย 3 ใบ").toBeGreaterThanOrEqual(3)
-    expect(new Set(boxes.map((b) => b.y)).size, "ทุกใบ top เท่ากัน").toBe(1)
-    const vw = 390
-    expect(boxes[0].x, "ใบแรกอยู่ในจอ").toBeGreaterThanOrEqual(0)
-    expect(boxes[0].width / vw, "ใบกว้าง ~85% ของจอ").toBeGreaterThan(0.7)
-    expect(boxes[0].width / vw).toBeLessThan(0.9)
-    expect(boxes[1].x, "ใบที่สองเริ่มก่อนขอบขวา").toBeLessThan(vw)
-    expect(boxes[1].x + boxes[1].width, "ใบที่สองยังไม่เข้ามาทั้งใบ").toBeGreaterThan(vw)
+    await expectMobileRow(page, 390)
     await expect(page.locator('[data-slot="carousel-previous"], [data-slot="carousel-next"]')).toHaveCount(0)
     const region = page.getByTestId("home-campaigns").getByRole("region")
     await expect(region).toHaveAttribute("aria-roledescription", "carousel")
     await expect(region).toHaveAttribute("aria-label", THAI)
-    const o = await pageOverflow(page)
-    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอน").toBeLessThanOrEqual(o.innerWidth)
     await evidence("01-home-campaigns-390")
   })
 
@@ -137,7 +153,7 @@ test("AC-625 390: แถวเดียวปัดด้านข้าง เ�
     expect(boxes[1].x + boxes[1].width, "ใบที่สองอยู่ในจอทั้งใบ").toBeLessThanOrEqual(390)
     expect(new Set(boxes.map((x) => x.y)).size, "ยังเป็นแถวเดียว").toBe(1)
     const o = await pageOverflow(page)
-    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอนหลังปัด").toBeLessThanOrEqual(o.innerWidth)
+    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอนหลังปัด").toBe(o.innerWidth)
     await evidence("02-home-campaigns-390-swiped")
   })
 
@@ -149,12 +165,10 @@ test("AC-625 390: แถวเดียวปัดด้านข้าง เ�
     expect(boxes[0].x + boxes[0].width).toBeLessThanOrEqual(390)
   })
 
-  await step("320: ใบยังเรียงแถวเดียว หน้าไม่ล้นแนวนอน", async () => {
+  await step("320: แถวเดียว การ์ด ~85% ของ viewport การ์ดที่สองเห็นขอบ หน้าไม่ล้นแนวนอน", async () => {
     await page.setViewportSize({ width: 320, height: 700 })
-    const boxes = await settledBoxes(page)
-    expect(new Set(boxes.map((b) => b.y)).size, "ทุกใบ top เท่ากัน").toBe(1)
-    const o = await pageOverflow(page)
-    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอนที่ 320").toBeLessThanOrEqual(o.innerWidth)
+    await expectMobileRow(page, 320)
+    await evidence("03-home-campaigns-320")
   })
 })
 
@@ -181,6 +195,6 @@ test("AC-625 1280: grid 2 คอลัมน์ — ใบ 1–2 top เท่�
     await expect(list).toHaveCSS("transform", "none")
     const o = await pageOverflow(page)
     expect(o.scrollWidth, "หน้าไม่ล้นแนวนอน").toBeLessThanOrEqual(o.innerWidth)
-    await evidence("03-home-campaigns-1280")
+    await evidence("04-home-campaigns-1280")
   })
 })
