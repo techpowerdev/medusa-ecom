@@ -8,6 +8,7 @@ import { CardFlashPricesProvider } from "@modules/products/components/flash-sale
 import FlashCampaignCard from "./flash-campaign-card"
 import GroupCampaignCard from "./group-campaign-card"
 import {
+  CampaignSlide,
   CampaignsSection,
   type GroupCardItem,
   GroupCampaignCards,
@@ -90,13 +91,14 @@ export default function HomeCampaigns({
         variantIdsByProduct={variantIdsByProduct}
       >
         {flashSales.map((sale) => (
-          <FlashCampaignCard
-            key={sale.id}
-            sale={sale}
-            now={now}
-            products={flashCards[sale.id]}
-            count={flashProducts[sale.id]?.count ?? 0}
-          />
+          <CampaignSlide key={sale.id} wide={flashCards[sale.id].length > 0}>
+            <FlashCampaignCard
+              sale={sale}
+              now={now}
+              products={flashCards[sale.id]}
+              count={flashProducts[sale.id]?.count ?? 0}
+            />
+          </CampaignSlide>
         ))}
         <GroupCampaignCards items={groupItems} />
       </CardFlashPricesProvider>

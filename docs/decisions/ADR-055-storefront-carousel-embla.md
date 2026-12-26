@@ -21,3 +21,9 @@ import Embla ได้เฉพาะใน `src/components/**` (แบบ Radix
 ## ผลที่ตามมา
 + ใช้ component มาตรฐานของ shadcn พร้อม a11y · DOM ชุดเดียวทั้งมือถือ/เดสก์ท็อป (testid ไม่ซ้ำ)
 − dependency ใหม่ 1 ตัวต้องดูแลตอน bump · หน้าแรก (static) มี client JS เพิ่ม — วัด bundle ก่อน/หลังใน PR
+
+## ภาคผนวก: เวอร์ชันที่ pin (GB-N25)
+- `embla-carousel-react` **8.6.0** (ออก 2025-04-04 — stable ล่าสุด ณ 2026-12-26; 9.0.0 ยังเป็น rc) pin ตรงตัวใน `apps/storefront/package.json`
+  (CLI ใส่ `^8.6.0` — แก้เป็นตรงตัว) · dependency ตามมา: `embla-carousel` 8.6.0, `embla-carousel-reactive-utils` 8.6.0 (ผ่าน lockfile; CLI ไม่ขอ dependency อื่น)
+- `pnpm dlx shadcn@4.23.1 add carousel`: สร้าง `src/components/ui/carousel.tsx`, ข้าม `ui/button.tsx` (ไม่ overwrite — diff ว่าง); `add carousel --dry-run --diff` = "No changes."
+- bundle JS ของหน้า `/th` (รวมไฟล์ `<script src>` ของ build production): ก่อน 1,134,559 B (gzip 333,244) → หลัง 1,154,812 B (gzip 341,873) = +20.3 KB (+8.6 KB gzip)

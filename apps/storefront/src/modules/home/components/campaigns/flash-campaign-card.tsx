@@ -1,4 +1,3 @@
-import { cn } from "@/lib/utils"
 import {
   FLASH_CAMPAIGN_BANNER_DEFAULT,
   type FlashSale,
@@ -21,15 +20,15 @@ type Props = {
 
 /**
  * GB-7c (spec 04 กฎข้อ 29a): การ์ดแคมเปญ flash บนหน้าแรก — ชื่อ/banner/นับถอยหลังจาก FS-4
- * FS-44 (spec 03 กฎข้อ 49): + แถวสินค้า (การ์ดกินเต็มแถว) + "ดูทั้งหมด" เมื่อ > 4 ชิ้น
+ * FS-44 (spec 03 กฎข้อ 49): + แถวสินค้า (กินเต็มแถว — `CampaignSlide wide` ใน index ตั้งแต่ GB-N25) + "ดูทั้งหมด" เมื่อ > 4 ชิ้น
  * FS-N5 (กฎข้อ 57d): ไม่มีป้ายสิทธิ์หมดระดับแคมเปญ — สิทธิ์หมดแสดงต่อชิ้น (`FlashCampaignItem`); sold out ไม่แสดง "เหลือ N ชิ้น"
  * FS-N6 (กฎข้อ 58d): "เหลือ N ชิ้น" อ่านข้อมูลสดชุดเดียวกับชิ้นสินค้า (`FlashCampaignRemaining`)
  */
 export default function FlashCampaignCard({ sale, now, products = [], count = 0 }: Props) {
   const hasProducts = products.length > 0
   return (
-    <li
-      className={cn("flex flex-col gap-y-2 rounded-rounded border border-primary p-4", hasProducts && "col-span-full")}
+    <div
+      className="flex h-full flex-col gap-y-2 rounded-rounded border border-primary p-4"
       data-testid="flash-campaign-card"
       data-campaign-id={sale.id}
     >
@@ -50,6 +49,6 @@ export default function FlashCampaignCard({ sale, now, products = [], count = 0 
           ดูทั้งหมด
         </LocalizedClientLink>
       )}
-    </li>
+    </div>
   )
 }

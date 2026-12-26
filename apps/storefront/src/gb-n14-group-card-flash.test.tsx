@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ActiveFlashSales, FlashSale } from "@lib/util/flash-sale"
 import type { ActiveGroupBuyCampaign } from "@lib/util/home-campaigns"
@@ -83,6 +83,19 @@ let container: HTMLDivElement
 let root: Root
 const unhandled: unknown[] = []
 const onUnhandled = (reason: unknown) => unhandled.push(reason)
+
+// GB-N25: ส่วนแคมเปญเป็น carousel ของ Embla — ใช้ matchMedia/ResizeObserver/IntersectionObserver ซึ่ง jsdom ไม่มี
+beforeAll(() => {
+  window.matchMedia ??= ((media: string) =>
+    ({ media, matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
+  class NoopObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  globalThis.ResizeObserver ??= NoopObserver as unknown as typeof ResizeObserver
+  globalThis.IntersectionObserver ??= NoopObserver as unknown as typeof IntersectionObserver
+})
 
 beforeEach(() => {
   cardCalls.length = 0

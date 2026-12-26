@@ -1,0 +1,186 @@
+import { Locator, Page } from "@playwright/test"
+
+import { deleteAllThenExpectOk } from "./support/cleanup"
+import { BACKEND_URL, expect, test } from "./support/fixtures"
+import { groupCampaignFor, stockedProduct, type StockedProduct } from "./support/group-buy"
+import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders } from "./support/medusa"
+import { THAI } from "./support/thai-text"
+
+// GB-N25 (spec 04 กฎ 79b–d, AC-625; ADR-055): ส่วน `home-campaigns` — จอ < 1024px แถวเดียวปัดด้านข้าง (Embla), ≥ 1024px grid 2 คอลัมน์
+// ใน DOM ชุดเดียว · แคมเปญกลุ่ม pool 3 แคมเปญบนสินค้าของ test เอง (ไม่มีแฟลช — ไม่มีการ์ดเต็มแถว) · หน้าแรก static (ISR, ADR-017) → reload
+// จนเห็นการ์ดภายใน 90 วินาที · หา element ด้วย data-testid (ADR-014) · ค่าตำแหน่งอ่านหลัง Embla หยุดเคลื่อน (poll จนนิ่ง — ไม่วัดกลาง animation)
+test.use({ evidenceTarget: { feature: "r75", taskId: "GB-N25" } })
+test.describe.configure({ mode: "serial" })
+
+const FRESH_WITHIN_MS = 90_000
+const pct10 = { type: "percentage", value: 10 } as const
+
+let admin: Headers
+const products: StockedProduct[] = []
+const ids: string[] = []
+let createdAt = 0
+
+test.beforeAll(async ({ request }) => {
+  test.setTimeout(180_000)
+  admin = await adminHeaders(request)
+  for (let i = 0; i < 3; i++) {
+    const p = await stockedProduct(request, admin, 100)
+    products.push(p)
+    ids.push(await groupCampaignFor(request, p.productId, { mode: "pool", discount: pct10, target_type: "units", target_value: 3 }))
+  }
+  createdAt = Date.now()
+})
+
+test.afterAll(async ({ request }) => {
+  // แคมเปญ active ลบไม่ได้ → ปิด (ended) ก่อนลบสินค้า
+  for (const id of ids) {
+    const res = await request.post(`${BACKEND_URL}/admin/group-buy/campaigns/${id}/status`, { headers: admin, data: { status: "ended" } })
+    expect(res.status(), `end ${id}`).toBe(200)
+  }
+  await deleteAllThenExpectOk(
+    request,
+    admin,
+    products.map((p) => `/admin/products/${p.productId}`)
+  )
+})
+
+const cardOf = (page: Page, id: string) => page.locator(`[data-testid="group-campaign-card"][data-campaign-id="${id}"]`)
+const items = (page: Page) => page.getByTestId("home-campaigns-item")
+
+/** reload หน้าแรกจนเห็นการ์ดทั้ง 3 แคมเปญ (≤ 90 วินาทีนับจากสร้างข้อมูล) */
+async function openHome(page: Page) {
+  await expect(async () => {
+    await page.goto(`/${CC}`)
+    for (const id of ids) await expect(cardOf(page, id)).toHaveCount(1, { timeout: 2_000 })
+  }).toPass({ intervals: [2_000, 5_000], timeout: Math.max(createdAt + FRESH_WITHIN_MS - Date.now(), 15_000) })
+}
+
+type Box = { x: number; y: number; width: number; height: number }
+const boxesOf = (list: Locator) =>
+  list.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }
+    })
+  )
+
+/** ตำแหน่งของทุกใบเมื่อ Embla หยุดเคลื่อน (อ่านซ้ำจนสองครั้งติดกันเท่ากัน) */
+async function settledBoxes(page: Page): Promise<Box[]> {
+  let last = ""
+  let boxes: Box[] = []
+  await expect
+    .poll(
+      async () => {
+        boxes = await boxesOf(items(page))
+        const now = JSON.stringify(boxes)
+        const same = now === last
+        last = now
+        return same
+      },
+      { intervals: [150], timeout: 10_000 }
+    )
+    .toBe(true)
+  return boxes
+}
+
+const pageOverflow = (page: Page) =>
+  page.evaluate(() => ({ scrollWidth: document.scrollingElement!.scrollWidth, innerWidth: window.innerWidth }))
+
+/** testid ของการ์ดไม่ซ้ำ: ใบละหนึ่งการ์ด จำนวนใบ = จำนวนการ์ด และการ์ดของ test ละหนึ่งใบ */
+async function expectSingleDom(page: Page) {
+  const cards = page.getByTestId("home-campaigns-list").locator('[data-testid="group-campaign-card"], [data-testid="flash-campaign-card"]')
+  await expect(page.getByTestId("home-campaigns-list")).toHaveCount(1)
+  expect(await cards.count()).toBe(await items(page).count())
+  for (const id of ids) await expect(cardOf(page, id)).toHaveCount(1)
+}
+
+test("AC-625 390: แถวเดียวปัดด้านข้าง เห็นขอบใบถัดไป ปัด/ลูกศรแล้วใบที่สองเข้ามา หน้าไม่ล้นแนวนอน (+320)", async ({ page, step, evidence }) => {
+  test.setTimeout(FRESH_WITHIN_MS + 90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  await step("เปิดหน้าแรกจนเห็นการ์ดทั้ง 3 แคมเปญ", async () => {
+    await openHome(page)
+    await expectSingleDom(page)
+  })
+
+  await step("ทุกใบ top เท่ากัน ใบกว้าง ~85% ใบที่สองเริ่มก่อนขอบขวา (เห็นบางส่วน); ไม่มีปุ่มลูกศร", async () => {
+    await page.getByTestId("home-campaigns").scrollIntoViewIfNeeded()
+    const boxes = await settledBoxes(page)
+    expect(boxes.length, "อย่างน้อย 3 ใบ").toBeGreaterThanOrEqual(3)
+    expect(new Set(boxes.map((b) => b.y)).size, "ทุกใบ top เท่ากัน").toBe(1)
+    const vw = 390
+    expect(boxes[0].x, "ใบแรกอยู่ในจอ").toBeGreaterThanOrEqual(0)
+    expect(boxes[0].width / vw, "ใบกว้าง ~85% ของจอ").toBeGreaterThan(0.7)
+    expect(boxes[0].width / vw).toBeLessThan(0.9)
+    expect(boxes[1].x, "ใบที่สองเริ่มก่อนขอบขวา").toBeLessThan(vw)
+    expect(boxes[1].x + boxes[1].width, "ใบที่สองยังไม่เข้ามาทั้งใบ").toBeGreaterThan(vw)
+    await expect(page.locator('[data-slot="carousel-previous"], [data-slot="carousel-next"]')).toHaveCount(0)
+    const region = page.getByTestId("home-campaigns").getByRole("region")
+    await expect(region).toHaveAttribute("aria-roledescription", "carousel")
+    await expect(region).toHaveAttribute("aria-label", THAI)
+    const o = await pageOverflow(page)
+    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอน").toBeLessThanOrEqual(o.innerWidth)
+    await evidence("01-home-campaigns-390")
+  })
+
+  await step("ปัด (mouse drag) ซ้าย → ใบที่สองเข้ามาในจอทั้งใบ", async () => {
+    const first = items(page).first()
+    const b = (await first.boundingBox())!
+    const y = b.y + 16
+    await page.mouse.move(b.x + b.width - 20, y)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width - 120, y, { steps: 5 })
+    await page.mouse.move(b.x + 20, y, { steps: 5 })
+    await page.mouse.up()
+    const boxes = await settledBoxes(page)
+    expect(boxes[1].x, "ใบที่สองเข้ามาจากซ้าย").toBeGreaterThanOrEqual(0)
+    expect(boxes[1].x + boxes[1].width, "ใบที่สองอยู่ในจอทั้งใบ").toBeLessThanOrEqual(390)
+    expect(new Set(boxes.map((x) => x.y)).size, "ยังเป็นแถวเดียว").toBe(1)
+    const o = await pageOverflow(page)
+    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอนหลังปัด").toBeLessThanOrEqual(o.innerWidth)
+    await evidence("02-home-campaigns-390-swiped")
+  })
+
+  await step("คีย์บอร์ด: focus ลิงก์ในการ์ดแล้วกดลูกศรซ้าย → กลับใบแรก", async () => {
+    await items(page).nth(1).getByTestId("group-campaign-link").focus()
+    await page.keyboard.press("ArrowLeft")
+    const boxes = await settledBoxes(page)
+    expect(boxes[0].x, "ใบแรกกลับเข้าจอ").toBeGreaterThanOrEqual(0)
+    expect(boxes[0].x + boxes[0].width).toBeLessThanOrEqual(390)
+  })
+
+  await step("320: ใบยังเรียงแถวเดียว หน้าไม่ล้นแนวนอน", async () => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    const boxes = await settledBoxes(page)
+    expect(new Set(boxes.map((b) => b.y)).size, "ทุกใบ top เท่ากัน").toBe(1)
+    const o = await pageOverflow(page)
+    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอนที่ 320").toBeLessThanOrEqual(o.innerWidth)
+  })
+})
+
+test("AC-625 1280: grid 2 คอลัมน์ — ใบ 1–2 top เท่ากัน ใบ 3 แถวถัดไป กว้างเท่ากัน ไม่มี transform ของ Embla", async ({ page, step, evidence }) => {
+  test.setTimeout(FRESH_WITHIN_MS + 60_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  await step("เปิดหน้าแรกจนเห็นการ์ดทั้ง 3 แคมเปญ", async () => {
+    await openHome(page)
+    await expectSingleDom(page)
+  })
+
+  await step("ใบ 1–2 top เท่ากันและกว้างเท่ากัน ใบ 3 top มากกว่า; Embla ปิด (ไม่มี transform)", async () => {
+    await page.getByTestId("home-campaigns").scrollIntoViewIfNeeded()
+    const boxes = await settledBoxes(page)
+    expect(boxes.length).toBeGreaterThanOrEqual(3)
+    expect(boxes[1].y, "ใบ 1–2 แถวเดียวกัน").toBe(boxes[0].y)
+    expect(boxes[1].x, "ใบ 2 อยู่ขวาใบ 1").toBeGreaterThan(boxes[0].x)
+    expect(boxes[2].y, "ใบ 3 แถวถัดไป").toBeGreaterThan(boxes[0].y)
+    expect(boxes[2].x, "ใบ 3 เริ่มคอลัมน์แรก").toBe(boxes[0].x)
+    expect(boxes[1].width, "ใบ 1–2 กว้างเท่ากัน").toBe(boxes[0].width)
+    const list = page.getByTestId("home-campaigns-list")
+    await expect(list).toHaveCSS("display", "grid")
+    await expect(list).toHaveCSS("transform", "none")
+    const o = await pageOverflow(page)
+    expect(o.scrollWidth, "หน้าไม่ล้นแนวนอน").toBeLessThanOrEqual(o.innerWidth)
+    await evidence("03-home-campaigns-1280")
+  })
+})

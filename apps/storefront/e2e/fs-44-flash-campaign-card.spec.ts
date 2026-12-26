@@ -142,10 +142,10 @@ test("AC-220 (a–c): F1 4 ชิ้นตามลำดับ route + รา�
   await expect(f3.locator("h3")).not.toBeEmpty()
   await expect(f3.getByTestId("flash-campaign-countdown")).toContainText(/\d+:\d{2}:\d{2}/)
 
-  // (d) 1280px: แถวเดียว 4 ชิ้น การ์ดกว้างเต็ม ul ของ home-campaigns
+  // (d) 1280px: แถวเดียว 4 ชิ้น การ์ดกว้างเต็มรายการของ home-campaigns (GB-N25: รายการ = `home-campaigns-list` ของ carousel)
   const tops = await Promise.all([0, 1, 2, 3].map(async (i) => Math.round((await box(items.nth(i))).y)))
   expect(new Set(tops).size, "4 ชิ้นอยู่แถวเดียว").toBe(1)
-  const list = page.getByTestId("home-campaigns").locator("ul").first()
+  const list = page.getByTestId("home-campaigns-list")
   expect(Math.round((await box(f1)).width)).toBe(Math.round((await box(list)).width))
   await f1.scrollIntoViewIfNeeded()
   await evidence("01-home-flash-card-1280")
