@@ -68,6 +68,8 @@ medusaIntegrationTestRunner({
     let pk: string
     let productX: string
     let productW: string
+    let variantX: string
+    let regionId: string
     let anon: { headers: Record<string, string> }
 
     beforeAll(async () => {
@@ -75,6 +77,11 @@ medusaIntegrationTestRunner({
       await seedThailand({ container, args: [] })
       pk = await getPublishableKey(container)
       anon = storeHeadersFor(pk)
+      const query = container.resolve(ContainerRegistrationKeys.QUERY)
+      const { data: regions } = await query.graph({ entity: "region", fields: ["id"] })
+      regionId = regions[0].id
+      // GB-N35 (AC-707): join/leave ผ่าน route ต้องใส่สินค้าลง cart ได้ → อยู่ใน sales channel ของ publishable key
+      const { data: channels } = await query.graph({ entity: "sales_channel", fields: ["id"] })
       const { result } = await createProductsWorkflow(container).run({
         input: {
           products: ["X", "W"].map((name) => ({
@@ -90,10 +97,12 @@ medusaIntegrationTestRunner({
                 prices: [{ currency_code: "thb", amount: 1000 }],
               },
             ],
+            sales_channels: [{ id: channels[0].id }],
           })),
         },
       })
       productX = result[0].id
+      variantX = result[0].variants[0].id
       productW = result[1].id
     })
 
@@ -354,22 +363,25 @@ medusaIntegrationTestRunner({
       }
 
       it("AC-614: campaigns/active → sold_out true at the cap (still listed with pool_groups), false without a cap, after leave, and ignoring cancelled", async () => {
-        const full = await createCampaign("full", { max_total_orders: 1 })
+        // เป้า units 5 (ไม่ครบด้วย join 1 ชิ้น) — กลุ่มยัง open จึง leave ได้ (กฎข้อ 13); กฎ 71 ข้อ 3: 5 ≤ 5 × 1
+        const full = await createCampaign("full", { max_total_orders: 1, target_type: "units", target_value: 5 })
         const uncapped = await createCampaign("uncapped")
         const cancelledOnly = await createCampaign("cancelled only", { max_total_orders: 1 })
         const pool = await createGroup(full.id, "pool")
         const pool2 = await createGroup(uncapped.id, "pool")
         const pool3 = await createGroup(cancelledOnly.id, "pool")
         const buyer = await registerCustomer(api, pk, `gbn20-a+${Date.now()}@example.com`, "gbn20-password")
-        const { membership } = await groupBuy().addGroupMembership({
-          id: "gbmem_gbn20_full",
-          group_id: pool.id,
-          campaign_id: full.id,
-          customer_id: buyer.customerId,
-          order_id: "order_gbn20_full",
-          units: 1,
-          isNewPerson: true,
-        })
+        const buyerHeaders = storeHeadersFor(pk, buyer.token)
+        // GB-N35 (กฎ 90, AC-707): join/leave ผ่าน route ของลูกค้า (leaveGroupWorkflow ทั้งเส้น) ไม่เรียก service ตรง
+        const cart = await settle(
+          api.post("/store/carts", { region_id: regionId, items: [{ variant_id: variantX, quantity: 1 }] }, buyerHeaders)
+        )
+        expect(cart.status).toEqual(200)
+        const joined = await settle(
+          api.post(`/store/group-buy/groups/${pool.join_token}/join`, { cart_id: cart.data.cart.id }, buyerHeaders)
+        )
+        expect(joined.status).toEqual(201)
+        const membershipId = joined.data.membership.id as string
         await member(pool2.id, uncapped.id, buyer.customerId, 1, 2)
         await member(pool3.id, cancelledOnly.id, buyer.customerId, 1, 3)
         await groupBuy().updateGroupBuyMemberships({
@@ -389,8 +401,10 @@ medusaIntegrationTestRunner({
         }
         expect(JSON.stringify(rows)).not.toMatch(/max_total_orders|membership_count/)
 
-        // leave (service ของ leaveGroupWorkflow) → ต่ำกว่าเพดาน → false เอง (กฎข้อ 73c)
-        await groupBuy().cancelGroupMembership({ membership_id: membership.id, group_id: pool.id, isLastMembership: true })
+        // leave ผ่าน route → ต่ำกว่าเพดาน → false เอง (กฎข้อ 73c)
+        const left = await settle(api.post(`/store/group-buy/memberships/${membershipId}/leave`, {}, buyerHeaders))
+        expect(left.status).toEqual(200)
+        expect(left.data.membership.status).toEqual("cancelled")
         expect(byId(await active(), full.id).sold_out).toBe(false)
       })
 

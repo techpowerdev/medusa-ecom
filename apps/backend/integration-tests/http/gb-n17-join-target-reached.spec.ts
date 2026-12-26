@@ -38,7 +38,7 @@ const settle = (request: Promise<{ status: number; data: any }>): Promise<Res> =
     }
   )
 
-// GB-N17 (spec 04 กฎ 70, AC-609; ADR-009 ภาคผนวก r75 ทาง ก): กลุ่ม `open` ที่ครบเป้าแล้ว (subscriber ยังไม่เปลี่ยนเป็น succeeded)
+// GB-N17 (spec 04 กฎ 70, AC-609, AC-706; ADR-009 ภาคผนวก r75 ทาง ก): กลุ่ม `open` ที่ครบเป้าแล้ว (subscriber ยังไม่เปลี่ยนเป็น succeeded)
 // → join 409 `GB_GROUP_TARGET_REACHED` ทั้งลูกค้าใหม่และสมาชิกเดิม ไม่มี draft order/membership ใหม่ และ GB-<token> ไม่ค้างใน cart
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
@@ -190,6 +190,28 @@ medusaIntegrationTestRunner({
         expect.objectContaining({ status: "open", progress_orders: 1, progress_units: 1, progress_people: 2 })
       )
     })
+
+    // GB-N35 (spec 04 กฎ 90, AC-706): เป้า orders/units อ่าน progress_orders/progress_units ใต้ lock ของ validateJoinStep —
+    // field หายจาก fields ของ query.graph → ค่าเป็น undefined แล้ว join ผ่านเงียบๆ (test นี้ล้ม)
+    it.each([
+      ["orders", "progress_orders"],
+      ["units", "progress_units"],
+    ] as const)(
+      "target_type %s: %s = target_value on an open group → 409 for a new customer, nothing created",
+      async (targetType, field) => {
+        const campaign = await createCampaign({ target_type: targetType, target_value: 2 })
+        const group = await poolGroup(campaign.id)
+        await service().updateGroupBuyGroups({ id: group.id, [field]: 2 })
+
+        const newcomer = await shopper()
+        const cartId = await cartFor(newcomer)
+        expectTargetReached(await join(group.join_token, cartId, newcomer))
+
+        expect(await memberships(group.id)).toEqual([])
+        expect(await draftOrders(newcomer.customerId)).toEqual([])
+        expect(await cartCodes(cartId)).toEqual([])
+      }
+    )
 
     // ยังไม่ครบเป้าหลัง join (ไม่ emit succeeded — ไม่มี subscriber ค้างข้าม test)
     it("below the target → 201", async () => {

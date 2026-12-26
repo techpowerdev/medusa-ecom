@@ -1959,9 +1959,22 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
 | GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม | builder #1116 | — | ☐ |
 | GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☐ |
-| GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
+| GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☑ (กฎ 90, AC-706–708) |
 | GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` | review #1100, #1105, #1089, #1116 | — | ☐ |
+
+#### GB-N35 — test/hygiene backend r75 (กฎ 90, AC-706–708)
+90. (GB-N35 — ไม่เปลี่ยนพฤติกรรม) (a) สถานะ membership ที่นับเป็นการเข้าร่วม `ACTIVE_MEMBERSHIP_STATUSES` (`joined`, `awaiting_payment`, `paid`) ประกาศที่เดียวใน
+    `src/modules/group_buy/utils/membership-status.ts` — `countActiveMembershipsByCampaign` (module, กฎ 73a) และ `joinGroupWorkflow`/`createGroupWorkflow`/`leaveGroupWorkflow` import จากไฟล์นี้
+    (ลบ `COUNTED_MEMBERSHIP_STATUSES` ของ `service.ts` และค่าที่ `join-group.ts` export; workflow ไม่ import ค่าคงที่ข้ามไฟล์ workflow กันเอง)
+    (b) test ของกฎ 70 ครอบเป้า `orders`/`units` ด้วย — `validateJoinStep` ต้องอ่าน `progress_orders`/`progress_units` ใต้ lock (ผล `query.graph` ถูก cast จึง type ไม่ช่วย: field หาย → `undefined` → join ผ่านเงียบ)
+    (c) test "leave แล้ว `sold_out` → false" ของ AC-614 join/leave ผ่าน route ของลูกค้า (`POST /store/group-buy/groups/:token/join`, `POST /store/group-buy/memberships/:id/leave`) ไม่เรียก service ตรง
+- ☑ AC-706 (กฎ 90b) integration `gb-n17-join-target-reached.spec.ts`: เป้า `orders` 2 และ `units` 2 ตั้ง `progress_orders`/`progress_units` = 2 ผ่าน module service ขณะกลุ่ม `open` → join ลูกค้าใหม่
+  409 `GB_GROUP_TARGET_REACHED`, ไม่มี membership/draft order, cart ไม่มี `GB-<token>` — **ผ่านบน develop (regression)**; ยืนยันแล้วว่าลบ `progress_orders`/`progress_units` จาก fields ของ `validateJoinStep` → สองเคสนี้ล้ม (ได้ 201)
+- ☑ AC-707 (กฎ 90c) integration `group-buy-public.spec.ts` AC-614: แคมเปญ `max_total_orders: 1` (เป้า units 5 — กลุ่มไม่ครบเป้า จึง leave ได้) join ผ่าน route 201 → `sold_out: true`;
+  leave ผ่าน route 200 membership `cancelled` → `sold_out: false`; ไม่มี `cancelGroupMembership`/`addGroupMembership` ตรงใน test นี้
+- ☑ AC-708 (กฎ 90a) unit `membership-status.unit.spec.ts`: ค่า = `["joined","awaiting_payment","paid"]`; ไม่มีไฟล์ใน `src/` (นอก `__tests__`/`admin`) ที่ประกาศ list นี้ซ้ำหรือมีชื่อ `COUNTED_MEMBERSHIP_STATUSES`;
+  `service.ts` + `join-group.ts`/`create-group.ts`/`leave-group.ts` import จาก `utils/membership-status` — ล้มบน develop
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
