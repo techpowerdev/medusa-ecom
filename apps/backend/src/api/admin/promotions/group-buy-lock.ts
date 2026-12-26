@@ -79,6 +79,7 @@ export function promotionLinks(req: MedusaRequest) {
         "type",
         "is_automatic",
         "metadata",
+        "rules.id",
         "rules.attribute",
         "group_buy_group.id",
         "group_buy_campaign.id",

@@ -1,5 +1,7 @@
 import {
-  CONTEXT_RULE_ATTRIBUTES,
+  CART_CONTENT_RULE_ATTRIBUTES,
+  CART_CONTENT_RULE_PREFIXES,
+  isContextRuleAttribute,
   isPromotionUsableNow,
   PROMO_LINK_CODE,
   publicPromotionIneligibility,
@@ -77,22 +79,62 @@ describe("publicPromotionIneligibility (กฎข้อ 209)", () => {
   })
 
   // CORE-N41 (กฎข้อ 223, AC-684; Q-CORE-N41 = ข): โค้ดที่ผูกกับ context ของตะกร้าไม่เป็นโค้ดสาธารณะ
-  it("CONTEXT_RULE_ATTRIBUTES = region/country/sales channel/currency ตามชื่อ attribute ของ Medusa 2.23.1", () => {
-    expect([...CONTEXT_RULE_ATTRIBUTES].sort()).toEqual(
-      ["currency_code", "region.id", "sales_channel_id", "shipping_address.country_code"].sort()
+  // CORE-N48 (กฎข้อ 227a, AC-719): กลับด้านเป็น allow-list ของ attribute ที่ผูกกับของในตะกร้า (ผู้ซื้อทำให้ผ่านได้เอง) — นอกนั้นผูก context
+  it("allow-list = ยอด/สินค้า/วิธีจัดส่งในตะกร้า (field ของ cartFieldsForRefreshSteps ใน Medusa 2.23.1)", () => {
+    expect([...CART_CONTENT_RULE_PREFIXES]).toEqual(["items.", "shipping_methods."])
+    expect([...CART_CONTENT_RULE_ATTRIBUTES].sort()).toEqual(
+      [
+        "item_subtotal",
+        "item_total",
+        "original_item_subtotal",
+        "original_item_total",
+        "shipping_subtotal",
+        "subtotal",
+        "total",
+      ].sort()
     )
   })
 
-  it.each(["region.id", "shipping_address.country_code", "sales_channel_id", "currency_code"])(
-    "(e2) rule %s → context_specific",
-    (attribute) => {
-      expect(publicPromotionIneligibility(ok({ rules: [{ attribute }] }), [], ["thb"])).toBe("context_specific")
-    }
-  )
+  it.each([
+    "region.id",
+    "region_id",
+    "region.currency_code",
+    "shipping_address.country_code",
+    "shipping_address.province",
+    "shipping_address.postal_code",
+    "sales_channel_id",
+    "currency_code",
+    "email",
+    "locale",
+    "metadata.source",
+    "unknown_attribute",
+    "",
+  ])("(e2) rule %p → context_specific (นอก allow-list)", (attribute) => {
+    expect(isContextRuleAttribute(attribute)).toBe(true)
+    expect(publicPromotionIneligibility(ok({ rules: [{ attribute }] }), [], ["thb"])).toBe("context_specific")
+  })
+
+  it.each([
+    "items.product.id",
+    "items.product.categories.id",
+    "items.variant_id",
+    "shipping_methods.shipping_option.shipping_option_type_id",
+    "item_total",
+    "subtotal",
+  ])("rule %s (ของในตะกร้า) → แสดงได้", (attribute) => {
+    expect(isContextRuleAttribute(attribute)).toBe(false)
+    expect(publicPromotionIneligibility(ok({ rules: [{ attribute }] }), [], ["thb"])).toBeNull()
+  })
+
+  it("rule ไม่มี attribute (null) → context_specific (ปฏิเสธเมื่อไม่รู้)", () => {
+    expect(publicPromotionIneligibility(ok({ rules: [{ attribute: null }] }), [], ["thb"])).toBe("context_specific")
+  })
 
   it.each<[string, string, string[] | null, string | null]>([
     ["fixed USD ในร้าน THB", "usd", ["thb"], "context_specific"],
-    ["fixed THB ตัวพิมพ์ใหญ่", "THB", ["thb"], null],
+    // CORE-N48 (กฎข้อ 227b, AC-719): Medusa เทียบ `===` (promotion module ไม่ normalize ตัวพิมพ์ แต่ region/cart เป็นตัวเล็ก) → "THB" ใช้ไม่ได้จริง
+    ["fixed THB ตัวพิมพ์ใหญ่ (Medusa เทียบ ===)", "THB", ["thb"], "context_specific"],
+    ["fixed thb ตัวเล็กตรงกับ region", "thb", ["thb"], null],
     ["fixed THB ร้านไม่มี region", "thb", [], "context_specific"],
     ["regionCurrencies = null (ยังไม่รู้) → ข้ามการเทียบสกุลเงิน", "usd", null, null],
   ])("(e2) %s", (_name, currency, regions, expected) => {
