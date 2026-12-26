@@ -5,6 +5,7 @@ import { poolGroup } from "./support/group-buy"
 import { STOREFRONT_COUNTRY as CC, Customer, Headers, adminHeaders, createCustomer, publishableKey, variantOf } from "./support/medusa"
 
 // CORE-30 (spec 01 กฎข้อ 87, AC-123): ไม่ login กด join (หน้ากลุ่ม) / สร้างทีม (หน้าแรก) → login แล้วกลับหน้าเดิม
+// GB-N33 (spec 04 กฎข้อ 85, AC-692): สร้างทีมจากหน้ารายการกลุ่ม → กลับหน้ารายการนั้น (เดิม hard-code หน้าแรก)
 // หลังกลับไม่ join/สร้างทีมให้อัตโนมัติ; return_to ที่ไม่ใช่ path ภายในตาม allow-list → /account ตามเดิม
 test.use({ evidenceTarget: { feature: "core", taskId: "CORE-30" } })
 
@@ -58,17 +59,14 @@ test("AC-123: return_to ถูกแก้เป็น URL ภายนอก �
   await expect(page).toHaveURL((url) => url.origin !== "https://evil.example" && url.pathname === `/${CC}/account`)
 })
 
-test("AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม", async ({ page, request, evidence }) => {
-  test.setTimeout(FRESH_WITHIN_MS + 90_000)
-  const admin = await adminHeaders(request)
-  const pk = await publishableKey(request, admin)
+/** แคมเปญโหมด team (active) ของ test — คืน id และฟังก์ชันนับทีม; จบแล้วต้อง `end` */
+async function teamCampaign(request: APIRequestContext, admin: Headers, pk: string, label: string) {
   const { productId } = await variantOf(request, pk, "t-shirt")
-  const customer = await createCustomer(request, pk)
   const { campaign } = await ok(
     await request.post(`${BACKEND_URL}/admin/group-buy/campaigns`, {
       headers: admin,
       data: {
-        name: `CORE-30 ทีม ${Date.now()}`,
+        name: `${label} ${Date.now()}`,
         target_type: "orders",
         target_value: 5,
         group_mode: "team",
@@ -88,33 +86,71 @@ test("AC-123: หน้าแรก — ไม่ login กดสร้างท
     "create campaign"
   )
   const createdAt = Date.now()
-  try {
-    await ok(
-      await request.post(`${BACKEND_URL}/admin/group-buy/campaigns/${campaign.id}/status`, { headers: admin, data: { status: "active" } }),
-      "activate"
+  const status = async (value: "active" | "ended") =>
+    ok(
+      await request.post(`${BACKEND_URL}/admin/group-buy/campaigns/${campaign.id}/status`, { headers: admin, data: { status: value } }),
+      `status ${value}`
     )
-    const teams = async () =>
-      (await ok(await request.get(`${BACKEND_URL}/admin/group-buy/campaigns/${campaign.id}/groups`, { headers: admin }), "groups"))
-        .groups.length as number
+  await status("active")
+  const teams = async () =>
+    (await ok(await request.get(`${BACKEND_URL}/admin/group-buy/campaigns/${campaign.id}/groups`, { headers: admin }), "groups"))
+      .groups.length as number
+  return { id: campaign.id as string, createdAt, teams, end: () => status("ended") }
+}
+
+test("AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม", async ({ page, request, evidence }) => {
+  test.setTimeout(FRESH_WITHIN_MS + 90_000)
+  const admin = await adminHeaders(request)
+  const pk = await publishableKey(request, admin)
+  const customer = await createCustomer(request, pk)
+  const campaign = await teamCampaign(request, admin, pk, "CORE-30 ทีม")
+  try {
     const button = page.locator(`[data-testid="group-campaign-card"][data-campaign-id="${campaign.id}"]`).getByTestId("group-create-team-button")
 
     // หน้าแรก static (revalidate 60, ADR-017) → reload จนการ์ดของแคมเปญนี้ขึ้น
     await expect(async () => {
       await page.goto(`/${CC}`)
       await expect(button).toBeVisible({ timeout: 1_000 })
-    }).toPass({ intervals: [2_000, 5_000], timeout: Math.max(createdAt + FRESH_WITHIN_MS - Date.now(), 10_000) })
+    }).toPass({ intervals: [2_000, 5_000], timeout: Math.max(campaign.createdAt + FRESH_WITHIN_MS - Date.now(), 10_000) })
 
     await button.click()
     await expect(page).toHaveURL((url) => url.pathname === `/${CC}/account` && url.searchParams.get("return_to") === `/${CC}`)
     await loginViaForm(page, customer)
     await expect(page).toHaveURL((url) => url.pathname === `/${CC}` && url.search === "")
     await expect(button).toBeVisible()
-    expect(await teams(), "ไม่สร้างทีมให้อัตโนมัติ").toBe(0)
+    expect(await campaign.teams(), "ไม่สร้างทีมให้อัตโนมัติ").toBe(0)
     await evidence("03-home-after-login")
   } finally {
-    await ok(
-      await request.post(`${BACKEND_URL}/admin/group-buy/campaigns/${campaign.id}/status`, { headers: admin, data: { status: "ended" } }),
-      "end campaign"
-    )
+    await campaign.end()
+  }
+})
+
+// GB-N33 (spec 04 กฎข้อ 85, AC-692): ปุ่มสร้างทีมบนหน้ารายการกลุ่ม `/<cc>/group-buy/<id>` → login แล้วกลับหน้ารายการนั้น (เดิมกลับหน้าแรก)
+test("AC-692: หน้ารายการกลุ่ม — ไม่ login กดสร้างทีม → login แล้วกลับ /th/group-buy/<id> และจำนวนทีมไม่เพิ่ม", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(FRESH_WITHIN_MS + 90_000)
+  const admin = await adminHeaders(request)
+  const pk = await publishableKey(request, admin)
+  const customer = await createCustomer(request, pk)
+  const campaign = await teamCampaign(request, admin, pk, "GB-N33 ทีม")
+  const listPath = `/${CC}/group-buy/${campaign.id}`
+  try {
+    const button = page.getByTestId("group-create-team-button")
+    // หน้ารายการอ่านแคมเปญผ่าน cache (ADR-017) → reload จนปุ่มของแคมเปญใหม่ขึ้น
+    await expect(async () => {
+      await page.goto(listPath)
+      await expect(button).toBeVisible({ timeout: 1_000 })
+    }).toPass({ intervals: [2_000, 5_000], timeout: Math.max(campaign.createdAt + FRESH_WITHIN_MS - Date.now(), 10_000) })
+
+    await button.click()
+    await expect(page).toHaveURL((url) => url.pathname === `/${CC}/account` && url.searchParams.get("return_to") === listPath)
+    await loginViaForm(page, customer)
+    await expect(page).toHaveURL((url) => url.pathname === listPath && url.search === "")
+    await expect(button).toBeVisible()
+    expect(await campaign.teams(), "ไม่สร้างทีมให้อัตโนมัติ").toBe(0)
+  } finally {
+    await campaign.end()
   }
 })

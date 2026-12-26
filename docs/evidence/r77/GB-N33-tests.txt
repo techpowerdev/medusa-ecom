@@ -1,0 +1,46 @@
+# GB-N33 — ผลทดสอบ (spec 04 กฎ 85, AC-691–692) — สร้างทีมโดยไม่ login → login แล้วกลับหน้าที่กด
+
+## Red บน develop
+- unit gb-n33: 1 failed — pathname /th/group-buy/gbc_1 ได้ return_to /th
+- e2e core-30 AC-692: Received "…/th/account?return_to=%2Fth"
+
+## Green: unit (Vitest)
+ ✓ src/gb-n33-create-team-login-return.test.tsx > AC-691 (GB-N33, กฎข้อ 85): unauthorized → login แล้วกลับหน้าที่กด > หน้ารายการกลุ่ม /th/group-buy/<id> → return_to = path นั้น (เดิมกลับ /th)
+ ✓ src/gb-n33-create-team-login-return.test.tsx > AC-691 (GB-N33, กฎข้อ 85): unauthorized → login แล้วกลับหน้าที่กด > หน้าแรก /th → return_to = /th (พฤติกรรม CORE-30 เดิม)
+ ✓ src/gb-n33-create-team-login-return.test.tsx > AC-691 (GB-N33, กฎข้อ 85): unauthorized → login แล้วกลับหน้าที่กด > path ที่ safeReturnTo ไม่รับ (หน้า auth) → return_to = หน้าแรก /th แทน
+ ✓ src/gb-n33-create-team-login-return.test.tsx > AC-691 (GB-N33, กฎข้อ 85): unauthorized → login แล้วกลับหน้าที่กด > ไม่สร้างทีมให้อัตโนมัติ — เรียก action ครั้งเดียวต่อการกด และปุ่มคง disabled จนเปลี่ยนหน้า
+ Test Files  5 passed (5)
+      Tests  27 passed (27)
+(gb-n14/n23/n24/n25: เพิ่ม usePathname ใน mock ของ next/navigation เท่านั้น)
+
+## Green: e2e (chromium, next dev ในเครื่อง, workers=3) — spec ที่อ้างปุ่มสร้างทีม/หน้ารายการกลุ่ม
+  ✓   1 [chromium] › e2e/core-30-login-return.spec.ts:31:5 › AC-123: หน้ากลุ่ม — ไม่ login กด join → login พร้อม return_to → กลับหน้ากลุ่ม ไม่มี membership ใหม่
+  ✓   4 [chromium] › e2e/core-30-login-return.spec.ts:53:5 › AC-123: return_to ถูกแก้เป็น URL ภายนอก → login แล้วอยู่ที่ /th/account
+  ✓   3 [chromium] › e2e/gb-n23-group-list.spec.ts:91:7 › AC-620 รายการกลุ่มเรียงใกล้ครบก่อน กลุ่มเต็มต่อท้าย นับถอยหลังต่อกลุ่ม (390)
+  ✓   6 [chromium] › e2e/gb-n23-group-list.spec.ts:91:7 › AC-620 รายการกลุ่มเรียงใกล้ครบก่อน กลุ่มเต็มต่อท้าย นับถอยหลังต่อกลุ่ม (1280)
+  ✓   7 [chromium] › e2e/gb-n23-group-list.spec.ts:137:5 › AC-619 แคมเปญที่ไม่มีอยู่ → หน้า 404
+  ✓   5 [chromium] › e2e/core-30-login-return.spec.ts:101:5 › AC-123: หน้าแรก — ไม่ login กดสร้างทีม → login แล้วกลับ /th และจำนวนทีมไม่เพิ่ม
+  ✓   9 [chromium] › e2e/core-30-login-return.spec.ts:129:5 › AC-692: หน้ารายการกลุ่ม — ไม่ login กดสร้างทีม → login แล้วกลับ /th/group-buy/<id> และจำนวนทีมไม่เพิ่ม
+  ✓   8 [chromium] › e2e/gb-n25-home-campaigns-layout.spec.ts:123:5 › AC-625 390: แถวเดียวปัดด้านข้าง เห็นขอบใบถัดไป ปัด/ลูกศรแล้วใบที่สองเข้ามา หน้าไม่ล้นแนวนอน (+320)
+  ✓   2 [chromium] › e2e/gb-n24-home-group-card.spec.ts:166:7 › AC-622/623 การ์ดกลุ่มหน้าแรก: กลุ่มใกล้ครบ + ดูอีก N กลุ่ม, สิทธิ์หมดจาง (390)
+  ✓  11 [chromium] › e2e/gb-n25-home-campaigns-layout.spec.ts:175:5 › AC-625 1280: grid 2 คอลัมน์ — ใบ 1–2 top เท่ากัน ใบ 3 แถวถัดไป กว้างเท่ากัน ไม่มี transform ของ Embla
+  ✓  12 [chromium] › e2e/gb-n24-home-group-card.spec.ts:166:7 › AC-622/623 การ์ดกลุ่มหน้าแรก: กลุ่มใกล้ครบ + ดูอีก N กลุ่ม, สิทธิ์หมดจาง (1280)
+  ✓  13 [chromium] › e2e/group-buy-not-started.spec.ts:32:7 › หน้ากลุ่ม: แคมเปญยังไม่เริ่ม และลิงก์แชร์ (AC-66) › (a) starts_at ในอนาคต → ไม่มีฟอร์ม join แสดงเวลาเริ่มเป็นภาษาไทย
+  ✓  15 [chromium] › e2e/group-buy-not-started.spec.ts:46:7 › หน้ากลุ่ม: แคมเปญยังไม่เริ่ม และลิงก์แชร์ (AC-66) › (b) แคมเปญเริ่มแล้ว → group-share-link เป็น /th/g/<token> และมีฟอร์ม join
+  ✓  16 [chromium] › e2e/group-buy-not-started.spec.ts:61:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (a) starts_at ในอนาคต → ไม่มี group-countdown มี group-starts-at
+  ✓  17 [chromium] › e2e/group-buy-not-started.spec.ts:71:7 › หน้ากลุ่ม: นับถอยหลังเมื่อแคมเปญยังไม่เริ่ม (AC-70) › (b) แคมเปญเริ่มแล้ว → มี group-countdown ไม่มี group-starts-at
+  ✓  14 [chromium] › e2e/sfui-21e-action-errors.spec.ts:45:5 › AC-71 (2): PDP เลือกจำนวนเกิน stock แล้วกดเพิ่ม (แนว core-24 qa D-1) → add-to-cart-error เป็น Alert
+  ✓  18 [chromium] › e2e/sfui-21e-action-errors.spec.ts:78:5 › AC-306 (PAY-36): server action เพิ่มลงตะกร้าตอบ 500 → add-to-cart-error = ADD_TO_CART_RETRY ไม่ใช่ ADD_TO_CART_FAILED
+  ✘  10 [chromium] › e2e/group-buy-home-campaigns.spec.ts:176:5 › AC-48: การ์ด group buy 2 แบบ + การ์ด flash บนหน้าแรก ข้อความไทย
+  ✘  19 [chromium] › e2e/sfui-21e-action-errors.spec.ts:170:5 › AC-71 (2): POST สร้างทีมตอบ 400 (แนว group-buy-home-campaigns AC-48) → group-create-team-error เป็น Alert
+  ✓  24 [chromium] › e2e/sfui-21e-action-errors.spec.ts:202:5 › AC-71 (2): /cart?error=refunded → cart-error-notice เป็น Alert variant default สีเท่าข้อความปกติของหน้า
+  ✓  25 [chromium] › e2e/sfui-21e-action-errors.spec.ts:223:5 › AC-71 (2) 390: PDP flash เลือกเกิน remaining (แนว flash-sale-fs15) → flash-qty-split เป็น FieldError (FS-33); PDP และแถวตะกร้าไม่ล้นแนวนอน
+  2 failed
+  19 passed (1.9m)
+- 2 ตัวที่ล้มตอนรันขนาน 3 worker บน next dev (group-buy-home-campaigns:176, sfui-21e-action-errors:170) รันซ้ำเดี่ยว:
+  ✓  1 [chromium] › e2e/sfui-21e-action-errors.spec.ts:170:5 › AC-71 (2): POST สร้างทีมตอบ 400 (แนว group-buy-home-campaigns AC-48) → group-create-team-error เป็น Alert (1.2m)
+  ✓  2 [chromium] › e2e/group-buy-home-campaigns.spec.ts:176:5 › AC-48: การ์ด group buy 2 แบบ + การ์ด flash บนหน้าแรก ข้อความไทย (1.2m)
+  2 passed (1.3m)
+
+## unit storefront ทั้งชุด: Test Files 266 passed (266) · Tests 3697 passed (3697)
+## test:e2e:unit: 434 passed · pnpm lint: 0 errors · pnpm typecheck: ผ่าน

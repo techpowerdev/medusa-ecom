@@ -11,7 +11,12 @@ import type { ActiveGroupBuyCampaign, PublicPoolGroup } from "@lib/util/home-cam
 vi.mock("server-only", () => ({}))
 vi.mock("@lib/config", () => ({ sdk: { client: { fetch: vi.fn() } } }))
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }))
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useParams: () => ({ countryCode: "th" }) }))
+// GB-N33: CreateTeamButton ใช้ path ของหน้าเป็น return_to (usePathname)
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useParams: () => ({ countryCode: "th" }),
+  usePathname: () => "/th",
+}))
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const NOW = Date.parse("2026-12-26T00:00:00Z")
