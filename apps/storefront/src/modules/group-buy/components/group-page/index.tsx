@@ -1,11 +1,14 @@
-import { getProductPrice } from "@lib/util/get-product-price"
+import { GROUP_JOIN_STATE_LABEL, poolJoinState, type PoolJoinState } from "@lib/util/group-list"
 import {
+  GROUP_CLOSED_EARLY_LABEL,
   GROUP_STATUS_LABEL,
+  groupCampaignLive,
   groupDiscountValue,
   groupJoinable,
   groupNotStarted,
   groupProgress,
   groupShowCountdown,
+  type GroupProductResult,
   type PublicGroupBuyGroupView,
 } from "@lib/util/group-page"
 import { formatDateTime } from "@lib/util/date"
@@ -13,22 +16,27 @@ import { HttpTypes } from "@medusajs/types"
 import Countdown from "@modules/common/components/countdown"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import ShareLinkButton from "@modules/common/components/share-link-button"
-import Thumbnail from "@modules/products/components/thumbnail"
+import GroupProduct from "../group-product"
 import GroupJoin from "./group-join"
+
+/** กฎ 80b: สถานะที่เข้าร่วมไม่ได้ก่อนกด (ไม่มีฟอร์ม join) — `mine` เห็นฟอร์มตามเดิม, `closed` ใช้พฤติกรรมเดิมของกลุ่มที่หมดเวลา */
+const UNAVAILABLE: PoolJoinState[] = ["sold_out", "full", "target_reached", "other_group"]
 
 type Props = {
   view: PublicGroupBuyGroupView
-  /** สินค้าเดียวของ `product_id` (กฎข้อ 30) — null เมื่อแคมเปญไม่มีสินค้าที่ใช้ได้หรือไม่ขายใน region นี้ */
-  product: HttpTypes.StoreProduct | null
+  /** สินค้าเดียวของ `product_id` (กฎข้อ 30) — ไม่ขายใน region (`product: null`) แยกจากโหลดล้ม (กฎ 80e) */
+  product: GroupProductResult
   shareUrl: string
   /** ที่อยู่ที่บันทึกไว้ของลูกค้า; null = ยังไม่ login */
   addresses: HttpTypes.StoreCustomerAddress[] | null
+  /** กลุ่มของลูกค้าในแคมเปญนี้ (GB-8) — null = ไม่มีหรือไม่รู้ (กฎ 80b) */
+  myGroup: { id: string } | null
   /** เวลาของ request (server component render ครั้งเดียว) */
   now: number
 }
 
 // GB-7a1 (spec 04 กฎข้อ 29b, AC-16a): หน้ากลุ่ม — GB-7a2 เพิ่มการเลือก variant + join (กฎข้อ 29c–f, 31)
-export default function GroupPage({ view: { group, campaign }, product, shareUrl, addresses, now }: Props) {
+export default function GroupPage({ view: { group, campaign }, product, shareUrl, addresses, myGroup, now }: Props) {
   const progress = groupProgress(group, campaign)
   const discount = groupDiscountValue(campaign.discount)
   // กฎข้อ 29e: ปุ่ม join และลิงก์แชร์ซ่อนเมื่อกลุ่มไม่ open หรือเลย ends_at แล้ว (job อาจยังไม่ตัดสิน)
@@ -37,7 +45,12 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
   const notStarted = groupNotStarted(campaign, now)
   // GB-27 (กฎข้อ 52): แคมเปญยังไม่เริ่ม → ไม่มีนับถอยหลัง (แสดงเฉพาะ group-starts-at)
   const showCountdown = groupShowCountdown(group, campaign, now)
-  const price = product ? getProductPrice({ product }).cheapestPrice : null
+  const loaded = "product" in product ? product.product : null
+  // GB-N26 (กฎ 80b): เข้าร่วมไม่ได้ก่อนกด — team ใช้ helper เดียวกับ pool
+  const state = poolJoinState(group, campaign, { now, myGroupId: myGroup?.id ?? null, inOtherGroup: myGroup !== null })
+  const unavailable = joinable && !notStarted && UNAVAILABLE.includes(state) ? (state as Exclude<PoolJoinState, "joinable">) : null
+  // กฎ 80c: ลิงก์กลุ่มอื่นเมื่อกลุ่มนี้เข้าร่วมไม่ได้ และแคมเปญยัง live (จบแล้วหน้ารายการเป็น notFound)
+  const showOtherGroups = (!joinable || unavailable !== null) && groupCampaignLive(campaign, now)
 
   return (
     <div className="content-container flex flex-col gap-y-6 py-8 small:py-12" data-testid="group-page">
@@ -53,27 +66,16 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
         )}
       </header>
 
-      {product && (
-        <LocalizedClientLink
-          href={`/products/${product.handle}`}
-          className="flex items-center gap-x-4"
-          data-testid="group-product"
-        >
-          <div className="w-24 shrink-0">
-            <Thumbnail thumbnail={product.thumbnail} images={product.images} size="square" />
-          </div>
-          <div className="flex min-w-0 flex-col gap-y-1">
-            <span className="text-sm leading-6 font-semibold break-words">{product.title}</span>
-            {price && (
-              <span className="text-xs leading-5 font-normal text-muted-foreground">ราคาปกติเริ่มต้น {price.calculated_price}</span>
-            )}
-          </div>
-        </LocalizedClientLink>
-      )}
+      <GroupProduct result={product} />
 
       <section className="flex flex-col gap-y-3 rounded-rounded border border-border p-4">
-        <p className="text-sm leading-6 font-semibold" data-testid="group-status" data-status={group.status}>
-          {GROUP_STATUS_LABEL[group.status]}
+        <p
+          className="text-sm leading-6 font-semibold"
+          data-testid="group-status"
+          data-status={group.status}
+          data-closed-early={group.closed_early ? "true" : undefined}
+        >
+          {group.closed_early ? GROUP_CLOSED_EARLY_LABEL : GROUP_STATUS_LABEL[group.status]}
         </p>
         <div data-testid="group-progress" className="flex flex-col gap-y-2">
           <span className="text-sm leading-6 font-normal">
@@ -114,15 +116,31 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
         </p>
       )}
 
-      {/* mount ไว้แม้หมดเวลา (joinable=false) เพื่อคง error ของ join ที่เพิ่งล้ม — qa #238 D2 */}
-      {product && !notStarted && (
+      {unavailable && (
+        <p className="text-sm leading-6 font-semibold text-foreground" data-testid="group-join-unavailable" data-reason={unavailable}>
+          {GROUP_JOIN_STATE_LABEL[unavailable]}
+        </p>
+      )}
+
+      {/* mount ไว้แม้หมดเวลา/เข้าร่วมไม่ได้ (joinable=false → ไม่มีฟอร์ม) เพื่อคง error ของ join ที่เพิ่งล้ม เช่น 409 กลุ่มเต็มระหว่างอยู่บนหน้า — qa #238 D2 */}
+      {loaded && !notStarted && (
         <GroupJoin
           token={group.join_token}
-          product={product}
+          product={loaded}
           addresses={addresses}
           maxUnitsPerPerson={campaign.max_units_per_person}
-          joinable={joinable}
+          joinable={joinable && !unavailable}
         />
+      )}
+
+      {showOtherGroups && (
+        <LocalizedClientLink
+          href={`/group-buy/${campaign.id}`}
+          className="self-start text-sm leading-6 font-normal text-primary underline underline-offset-4"
+          data-testid="group-other-groups-link"
+        >
+          ดูกลุ่มอื่นของแคมเปญนี้
+        </LocalizedClientLink>
       )}
 
       {/* ลิงก์แชร์ `/g/<token>` + ปุ่มคัดลอก (กฎข้อ 29b, 29g) */}
