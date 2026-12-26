@@ -42,7 +42,9 @@ test("AC-15: หน้าแรก, store, PDP และหน้าค้นห
     expect(await font(card.getByTestId("product-title"))).toEqual({ size: "14px", lineHeight: "22.4px", weight: "400" })
     expect(await font(card.getByTestId("price").first())).toEqual({ size: "14px", lineHeight: "22.4px", weight: "400" })
     // Thumbnail: rounded-lg ตามกฎ 20 (Container → rounded-lg) = --radius 0.625rem (review SFUI-5b blocker)
-    expect(await card.locator("div").first().evaluate((el) => getComputedStyle(el).borderRadius)).toBe("10px")
+    // CORE-N37: วัดที่กล่อง Thumbnail เอง (`div.rounded-lg`) ไม่ใช่ `div` แรกของการ์ด — การ์ดบน /store ที่ป้ายกลุ่มตัดสินฝั่ง client
+    // (GB-N13 `LiveCardGroup`) ห่อรูปด้วย `div.relative` หลัง hydrate จึงเลือกการ์ดก่อนป้ายขึ้นแล้ว `div` แรกกลายเป็น wrapper (radius "")
+    expect(await card.locator("div.rounded-lg").first().evaluate((el) => getComputedStyle(el).borderRadius)).toBe("10px")
     // SFUI-19c (spec 09 กฎ 58, 65b, 78 (i)): ช่องค้นหาเป็น `input-group` ของ shadcn — ค่าที่ component render (`md:text-sm` 14px/20px,
     // icon ใน addon ใช้ default `size-4` = 16px)
     const input = page.getByTestId("store-search-input")
