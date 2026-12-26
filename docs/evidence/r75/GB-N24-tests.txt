@@ -1,0 +1,38 @@
+GB-N24 — ผล test (spec 04 กฎ 78, AC-621–623) · 2026-12-26 · ฐาน origin/develop 41b57e2d
+
+## Red (ก่อนเขียนโค้ด)
+vitest src/gb-n24-home-group-card.test.tsx src/gb-n14-group-card-flash.test.tsx src/gb-7c-home-campaigns.test.ts → 6 failed / 15
+  × featured = pool ใกล้ครบที่เข้าร่วมได้ → ได้ /th/g/tok_a (firstPool เรียง ends_at) แทน tok_b (2/3)
+  × joinable กลุ่มเดียว → ไม่มี group-campaign-link
+  × sold_out → ไม่มี data-quota-full
+  × pool ไม่มีกลุ่มรับ → ไม่มี group-campaign-no-pool
+  × (AC-598 (4) ปรับ) product null → ยังมี home-campaigns + การ์ด
+  × (AC-48 ปรับ) แคมเปญที่สินค้าไม่มีในหน้าแรก → ยัง render section
+e2e บน develop 41b57e2d (ข้อมูลชุดเดียวกับ AC-622): การ์ด G2 (sold_out) ยังมี "เข้าร่วมกลุ่มเปิด" + ปุ่ม "สร้างทีมของคุณ";
+  G1 ลิงก์ชี้กลุ่ม 1/3 → docs/evidence/r75/GB-N24/before-{390,1280}.png
+
+## Green — unit
+vitest src/gb-n24-home-group-card.test.tsx → 5 passed / 5 (AC-621)
+  ✓ featured = pool ใกล้ครบที่ joinable (ข้ามเต็ม/ครบเป้า) + "ดูอีก 2 กลุ่มที่เปิดอยู่" → /th/group-buy/<id>; ชื่อแคมเปญเป็นลิงก์ไปหน้าเดียวกัน
+  ✓ joinable กลุ่มเดียว → ไม่มี group-campaign-more-pools
+  ✓ sold_out → data-quota-full, group-campaign-quota-full = FLASH_ITEM_QUOTA_FULL_TEXT (text-foreground), ไม่มี pool-link/more/สร้างทีม,
+    รูป opacity-50, ไม่มี opacity-* บนข้อความ, ชื่อ/สินค้า/ราคา/ส่วนลด สี muted, group-campaign-link ไม่ถูกปิด
+  ✓ แคมเปญ pool ไม่มีกลุ่มรับ (ว่าง/เต็ม/ครบเป้า) → group-campaign-no-pool "ยังไม่มีกลุ่มที่รับสมาชิกใหม่"
+  ✓ แคมเปญ both ไม่มีกลุ่มเปิด → ปุ่มสร้างทีม ไม่มีข้อความไม่มีกลุ่ม
+vitest src/gb-n14-group-card-flash.test.tsx → 8 passed / 8 (AC-598 (4) ปรับตามกฎ 78d: product null → ไม่มีการ์ด/ไม่มี home-campaigns)
+vitest src/gb-7c-home-campaigns.test.ts → 2 passed / 2 · src/lib/util/home-campaigns.test.ts (ลบ test ของ firstPool) → passed
+pnpm --filter storefront test:unit → Test Files 258 passed / 258, Tests 3598 passed / 3598
+playwright --project=unit → 431 passed / 431
+pnpm lint → 0 errors (warning เดิมของ develop) · pnpm typecheck → ผ่าน
+
+## Green — e2e (medusa develop :9224 + next dev :8224 ในเครื่อง, ไม่ใช้ Stripe)
+e2e/gb-n24-home-group-card.spec.ts → 2 passed / 2 (AC-622, AC-623)
+  ✓ 390px / 1280px: G1 pool 2 กลุ่ม (1/3, 2/3) → group-pool-link ชี้ token ของ 2/3, "ดูอีก 1 กลุ่ม…" → /th/group-buy/<G1>;
+    G2 max_total_orders 1 join ครบ → การ์ดแสดง + สิทธิ์หมดแล้ว + countdown, ไม่มีปุ่มสร้างทีม/ลิงก์เข้าร่วม;
+    ทุกข้อความบนการ์ด G2 contrast ≥ 4.5:1 (getComputedStyle → sRGB ผ่าน canvas), ไม่มี opacity บนข้อความ, รูปจาง,
+    สีของ group-campaign-quota-full = element ทดสอบ text-foreground, บรรทัดเดียว; คลิก group-campaign-link → หน้ารายการ
+  → docs/evidence/r75/GB-N24/after-{390,1280}.png
+e2e ที่อ้างหน้าแรก/การ์ดกลุ่ม (--workers=1 แบบ CI): gb-n24-home-group-card, group-buy-home-campaigns, gb-n14-group-card-flash,
+  core-30-login-return, sfui-21e-action-errors, fs-44-flash-campaign-card, fs-n5-campaign-quota-full, gb-n13-static-card-group-price,
+  group-buy-not-started, store-content, thai-ui-shell → ผ่านทั้งหมด (รอบแรกแบบหลาย worker บน next dev ล้ม 4 จากเครื่องหนัก — "Compiling";
+  รันซ้ำ 4 ไฟล์นั้นด้วย --workers=1 → 14 passed / 14)

@@ -80,8 +80,18 @@ const openDialog = async () => {
 const pressEscape = async () => {
   await act(async () => {
     ;(document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
     )
+  })
+}
+/** คลิก overlay: Radix Dialog ปิดจาก pointerdown นอกกล่องเมื่อได้ click (`deferPointerDownOutside`) — listener ผูกหลัง setTimeout(0) */
+const clickOverlay = async () => {
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0))
+    const overlay = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!
+    overlay.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }))
+    overlay.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0 }))
+    await new Promise((r) => setTimeout(r, 0))
   })
 }
 const type = async (value: string) => {
@@ -303,5 +313,33 @@ describe("CORE-N35: กันกดซ้ำ ปิดเมื่อสำเ�
     const buttons = Array.from(dialog()!.querySelectorAll<HTMLButtonElement>('[data-testid="public-promo-apply"]'))
     expect(buttons).toHaveLength(2)
     expect(buttons.every((b) => b.disabled)).toBe(true)
+    // กฎข้อ 217c: ลำดับในกล่อง ฟอร์ม → conflict → รายการ (conflict ไม่อยู่ใต้หัวข้อของรายการ)
+    const form = dialog()!.querySelector("form")!
+    const conflict = byTestId("public-promo-conflict")!
+    const list = byTestId("public-promo-list")!
+    expect(list.contains(conflict)).toBe(false)
+    expect(form.compareDocumentPosition(conflict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(conflict.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+describe("CORE-N35: ปิด dialog ไม่ล้างค่าที่พิมพ์ (กฎข้อ 217h)", () => {
+  it("ESC / คลิก overlay / ปุ่มปิด → dialog ปิด, เปิดอีกครั้งค่าที่พิมพ์ยังอยู่ และไม่ส่ง request", async () => {
+    await render({ cart: cart(), publicCodes: [pub("PUB10")] })
+    await openDialog()
+    await type("TYPED1")
+
+    const closers: [string, () => Promise<void>][] = [
+      ["ESC", pressEscape],
+      ["overlay", clickOverlay],
+      ["ปุ่มปิด", () => click(byTestId("discount-dialog-close"))],
+    ]
+    for (const [name, close] of closers) {
+      await close()
+      await vi.waitFor(() => expect(dialog(), name).toBeNull())
+      await openDialog()
+      expect((byTestId("discount-input") as HTMLInputElement).value, name).toBe("TYPED1")
+    }
+    expect(applyPromotions).not.toHaveBeenCalled()
   })
 })

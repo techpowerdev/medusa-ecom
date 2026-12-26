@@ -46,13 +46,5 @@ export function teamCreateFailure(error: unknown): Exclude<CreateTeamResult, { o
   return { error: "failed", message: groupJoinErrorMessage(error) }
 }
 
-const endsAtMs = (g: PublicPoolGroup) => (g.ends_at ? new Date(g.ends_at).getTime() : Infinity)
-
-/** pool ที่แสดงบนการ์ด: `ends_at` เร็วสุด (เท่ากัน → `join_token`) — ลำดับคงที่ เพราะ route ของ GB-11 ไม่เรียงกลุ่ม */
-export const firstPool = (campaign: ActiveGroupBuyCampaign): PublicPoolGroup | null =>
-  [...campaign.pool_groups].sort(
-    (a, b) => endsAtMs(a) - endsAtMs(b) || a.join_token.localeCompare(b.join_token)
-  )[0] ?? null
-
 export const hasHomeCampaigns = (flash: FlashSale[], groups: ActiveGroupBuyCampaign[]) =>
   flash.length > 0 || groups.length > 0
