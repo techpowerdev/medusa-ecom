@@ -22,7 +22,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
   "data-testid": dataTestId,
   disabled,
 }) => {
-  // SFUI-N23 (spec 09 กฎ 136): ตาม rank ที่ admin ตั้ง แล้วแบบ natural — เดิมตามลำดับที่ API คืน (ไม่การันตี)
+  // SFUI-N23 (spec 09 กฎ 136): ตาม rank ที่ admin ตั้ง แล้วตามตัวเลข (กฎ 136b) — เดิมตามลำดับที่ API คืน (ไม่การันตี)
   const filteredOptions = sortOptionValues(option.values).map((v) => v.value)
 
   return (

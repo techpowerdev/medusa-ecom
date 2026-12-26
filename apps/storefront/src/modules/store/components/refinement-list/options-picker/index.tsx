@@ -11,7 +11,6 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { sdk } from "@lib/config"
 import { HttpTypes } from "@medusajs/types"
-import { sortOptionValues } from "@lib/util/option-value-order"
 
 type OptionsPickerProps = {
   selectedValueIds: string[]
@@ -73,17 +72,16 @@ const OptionsPicker = ({
         className="flex flex-col gap-y-3 pr-6"
       >
         {options.map((option) => {
-          // SFUI-N23 (spec 09 กฎ 136): ลำดับเดียวกับปุ่มบน PDP — ตาม rank ที่ admin ตั้ง แล้วแบบ natural
           const values =
-            sortOptionValues(option.values)
-              .map((value) => ({
+            option.values
+              ?.map((value) => ({
                 id: value.id,
                 label: value.value,
               }))
               .filter(
                 (value): value is { id: string; label: string } =>
                   !!value.id && !!value.label
-              )
+              ) || []
 
           if (!values.length) {
             return null

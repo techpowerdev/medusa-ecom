@@ -60,3 +60,13 @@ test:e2e:unit: 443 passed
 pnpm lint: 0 errors (warning เดิม 26 — ไม่มีของไฟล์ที่ task นี้เพิ่ม; options-picker:54 set-state-in-effect เป็นของเดิม)
 pnpm typecheck: ผ่าน
 pnpm --filter storefront build: ผ่าน
+
+== แก้ตาม review #1169 (ทาง ก — 2026-12-27) ==
+natural เฉพาะเมื่อค่าที่ไม่มี rank ขึ้นต้นด้วยตัวเลขทุกค่า ไม่งั้นคงลำดับที่ API คืน; rank เท่ากันคงลำดับ input
+Red: unit ใหม่/แก้ 5 เคส (S/M/L/XL, ค่าไทย, ผสม, rank บางค่า + ข้อความ, rank เท่ากัน) ล้มบน helper เดิม — 5 failed | 7 passed (12)
+qa #1169 D1: ถอดการแก้ OptionsPicker (ซ่อนด้วย hideOptionsPicker ทุกจุด) คืนเป็นของ develop + ตัด unit ส่วนนั้น; เพิ่ม unit OptionSelect S/M/L คงลำดับ
+Green หลังแก้ (production build ใหม่):
+unit ไฟล์ SFUI-N23: 12 passed (12) · unit ทั้งชุด storefront: Test Files 274 passed, Tests 3778 passed · test:e2e:unit: 443 passed
+e2e 32 ไฟล์เดิม (รวม sfui-n23 4 เคส): 95 passed, 4 skipped (Stripe — รอ CI)
+  (รอบก่อนหน้าที่รันพร้อม test:e2e:unit มี 5 ล้มเพราะ test-results ถูกล้างกลางทาง (ENOENT ของ trace) — รันใหม่แยกแล้วผ่านทั้งหมด)
+lint: 0 errors · typecheck: ผ่าน (regex ใช้ช่วง [0-9๐-๙] แทน flag u เพราะ target ของ tsconfig storefront)

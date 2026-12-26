@@ -2528,17 +2528,23 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 136. (SFUI-N23 — owner 2026-12-27 "ตามที่แอดมินตั้ง แล้วตามตัวเลข") ลำดับค่าของ product option บนหน้าร้าน:
      (a) ที่มา: `OptionSelect` (`product-actions/option-select.tsx` — มาจาก starter) แค่ `option.values.map` → ลำดับตามที่ store API คืน ซึ่ง Medusa ไม่เรียงให้
          (Postgres ไม่การันตี — qa #1166 เห็น 1000, 2000, 500)
-     (b) เรียงด้วย helper `sortOptionValues` (`src/lib/util/option-value-order.ts`): ตาม `rank` ของ product option value ก่อน (Medusa ≥ 2.16 — admin ลากเรียงที่
-         Settings > Product Options; dashboard เรียงด้วย `rank ?? MAX` เหมือนกัน; rank 0 นับเป็น rank) → ค่าที่ไม่มี rank (null/undefined) อยู่หลังค่าที่มี rank
-         และเรียงกันเองแบบ natural (`Intl.Collator("th", { numeric: true })` — 500 < 1000 < 2000); rank เท่ากัน → natural; คืน array ใหม่ (ไม่ mutate prop)
-     (c) ใช้ที่ `OptionSelect` (PDP desktop + mobile และฟอร์มซื้อกลุ่ม `/g/` — component เดียวกัน) และ `OptionsPicker` (ตัวกรองตัวเลือกของ `/store`/collection/category)
+     (b) (review #1169 ทาง ก — ตามถ้อยคำ owner) เรียงด้วย helper `sortOptionValues` (`src/lib/util/option-value-order.ts`): ค่าที่มี `rank` ของ product option value
+         เรียงตาม rank ก่อน (Medusa ≥ 2.16 — admin ลากเรียงที่ Settings > Product Options; rank 0 นับเป็น rank) → ค่าที่ไม่มี rank (null/undefined) อยู่หลังค่าที่มี rank:
+         ถ้าค่าที่ไม่มี rank **ขึ้นต้นด้วยตัวเลขทุกค่า** (เลขอารบิกหรือเลขไทย เช่น 500/1000/2000, "2 ชิ้น"/"10 ชิ้น") → natural (`Intl.Collator("th", { numeric: true })` — 500 < 1000 < 2000);
+         ไม่ใช่ทุกค่า (เช่น S/M/L ของสินค้า seed, ข้อความไทย, ตัวเลขผสมข้อความ) → คงลำดับที่ API คืน **ไม่เรียงตามตัวอักษร** (owner ไม่ได้ตัดสินให้เรียงข้อความ);
+         rank เท่ากัน → คงลำดับที่ API คืน (sort แบบ stable); คืน array ใหม่ (ไม่ mutate prop)
+     (c) ใช้ที่ `OptionSelect` (PDP desktop + mobile และฟอร์มซื้อกลุ่ม `/g/` — component เดียวกัน) เท่านั้น · ไม่แตะ `OptionsPicker` (ถูกซ่อนด้วย `hideOptionsPicker`
+         ทุกจุดที่ใช้ — qa #1169 D1) · ตัวกรองที่เห็นจริงบน `/store` คือ facet ของ `store-refinements/option-refinements.tsx` (search index `sortBy: ["name:asc"]`)
+         ยังเรียงตามชื่อ — แยกเป็น follow-up
      (d) `rank` มากับ field เริ่มต้น `*options.values` ของ `GET /store/products` และ `fields=*values` ของ `GET /store/product-options` — ไม่ต้องเพิ่ม fields
 
 ### Acceptance criteria (follow-up หลัง r78 — spec 09, SFUI-N23)
 - ☑ AC-744 (SFUI-N23, กฎ 136b) unit `src/sfui-n23-option-value-order.test.tsx` (describe "sortOptionValues"): ไม่มี rank → 500, 1000, 2000 (และ "1 ชิ้น", "2 ชิ้น", "10 ชิ้น");
-  rank ชนะตัวเลข (rank 0 นับ); rank null/undefined อยู่หลังแล้ว natural; rank เท่ากัน → natural; ไม่ mutate array เดิม, รับ null/undefined (ล้มบน stub ที่ไม่เรียง)
-- ☑ AC-745 (SFUI-N23, กฎ 136c) unit render ของจริงในไฟล์เดียวกัน: `OptionSelect` ปุ่ม `option-button` เรียง 500, 1000, 2000 และตาม rank เมื่อมี (prop เดิมไม่ถูกเรียง);
-  `OptionsPicker` ค่า `toggle-group-item` เรียงตามกฎเดียวกัน (ล้มบน develop — ได้ 1000, 2000, 500)
+  rank ชนะตัวเลข (rank 0 นับ); rank null/undefined อยู่หลังแล้ว natural; rank เท่ากัน → คงลำดับ input; ไม่ mutate array เดิม, รับ null/undefined (ล้มบน stub ที่ไม่เรียง) ·
+  ข้อความ (review #1169): S/M/L/XL ไม่มี rank → คงลำดับ input (ไม่ใช่ L, M, S, XL); ค่าไทย → คงลำดับ input; ตัวเลขผสมข้อความ → คงลำดับ input;
+  rank บางค่า + ที่เหลือเป็นตัวเลข → rank ก่อนแล้ว natural; rank บางค่า + ที่เหลือเป็นข้อความ → rank ก่อนแล้วคงลำดับ input (5 เคสข้อความล้มบน helper เดิมของ PR)
+- ☑ AC-745 (SFUI-N23, กฎ 136c) unit render ของจริงในไฟล์เดียวกัน: `OptionSelect` ปุ่ม `option-button` เรียง 500, 1000, 2000 และตาม rank เมื่อมี (prop เดิมไม่ถูกเรียง;
+  ล้มบน develop — ได้ 1000, 2000, 500); S/M/L ไม่มี rank → S, M, L
 - ☑ AC-746 (SFUI-N23, กฎ 136a–b) e2e ใหม่ `e2e/sfui-n23-option-value-order.spec.ts` ที่ 390 และ 1280: สินค้าของ test ที่ option มีค่า 1000/2000/500 ไม่มี rank → ปุ่มใน
   `product-options` เรียง 500, 1000, 2000 (ล้มบน develop — ได้ 1000, 2000, 500)
 - ☑ AC-747 (SFUI-N23, กฎ 136b, d) e2e ไฟล์เดียวกัน: สินค้าอีกตัวตั้ง `ranks` `{ "2000": 0, "1000": 1 }` ผ่าน `POST /admin/product-options/:id` (validator
