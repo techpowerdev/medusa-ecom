@@ -10,7 +10,9 @@ import { THAI } from "./support/thai-text"
 
 // EV-N4 (spec 02 กฎ 47, AC-738 — review #1154): เปลี่ยนตัวเลือกบน PDP ของสินค้า e-voucher แล้ว `evoucher-partner-block` เปลี่ยนตาม variant ที่เลือก
 // (`SelectedVariantPartnerBlock` อ่าน `?v_id=` ด้วย useSearchParams — PDP เขียน v_id ด้วย History API ตั้งแต่ FS-N7 spec 03 กฎ 60 จึงต้องมี e2e คุม)
-// สินค้าของ test เอง: ตัวเลือก "มูลค่า" 2 ค่า แต่ละ variant มี pool ของ partner คนละราย (วิธีใช้ต่างกัน) + code 2 ใบ (มี stock ให้เลือกได้) · afterAll ลบสินค้า
+// สินค้าของ test เอง: ตัวเลือก "มูลค่า" 2 ค่า แต่ละ variant มี pool ของ partner คนละราย (วิธีใช้ต่างกัน) + code 2 ใบ (มี stock ให้เลือกได้)
+// afterAll (EV-N5 กฎ 48): ลบ pool → partner → สินค้า — pool ก่อนสินค้า (ลบ pool ที่มี code ต้องอ่าน inventory level ของ variant),
+// partner หลัง pool (partner ที่ยังมี pool ลบไม่ได้ — 400)
 // หา element ด้วย data-testid (ADR-014); ปุ่มตัวเลือกกรองด้วยค่าของ option ที่ test สร้างเอง (แบบ sfui-n21-pdp-variant-gallery)
 test.use({ evidenceTarget: { feature: "r78", taskId: "EV-N4" } })
 test.describe.configure({ mode: "serial" })
@@ -23,6 +25,7 @@ let productId = ""
 let handle = ""
 const variantIds = {} as Record<Value, string>
 const partners = {} as Record<Value, { name: string; howToUse: string }>
+const created = { poolIds: [] as string[], partnerIds: [] as string[] }
 
 test.beforeAll(async ({ request }) => {
   test.setTimeout(120_000)
@@ -56,12 +59,14 @@ test.beforeAll(async ({ request }) => {
     })
     partners[value] = { name: `Partner ${value} ${tag}`, howToUse: `แสดง code ของบัตร ${value} บาทที่แคชเชียร์` }
     const { partner } = await call(request, admin, "/admin/evoucher/partners", { name: partners[value].name })
+    created.partnerIds.push(partner.id)
     const { pool } = await call(request, admin, "/admin/evoucher/pools", {
       partner_id: partner.id,
       variant_id: variantId,
       name: `Pool ${value} ${tag}`,
       how_to_use: partners[value].howToUse,
     })
+    created.poolIds.push(pool.id)
     const imported = await request.post(`${BACKEND_URL}/admin/evoucher/pools/${pool.id}/import`, {
       headers: admin,
       multipart: {
@@ -77,7 +82,11 @@ test.beforeAll(async ({ request }) => {
 })
 
 test.afterAll(async ({ request }) => {
-  await deleteAllThenExpectOk(request, admin, [productId && `/admin/products/${productId}`])
+  await deleteAllThenExpectOk(request, admin, [
+    ...created.poolIds.map((id) => `/admin/evoucher/pools/${id}`),
+    ...created.partnerIds.map((id) => `/admin/evoucher/partners/${id}`),
+    productId && `/admin/products/${productId}`,
+  ])
 })
 
 const option = (page: Page, value: string) =>
@@ -111,7 +120,6 @@ for (const viewport of [
     await step(`เปลี่ยนเป็น ${VALUES[1]} → v_id และ partner block ของ ${VALUES[1]} (ไม่ค้างของเดิม)`, async () => {
       await option(page, VALUES[1]).click()
       await expectPartner(page, VALUES[1])
-      await expect(page.getByTestId("evoucher-partner-name")).not.toHaveText(partners[VALUES[0]].name)
       await evidence(`02-partner-${VALUES[1]}-${viewport.width}`)
     })
 

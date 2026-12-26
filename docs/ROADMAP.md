@@ -664,7 +664,7 @@ AC-666–734 ☑ ทั้งหมด ยกเว้นเลขที่จ�
   - (spec 02) ☑ EV-N4 e2e เปลี่ยน option แล้ว partner block ของ e-voucher เปลี่ยนตาม (review #1154)
   - งาน owner (ไม่ใช่ task builder): smoke test ปัด carousel หน้าแรกบน iOS Safari จริง (spec 04 กฎ 86d) — หัวข้อ "รอบ 60–62 — งาน owner"
 - **follow-up หลัง r77 (r78) — ปิด 2026-12-26** (owner สั่ง "ทำ follow-up ชุดใหม่ ต่อเลย"): ☑ FS-N9 #1164 (กฎ 03-61, AC-735) · ☑ GB-N41 #1165 (กฎ 04-94, AC-736–737) · ☑ EV-N4 #1166 (กฎ 02-47, AC-738 — ไม่พบบั๊ก partner block ตาม `v_id`) · ✕ SFUI-N22 (owner "ยอมรับ") · ผ่าน train r78 · evidence `docs/evidence/r78/{FS-N9,GB-N41,EV-N4}/` · AC-739–742 ไม่ได้ใช้
-  - **backlog หลัง r78** (แถว ☐ ในหัวข้อ "Follow-up หลัง r78" ของ spec — owner สั่งเมื่อพร้อม): (spec 02) EV-N5 hygiene e2e ev-n4 ลบ partner/pool ใน `afterAll` (review #1166) · (spec 09) SFUI-N23 ปุ่ม option บน PDP เรียงแบบ string (qa #1166 — owner ตัดสินการเรียงก่อนแก้)
+  - **backlog หลัง r78** (แถว ☐ ในหัวข้อ "Follow-up หลัง r78" ของ spec — owner สั่งเมื่อพร้อม): (spec 02) ☑ EV-N5 hygiene e2e ev-n4 ลบ partner/pool ใน `afterAll` (review #1166 — กฎ 48, AC-743) · (spec 09) SFUI-N23 ปุ่ม option บน PDP เรียงแบบ string (qa #1166 — owner ตัดสินการเรียงก่อนแก้)
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

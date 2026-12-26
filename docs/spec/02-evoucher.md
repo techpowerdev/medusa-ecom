@@ -810,9 +810,20 @@ regression: grep `product-row`, `cart-shipping`, `checkout-button`, `step=delive
   expiry (ตรงกับกฎข้อ 12b(d)) — **ข้อเสนอ: คงเดิม** (ไม่มี task) เพราะสถานการณ์นี้ไม่ได้เกิดจาก expiry และ admin ได้อีเมล backordered ตอน capture ตามกฎข้อ 9/18 อยู่แล้ว;
   ถ้า owner ต้องการเตือนล่วงหน้า → task เล็กเพิ่มบรรทัดเตือนใน job เดิม
 
-## Follow-up หลัง r78 — spec 02 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ review/qa r78 ตอนปิดรอบ 2026-12-26 · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+## Follow-up หลัง r78 — spec 02 (r79 — owner สั่ง 2026-12-27)
+ที่มา: notes ของ review/qa r78 ตอนปิดรอบ 2026-12-26 (develop `c0005b9f`) · กฎ 48 · AC-743
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| EV-N5 | hygiene e2e `ev-n4-partner-block-variant.spec.ts`: `afterAll` ลบแค่สินค้า — partner/pool ที่ test สร้างค้างใน DB (มี DELETE endpoint แล้ว) + ตัด assert ที่ซ้ำ 1 จุด | review #1166 | — | ☐ |
+| EV-N5 | hygiene e2e `ev-n4-partner-block-variant.spec.ts`: `afterAll` ลบแค่สินค้า — partner/pool ที่ test สร้างค้างใน DB (มี DELETE endpoint แล้ว) + ตัด assert ที่ซ้ำ 1 จุด | review #1166 | — | ☑ (กฎ 48, AC-743) |
+### Business rules (follow-up หลัง r78 — spec 02)
+48. (EV-N5 — review #1166 nit 1–2; test เท่านั้น ไม่เปลี่ยนโค้ดหน้า/backend) `e2e/ev-n4-partner-block-variant.spec.ts` (กฎ 47):
+    (a) `afterAll` ลบข้อมูลที่ `beforeAll` สร้างครบด้วย `deleteAllThenExpectOk` (ทำครบทุกตัวแล้วตรวจ `ok()` — FS-18) ตามลำดับ
+    pool ทุกตัว (`DELETE /admin/evoucher/pools/:id` — ลบ code ที่ยังไม่ส่ง + ลด stock ซึ่งต้องอ่าน inventory level ของ variant จึงต้องก่อนลบสินค้า, กฎ 36)
+    → partner ทุกตัว (`DELETE /admin/evoucher/partners/:id` — partner ที่ยังมี pool ลบไม่ได้) → สินค้า; เก็บ id ทันทีหลังสร้างแต่ละตัว (beforeAll ล้มกลางทาง = ลบเท่าที่สร้างแล้ว)
+    (b) ตัด `not.toHaveText(<partner ของ variant ก่อน>)` ในขั้นเปลี่ยนตัวเลือก — ซ้ำกับ `toHaveText(<partner ของ variant ใหม่>)` ใน `expectPartner` (ค่าไม่ซ้ำกันด้วย tag สุ่ม)
+
+### Acceptance criteria (follow-up หลัง r78 — spec 02)
+- ☑ AC-743 (EV-N5, กฎ 48) รัน `e2e/ev-n4-partner-block-variant.spec.ts` (prod build ในเครื่อง) ผ่าน 2/2 และหลังรันไม่มี partner/pool ของ run นั้นเหลือ
+  (`evoucher_partner`/`evoucher_pool` ที่ชื่อมี tag ของ run ถูกลบทั้งหมด — ก่อนแก้ค้าง 2 partner + 2 pool ต่อ run); e2e เดิมที่อ้าง `evoucher-partner-block` ผ่าน:
+  `ev-7e-vouchers-partner`, `evoucher-storefront`
