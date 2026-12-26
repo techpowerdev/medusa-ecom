@@ -1954,8 +1954,8 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ (กฎ 81, AC-672–674) |
 | GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☑ (กฎ 82, AC-675–676) |
 | GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☑ (กฎ 83, AC-677–678) |
-| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
-| GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
+| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☑ (กฎ 86, AC-698–699; iOS Safari จริงรอ owner) |
+| GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☑ (กฎ 87, AC-700) |
 | GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
 | GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม (กฎ 85, AC-691–692) | builder #1116 | — | ☑ |
 | GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☑ (กฎ 84, AC-679) |
@@ -2031,6 +2031,26 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 - ☑ AC-694 (กฎ 89) e2e `gb-n27-group-campaign-ended.spec.ts` (ปรับ) ที่ 390 และ 1280: admin ตั้ง `ended` ก่อน `ends_at` → `group-campaign-ended` + `group-product` + `group-ended-product-link`
   (คลิกแล้วไปหน้าสินค้า), ไม่มี `group-status`/`group-progress`/`group-member-count`/`group-countdown`/`group-join`/`group-share-link`/`group-other-groups-link`, ไม่ล้นแนวนอน;
   `/th/group-buy/<id>` ของแคมเปญนั้น = 404 · `gb-n26-group-page-edge.spec.ts` แคมเปญหมดเวลา → `group-campaign-ended` ไม่มี `group-progress`; e2e อื่นที่อ้าง `/g/` ผ่าน
+
+#### GB-N30 — carousel `home-campaigns` เคารพ prefers-reduced-motion (กฎ 86, AC-698–699)
+86. (GB-N30 — เพิ่มจากกฎ 79b) wrapper `SwipeRow` (`src/components/carousel.tsx`; `ui/carousel.tsx` ตรงผล CLI ไม่แก้) อ่าน `(prefers-reduced-motion: reduce)`
+    ด้วย `matchMedia` (ฟัง `change` — เปลี่ยนค่าระหว่างเปิดหน้าก็มีผล; ฝั่ง server ถือว่าไม่ reduce) เมื่อ reduce:
+    (a) ส่ง option `duration: 0` ให้ Embla → `scrollNext`/`scrollPrev`/ลูกศรคีย์บอร์ดเลื่อนถึงใบถัดไปในเฟรมเดียว (Embla 8.6 ถือ duration 0 เป็น instant);
+    (b) หลังปล่อยนิ้ว/เมาส์ (event `pointerUp` — Embla ใช้ความเร็วตายตัวไม่อ่าน option) สั่ง `scrollTo(<snap ที่เลือก>, true)` (jump) หยุดที่ snap ทันที;
+    ระหว่างลากใบยังตามนิ้ว (ควบคุมโดยตรง ไม่ใช่ animation) · (c) region มี `data-reduced-motion="true"` เมื่อ option ของ reduce มีผล (e2e รอ attribute นี้);
+    ไม่ reduce → option เดิมของกฎ 79 ทุกอย่าง (ไม่มี `duration`, ไม่ฟัง `pointerUp`) · (d) ปัดบน iOS Safari จริง: ในเครื่องไม่มี browser webkit ของ Playwright
+    (ห้าม `playwright install` — CLAUDE.md) → owner ทดสอบบนมือถือจริง (ไม่บล็อก task)
+- ☑ AC-698 (กฎ 86a–c) unit `src/gb-n30-carousel-reduced-motion.test.tsx` (Carousel ของ shadcn จริง, mock เฉพาะ hook ของ Embla): reduce → option มี `duration: 0` และ option เดิม
+  (`align`, `breakpoints`) ยังอยู่, `pointerUp` → `scrollTo(<selected>, true)`; ไม่ reduce → ไม่มี `duration` และ `pointerUp` ไม่ jump; เปลี่ยนค่า media ระหว่างเปิดหน้า → option ตามค่าใหม่
+- ☑ AC-699 (กฎ 86) e2e `e2e/gb-n25-home-campaigns-layout.spec.ts` (390, แคมเปญ 3 ใบ): เก็บ `transform` ของ `home-campaigns-list` ทุก animation frame 20 เฟรมใน page เดียวกับการสั่ง —
+  ไม่ reduce: ลูกศรขวา → มีค่ากลางทาง > 1 ค่า (การวัดจับ animation ได้); `emulateMedia({ reducedMotion: "reduce" })` ระหว่างเปิดหน้า → ลูกศรขวา: เฟรมแรกเป็นตำแหน่งใหม่และทุกเฟรมค่าเดียว;
+  ปัด (mouse drag) กลับ → หลังปล่อยทุกเฟรมค่าเดียวและใบที่สองหยุดที่ตำแหน่ง snap · ล้มบน develop (reduce ได้ 20 ค่าใน 20 เฟรม)
+
+#### GB-N31 — e2e แถวปัดที่ 768 (กฎ 87, AC-700)
+87. (GB-N31 — เพิ่มจากกฎ 79b) ช่วงจอ 640–1023px (เกิน breakpoint `sm` ของ Tailwind แต่ต่ำกว่า `small` 1024px ของเรา) ยังเป็นแถวปัดแบบจอเล็กตามกฎ 79b ทุกข้อ
+    (ทุกใบ top เท่ากัน, ใบ/การ์ด ~85% ของ viewport, เห็นขอบใบถัดไป, หน้าไม่ล้นแนวนอน) และ `home-campaigns-list` ยังไม่เป็น grid — ตรวจที่ 768 เป็นตัวแทนของช่วง
+- ☑ AC-700 (กฎ 87) e2e `e2e/gb-n25-home-campaigns-layout.spec.ts` test AC-625 390 เพิ่ม step 768×1024: `expectMobileRow(page, 768)` + `home-campaigns-list` ไม่มี `display: grid` ·
+  mutation (แนบใน evidence): เปลี่ยน `small:` → `sm:` และ query เป็น 640px ใน `src/components/carousel.tsx` → step 768 ล้ม ("ทุกใบ top เท่ากัน" ได้ 2 แถว) ขณะที่ 320/390 ยังผ่าน
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

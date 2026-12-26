@@ -1,0 +1,20 @@
+GB-N30 — carousel home-campaigns เคารพ prefers-reduced-motion (spec 04 กฎ 86, AC-698–699)
+รันในเครื่อง 2026-12-26 (backend :9256 build production, storefront :8256 next build + start ของ branch นี้)
+
+[red ก่อนแก้]
+- unit src/gb-n30-carousel-reduced-motion.test.tsx: 2 failed — option ของ Embla ไม่มี duration 0 เมื่อ reduce (เคส reduce + เคสเปลี่ยนค่าระหว่างเปิดหน้า)
+- e2e AC-699 บน carousel.tsx ของ develop: ล้มที่รอ data-reduced-motion และเมื่อแทนด้วยรอ 500ms ล้มที่ "ไม่มีเฟรมกลางทาง" (Expected 1, Received 20 — 20 ค่าใน 20 เฟรม)
+
+[green]
+unit
+  src/gb-n30-carousel-reduced-motion.test.tsx                                    3 passed
+  pnpm --filter storefront test:unit                                             266 files / 3696 tests passed
+  pnpm --filter storefront test:e2e:unit                                         434 passed
+e2e (chromium)
+  e2e/gb-n25-home-campaigns-layout.spec.ts (AC-625 x2 + AC-699) --repeat-each=3  9 passed
+  e2e/fs-44-flash-campaign-card.spec.ts, e2e/group-buy-home-campaigns.spec.ts, e2e/sfui-21e-action-errors.spec.ts (spec ที่อ้าง home-campaigns)  13 passed
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน
+
+[ยังไม่ได้ทดสอบ]
+- ปัดบน iOS Safari จริง: เครื่องนี้ไม่มี browser webkit ของ Playwright (มีแค่ chromium; ห้าม playwright install) → รอ owner ทดสอบบนมือถือจริง (กฎ 86d)
