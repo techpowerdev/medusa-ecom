@@ -149,6 +149,8 @@ for (const viewport of VIEWPORTS) {
       await expect(unavailable).toContainText(THAI)
       await expect(page.getByTestId("group-join-button")).toHaveCount(0)
       await expect(page.getByTestId("group-progress")).toBeVisible()
+      // GB-N28 (กฎ 82, AC-676): เข้าร่วมไม่ได้ → ไม่มีลิงก์แชร์
+      await expect(page.getByTestId("group-share-link")).toHaveCount(0)
     })
 
     await step("แคมเปญจบแล้ว → ไม่มีลิงก์ดูกลุ่มอื่น", async () => {
@@ -163,6 +165,8 @@ for (const viewport of VIEWPORTS) {
       await expect(unavailable).toHaveAttribute("data-reason", "other_group")
       await expect(page.getByTestId("group-join-button")).toHaveCount(0)
       await expect(other).toBeVisible()
+      // GB-N28 (กฎ 82, AC-676): ผู้ดูอยู่กลุ่มอื่น แต่เพื่อนยังเข้าร่วมกลุ่ม B ได้ → ลิงก์แชร์ยังแสดง
+      await expect(page.getByTestId("group-share-link")).toHaveAttribute("href", new RegExp(`/g/${tok.b}$`))
       await evidence(`other-group-${viewport.width}`)
       await page.goto(`/${CC}/g/${tok.a}`)
       await expect(page.getByTestId("group-join-button")).toBeVisible()

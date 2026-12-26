@@ -60,6 +60,8 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId("group-join-button")).toHaveCount(0)
       await expect(page.getByTestId("group-join")).toHaveCount(0)
       await expect(page.getByTestId("group-other-groups-link")).toHaveCount(0)
+      // GB-N28 (กฎ 82, AC-676): แคมเปญจบ → ไม่มีลิงก์แชร์
+      await expect(page.getByTestId("group-share-link")).toHaveCount(0)
       await expect(page.getByTestId("group-progress")).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "หน้าไม่เลื่อนแนวนอน").toBe(true)
       await evidence(`campaign-ended-${viewport.width}`)

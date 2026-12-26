@@ -282,6 +282,42 @@ describe("GB-N27 แคมเปญที่ admin ปิดก่อน ends_at
   })
 })
 
+// GB-N28 (spec 04 กฎ 82, AC-675): ลิงก์แชร์เฉพาะเมื่อคนอื่นยังเข้าร่วมกลุ่มนี้ได้
+describe("GB-N28 ซ่อนลิงก์แชร์เมื่อกลุ่มเข้าร่วมไม่ได้ (AC-675)", () => {
+  it.each([
+    ["sold_out", () => (data.view = view({}, { sold_out: true }))],
+    ["full", () => (data.view = view({ progress_people: 3 }))],
+    ["target_reached", () => (data.view = view({ progress_units: 5 }))],
+    ["campaign_ended", () => (data.view = view({}, { live: false }))],
+    ["สินค้าไม่ขายใน region", () => (data.products = [])],
+    ["สมาชิกของกลุ่มที่เต็มแล้ว", () => {
+      signedIn([membership("g")])
+      data.view = view({ progress_people: 3 })
+    }],
+  ] as const)("%s → ไม่มี group-share-link/group-share-copy", async (_case, arrange) => {
+    arrange()
+    await show()
+    expect(one("group-share-link")).toBeNull()
+    expect(one("group-share-copy")).toBeNull()
+  })
+
+  it.each([
+    ["กลุ่มปกติ", () => {}],
+    ["ผู้ดูอยู่กลุ่มอื่น (เพื่อนยังเข้าร่วมได้)", () => signedIn([membership("other")])],
+    ["สมาชิกของกลุ่มที่ยังรับคน", () => signedIn([membership("g")])],
+    ["โหลดสินค้าล้ม (ชั่วคราว)", () => {
+      data.products = new Error("500")
+    }],
+    ["แคมเปญยังไม่เริ่ม", () => {
+      data.view = view({}, { starts_at: at(1), live: false })
+    }],
+  ] as [string, () => void][])("%s → มี group-share-link", async (_case, arrange) => {
+    arrange()
+    await show()
+    expect(one("group-share-link")?.getAttribute("href")).toBe("http://shop.test/th/g/tok_g")
+  })
+})
+
 describe("GB-N26 สินค้าไม่ขายใน region / โหลดล้ม (AC-628)", () => {
   it("listProducts สำเร็จแต่ว่าง → group-product-unavailable ไม่มีฟอร์ม join", async () => {
     data.products = []

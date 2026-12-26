@@ -42,7 +42,7 @@ type Props = {
 export default function GroupPage({ view: { group, campaign }, product, shareUrl, addresses, myGroup, now }: Props) {
   const progress = groupProgress(group, campaign)
   const discount = groupDiscountValue(campaign.discount)
-  // กฎข้อ 29e: ปุ่ม join และลิงก์แชร์ซ่อนเมื่อกลุ่มไม่ open หรือเลย ends_at แล้ว (job อาจยังไม่ตัดสิน)
+  // กฎข้อ 29e: ปุ่ม join ซ่อนเมื่อกลุ่มไม่ open หรือเลย ends_at แล้ว (job อาจยังไม่ตัดสิน) — ลิงก์แชร์ตามกฎ 82
   const joinable = groupJoinable(group, now)
   // GB-24 (กฎข้อ 49): แคมเปญยังไม่เริ่ม → ไม่มีฟอร์ม join แสดงเวลาเริ่มแทน
   const notStarted = groupNotStarted(campaign, now)
@@ -57,6 +57,12 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
   const unavailable = joinable && !notStarted ? reason : null
   // กฎ 80c: ลิงก์กลุ่มอื่นเมื่อกลุ่มนี้เข้าร่วมไม่ได้ และแคมเปญยัง live (จบแล้วหน้ารายการเป็น notFound)
   const showOtherGroups = (!joinable || unavailable !== null) && campaignLive
+  // GB-N28 (กฎ 82): ลิงก์แชร์เฉพาะเมื่อคนอื่น (ไม่ระบุตัว) ยังเข้าร่วมได้ — กลุ่มของผู้ดู/อยู่กลุ่มอื่นไม่มีผล;
+  // แคมเปญจบ (กฎ 81) หรือสินค้าไม่ขายใน region ซ่อน, โหลดสินค้าล้ม (ชั่วคราว) และแคมเปญยังไม่เริ่มยังแชร์ได้
+  const shareable =
+    poolJoinState(group, campaign, { now, myGroupId: null, inOtherGroup: false }) === "joinable" &&
+    (campaignLive || notStarted) &&
+    !("product" in product && product.product === null)
 
   return (
     <div className="content-container flex flex-col gap-y-6 py-8 small:py-12" data-testid="group-page">
@@ -149,8 +155,8 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
         </LocalizedClientLink>
       )}
 
-      {/* ลิงก์แชร์ `/g/<token>` + ปุ่มคัดลอก (กฎข้อ 29b, 29g) */}
-      {joinable && (
+      {/* ลิงก์แชร์ `/g/<token>` + ปุ่มคัดลอก (กฎข้อ 29b, 29g, 82) */}
+      {shareable && (
         <section className="flex flex-col gap-y-2">
           <span className="text-xs leading-5 font-normal text-muted-foreground">แชร์ลิงก์นี้ให้เพื่อนเข้าร่วมกลุ่ม</span>
           <a href={shareUrl} className="break-all text-primary underline-offset-4 underline" data-testid="group-share-link">

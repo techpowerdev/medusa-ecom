@@ -1952,7 +1952,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
 | GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ (กฎ 81, AC-672–674) |
-| GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☐ |
+| GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☑ (กฎ 82, AC-675–676) |
 | GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☐ |
 | GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
 | GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
@@ -1976,6 +1976,17 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
   ชนะ `sold_out`/`full`/`mine`; กลุ่ม failed + `live: false` → ไม่มีลิงก์; `live: true` → พฤติกรรมเดิม; ยังไม่เริ่ม → `group-starts-at` ไม่มีข้อความนี้
 - ☑ AC-674 (กฎ 81) e2e ใหม่ `e2e/gb-n27-group-campaign-ended.spec.ts` ที่ 390 และ 1280: admin ตั้ง `ended` ก่อน `ends_at` → `/th/g/<token>` `group-status[data-status="open"]`,
   `data-reason="campaign_ended"` ข้อความไทย, ไม่มี `group-join`/`group-join-button`/`group-other-groups-link`, หน้าไม่ล้นแนวนอน
+
+#### GB-N28 — ลิงก์แชร์เฉพาะกลุ่มที่ยังเข้าร่วมได้ (กฎ 82, AC-675–676)
+82. (GB-N28 — **แก้กฎ 29e ส่วนลิงก์แชร์**; เดิม "ซ่อนเมื่อกลุ่มไม่ open หรือเลย `ends_at`") `group-share-link` + `group-share-copy` แสดงเมื่อครบทุกข้อ:
+    (a) `poolJoinState` แบบ**ไม่ระบุลูกค้า** (`myGroupId: null`, `inOtherGroup: false`) = `joinable` — ซ่อนเมื่อกลุ่มไม่ open/หมดเวลา, `sold_out`, `target_reached`, `full`
+        (รวมสมาชิกของกลุ่มที่เต็มแล้ว); ผู้ดูที่อยู่กลุ่มอื่น (`other_group`) หรือเป็นสมาชิก (`mine`) ของกลุ่มที่ยังรับคน **ยังเห็น** (เพื่อนยังเข้าร่วมได้)
+    (b) แคมเปญไม่จบตามกฎ 81 (`groupCampaignLive` หรือยังไม่เริ่ม — กลุ่มของแคมเปญที่ยังไม่เริ่มแชร์ล่วงหน้าได้ตามเดิม)
+    (c) สินค้าไม่ใช่ "ไม่ขายใน region" (`{ product: null }` ของกฎ 80e); โหลดสินค้าล้ม (`{ error: true }` — ชั่วคราว) ยังแสดง
+- ☑ AC-675 (กฎ 82) unit `src/gb-n26-group-page-edge.test.tsx` (describe GB-N28): `sold_out`/`full`/`target_reached`/`live: false`/สินค้าว่าง/สมาชิกของกลุ่มเต็ม → ไม่มี `group-share-link`/`group-share-copy`;
+  กลุ่มปกติ/ผู้ดูอยู่กลุ่มอื่น/สมาชิกของกลุ่มที่ยังรับคน/โหลดสินค้าล้ม/แคมเปญยังไม่เริ่ม → มี href `/th/g/<token>`
+- ☑ AC-676 (กฎ 82) e2e `gb-n26-group-page-edge.spec.ts` (ขยาย): `sold_out` → ไม่มี `group-share-link`; ลูกค้าในกลุ่ม A เปิดกลุ่ม B → มี `group-share-link` ของ B ·
+  `gb-n27-group-campaign-ended.spec.ts`: แคมเปญจบ → ไม่มี `group-share-link`; e2e เดิม `group-buy-group-page`/`group-buy-not-started`/`group-buy-home-campaigns`/`sfui-5e-features` ผ่าน
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
