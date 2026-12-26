@@ -1,0 +1,33 @@
+# FS-N9 — ลบ useCardFlashReady() (spec 03 กฎ 61, AC-735)
+branch feat/FS-N9-remove-card-flash-ready จาก origin/develop 3b7dbeab · Node 22 · 2026-12-26
+
+## Red — บน develop (ยัง export useCardFlashReady)
+     × FS-N9 (กฎ 61): ไม่มี export useCardFlashReady (ไม่คง alias) และไม่มี Provider → useCardFlashState().ready = false 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61) > FS-N9 (กฎ 61): ไม่มี export useCardFlashReady (ไม่คง alias) และไม่มี Provider → useCardFlashState().ready = false
+AssertionError: expected true to be false // Object.is equality
+      Tests  1 failed | 13 passed (14)
+
+## Green — vitest src/fs-n3-card-flash-ready.test.tsx
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > 30 variant (2 ชุด) สำเร็จทั้งสอง → complete: true และมีทุก variant 67ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > ชุดที่ 2 reject → complete: false และ data มี variant ของชุดแรก 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > [] → ไม่เรียก fetch, { data: null, complete: true } 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (1) getActiveFlashSalesForCards (กฎ 55a) > getActiveFlashSales คืนผลเท่าเดิม: ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → null 1ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ทุกชุดสำเร็จ → ready: true + ราคาต่อสินค้า 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (2) getCardFlashPrices (กฎ 55c) > ล้มบางชุด → ready: false (ราคาของชุดที่สำเร็จยังอยู่) 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61) > ก่อน resolve → false; resolve complete: true → true 14ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61) > resolve complete: false → false (ราคาของชุดที่สำเร็จยังแสดง) 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61) > reject TypeError("Failed to fetch") → false และไม่มี unhandled rejection 3ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61) > variantIdsByProduct = {} → true โดยไม่เรียก action 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61) > เปลี่ยน key → ไม่คืน ready/prices ของ key ก่อนหน้า 2ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61) > FS-N9 (กฎ 61): ไม่มี export useCardFlashReady (ไม่คง alias) และไม่มี Provider → useCardFlashState().ready = false 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่ ready → false; ready + มีราคา → false; ready + sold_out → true; ready + ไม่มี key → true; ไม่ ready + sold_out → false 0ms
+ ✓ src/fs-n3-card-flash-ready.test.tsx > (4) flashPriceAbsent (กฎ 55b) > ไม่มี export ชื่อเดิม flashConfirmedAbsent (ไม่คง alias) 0ms
+      Tests  14 passed (14)
+
+## ชุดเต็ม
+- pnpm --filter storefront test:unit: Test Files 273 passed (273) · Tests 3761 passed (3761)
+- pnpm --filter storefront test:e2e:unit: 443 passed (7.0s)
+- pnpm lint: ผ่าน (exit 0 — warning เดิมของ backend เท่านั้น) · pnpm typecheck: ผ่าน (exit 0)
+- git grep useCardFlashReady apps/storefront/src: เหลือเฉพาะ fs-n3-card-flash-ready.test.tsx (comment + เคสที่ตรวจว่าไม่มี export)
+- e2e: ไม่มี UI เปลี่ยน — ไม่ได้รัน (export ที่ลบไม่มีผู้ใช้)

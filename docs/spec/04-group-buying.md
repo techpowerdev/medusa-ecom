@@ -1548,8 +1548,8 @@ Admin: none · Storefront: การ์ด `ProductPreview` ของ หมว�
     ห้ามมีป้ายกลุ่ม — spec 03 กฎข้อ 57g, Q-R74-5):
     (a) `page.tsx` หน้าแรกส่ง `groupCampaigns` ที่ดึงแล้ว (`:62-65`) → `FeaturedProducts` → `ProductRail` (ไม่ดึงใหม่ — กติกา 8); `RelatedProducts` เรียก `listActiveGroupBuyCampaigns()` ครั้งเดียวต่อหน้า
     (b) ทาง `liveFlash`: client component ใหม่ `LiveCardGroup` (ไฟล์ `card-group-price/live.tsx`, `"use client"`) **ห่อทั้งเนื้อการ์ด** (ใน `product-wrapper`): รับรูป (`Thumbnail` ที่ render
-        จาก server) และชื่อเป็น slot/children, รับ `productId`, `groupCampaigns`, `cheapestPrice` และ fallback ราคาเดิม; อ่าน `useCardFlashReady()` + `useCardFlashPrice(productId)`
-        (spec 03 กฎ 55d) → `flashAbsent = flashPriceAbsent({ ready, prices: entry ? { [productId]: entry } : {} }, productId)` (แบบเดียวกับกฎ 65e) แล้วเรียก `cardGroupPrice` **ครั้งเดียวต่อ render ด้วย `Date.now()` ค่าเดียว** (ห้ามเรียก helper แยกที่ป้ายกับที่ราคา — กันผลไม่ตรงกันตรง `ends_at`)
+        จาก server) และชื่อเป็น slot/children, รับ `productId`, `groupCampaigns`, `cheapestPrice` และ fallback ราคาเดิม; อ่าน `useCardFlashState().ready` + `useCardFlashPrice(productId)`
+        (spec 03 กฎ 55d; เดิมอ้าง `useCardFlashReady()` ที่ลบแล้วใน FS-N9 — spec 03 กฎ 61) → `flashAbsent = flashPriceAbsent({ ready, prices: entry ? { [productId]: entry } : {} }, productId)` (แบบเดียวกับกฎ 65e) แล้วเรียก `cardGroupPrice` **ครั้งเดียวต่อ render ด้วย `Date.now()` ค่าเดียว** (ห้ามเรียก helper แยกที่ป้ายกับที่ราคา — กันผลไม่ตรงกันตรง `ends_at`)
         ณ ตอนข้อมูลแฟลชพร้อม (หน้าอาจค้าง ISR ~90 วินาที — ADR-017) แล้ววางป้ายในกรอบรูป ราคา และ `group-price-target` จากผลนั้น;
         HTML จาก server = การ์ดเดิม (ไม่มีป้าย, มี `price`) จนข้อมูลแฟลชพร้อม → ไม่มี hydration mismatch; มีราคาแฟลช → `CardFlashView` เดิม (ราคาแฟลช) ไม่มีป้ายกลุ่ม;
         สิทธิ์แฟลชหมด → ป้าย/ราคากลุ่มถ้ามีแคมเปญที่ผ่าน ไม่งั้นราคาปกติเฉยๆ (spec 03 กฎข้อ 56)

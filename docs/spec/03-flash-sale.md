@@ -1247,7 +1247,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
         `ready` ถูกส่งต่อเป็น prop `flashReady` ของ `ProductPreview` ใน GB-N12 (spec 04 กฎ 65e–f — ไม่ส่ง = false) — FS-N3 ยังไม่ต้องส่ง
     (d) ฝั่ง client: `useCardFlashPrices` คืน `CardFlashState` — `ready = true` เฉพาะเมื่อ response ของ key ปัจจุบันตอบแล้วและ `complete`; ยังไม่ตอบ, `complete = false` หรือ action **reject**
         (`.catch` — ไม่มี unhandled rejection เหมือนกฎข้อ 54a) → `ready = false` (ราคาที่ได้จากชุดที่สำเร็จยังแสดงได้ตามเดิม); key `{}` (ไม่มีสินค้า) → `{ ready: true, prices: {} }` ไม่ยิง;
-        ไม่คืน `prices` ของ key ก่อนหน้า; `CardFlashPricesContext` เก็บ `CardFlashState`, `useCardFlashPrice(productId)` คืนค่าเดิม และเพิ่ม `useCardFlashReady()`;
+        ไม่คืน `prices` ของ key ก่อนหน้า; `CardFlashPricesContext` เก็บ `CardFlashState`, `useCardFlashPrice(productId)` คืนค่าเดิม และอ่าน `ready` ผ่าน `useCardFlashState().ready` (เดิมเพิ่ม `useCardFlashReady()` — ลบใน FS-N9 กฎ 61);
         `CardFlashPrice`/`CampaignCardFlashPrice`/rail หน้าแรก/การ์ดแคมเปญแสดงผลเท่าเดิม
     (e) `RelatedProducts` ห่อ `<ul>` ด้วย `CardFlashPricesProvider` (variant ของทุกสินค้าในรายการ — request เดียวต่อหน้า) และส่ง `liveFlash` ให้ทุก `ProductPreview` (แบบ `product-rail/index.tsx:41-58`)
         → การ์ดแสดง `flash-price` + `flash-original-price` ตาม FS-13; สินค้าที่แคมเปญ sold out → ราคาปกติ (`CardFlashView` ใน FS-N3 ยังแสดงป้าย `flash-card-sold-out`
@@ -1633,12 +1633,22 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
   e2e ทุก spec ที่เปิด PDP ผ่าน (รายการใน `docs/evidence/r77/FS-N7-tests.txt`); `fs-n5-campaign-quota-full` สองจุดที่ assert URL ของ PDP แบบลงท้ายด้วย handle (`$`)
   เดิมผ่านเพราะ v_id มาช้า → ตรวจ path ของสินค้านั้นตามด้วย query ใดก็ได้ (`(\?|$)` แบบ `affiliate-tracking`) — ยังพิสูจน์ว่าคลิกการ์ดแล้วไป PDP ของสินค้านั้น
 
-## Follow-up หลัง r77 — spec 03 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+## Follow-up หลัง r77 — spec 03 (r78 — owner สั่ง 2026-12-26)
+ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · กฎ 61 · AC-735
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| FS-N9 | `useCardFlashReady()` (`products/components/flash-sale/index.tsx`, กฎ 55d) ไม่มีผู้ใช้ใน `src` แล้ว (GB-N40 ย้าย `LiveCardGroup` ไปใช้ `useCardFlashState`) → ลบ export + unit `fs-n3-card-flash-ready.test.tsx` (3) อ่าน `ready` ผ่าน `useCardFlashState()` + แก้ถ้อยคำกฎ 55d (spec 03) และกฎ 66 (spec 04) ที่อ้างชื่อนี้ | review #1160, #1161 | — | ☐ |
+| FS-N9 | `useCardFlashReady()` (`products/components/flash-sale/index.tsx`, กฎ 55d) ไม่มีผู้ใช้ใน `src` แล้ว (GB-N40 ย้าย `LiveCardGroup` ไปใช้ `useCardFlashState`) → ลบ export + unit `fs-n3-card-flash-ready.test.tsx` (3) อ่าน `ready` ผ่าน `useCardFlashState()` + แก้ถ้อยคำกฎ 55d (spec 03) และกฎ 66 (spec 04) ที่อ้างชื่อนี้ | review #1160, #1161 | — | ☑ |
+
+### Business rules (follow-up หลัง r77 — spec 03)
+61. (FS-N9 — review #1160, #1161; ไม่เปลี่ยนพฤติกรรมที่ผู้ใช้เห็น) `products/components/flash-sale/index.tsx` **ไม่ export `useCardFlashReady()`** อีก (ไม่มีผู้ใช้ใน `src` หลัง GB-N40
+    ย้าย `LiveCardGroup` ไปอ่าน `useCardFlashState()` — ไม่คง alias แบบกฎ 55b) · ผู้ที่ต้องรู้ว่าข้อมูลแฟลชของ `CardFlashPricesProvider` ที่ใกล้ที่สุดพร้อมหรือยังอ่าน `useCardFlashState().ready`
+    (ความหมายเดิมของกฎ 55d: ไม่มี Provider → `false`) · กฎ 55d (spec 03) และกฎ 66b (spec 04) แก้ถ้อยคำให้อ้าง `useCardFlashState()` แทน
+
+### Acceptance criteria (follow-up หลัง r77 — spec 03)
+- ☑ AC-735 (FS-N9, กฎ 61) unit `apps/storefront/src/fs-n3-card-flash-ready.test.tsx` ข้อ (3) consumer อ่าน `ready` ผ่าน `useCardFlashState()` (5 เคสเดิมของ AC-590 (3) ผ่านเท่าเดิม)
+  + เคสใหม่: module ไม่มี export `useCardFlashReady` และ render นอก Provider → `useCardFlashState().ready` = `false` — **ล้มบน develop** (`3b7dbeab` ยัง export);
+  `git grep useCardFlashReady apps/storefront/src` เหลือเฉพาะในไฟล์ test นี้; ไม่มี e2e เปลี่ยน (ไม่มี UI เปลี่ยน)
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน
