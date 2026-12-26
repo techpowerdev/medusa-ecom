@@ -1,0 +1,20 @@
+GB-N29 — ข้อความเข้าร่วมไม่ได้ไม่ซ้ำกับ error ของ join (spec 04 กฎ 83, AC-677–678) — stack บน GB-N28
+รันในเครื่อง 2026-12-26 (backend :9252, storefront :8252 next build + start)
+
+[red ก่อนแก้]
+- unit group-join.test.tsx (GB-N29): 1 failed (GroupJoin ไม่รู้จัก unavailableNotice — ไม่แสดง group-join-unavailable)
+- e2e group-buy-join.spec.ts "409 GB_GROUP_FULL" บน build ที่ใช้ group-page ของ GB-N28: 1 failed —
+  getByTestId('group-join-unavailable') Expected 0, Received 1 (ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นสองที่)
+
+[green]
+unit
+  group-join.test.tsx                                               14 passed
+  src/gb-n26-group-page-edge.test.tsx                               28 passed
+  pnpm --filter storefront test:unit                                265 files / 3709 tests passed
+  pnpm --filter storefront test:e2e:unit                            434 passed
+e2e (chromium)
+  e2e/group-buy-join.spec.ts                                        7 passed (รวมเคส 409 GB_GROUP_FULL ที่ขยาย AC-678 และกลุ่มหมดเวลาระหว่างอยู่บนหน้า — qa #238 D2)
+  e2e/gb-n26-group-page-edge.spec.ts, e2e/gb-n27-group-campaign-ended.spec.ts   4 passed
+  ชุด 22 ไฟล์ที่อ้าง /g/ หรือ testid ของหน้ากลุ่ม                     91 passed, 2 skipped (Stripe) — flaky ในเครื่องดู GB-N27-tests.txt
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน
