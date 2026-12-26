@@ -2517,9 +2517,53 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 - ~~Q1~~ ตัดสินแล้ว (owner 2026-11-26): **ยอมรับ** browser ขั้นต่ำของ Tailwind v4 (Safari 16.4+, Chrome 111+, Firefox 128+)
 - ~~Q2~~ ตัดสินแล้ว (owner 2026-11-26): **งด release `develop → main`** ระหว่าง SFUI-2 merge จนถึง SFUI-6 merge (ยกเว้น hotfix); ทำงานแบบ stack ได้ (ดูหัวข้อ Tasks)
 
-## Follow-up หลัง r78 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ qa r78 ตอนปิดรอบ 2026-12-26 · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+## Follow-up หลัง r78 — spec 09 (r79)
+ที่มา: notes ของ qa r78 ตอนปิดรอบ 2026-12-26 · owner สั่ง 2026-12-27 "ทำ follow-up ต่อ"
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N23 | ปุ่มเลือก option บน PDP เรียงค่าแบบ string (เช่น 500/1000/2000 แสดงเป็น 1000, 2000, 500) — พฤติกรรมเดิม; ตรวจว่ามาจาก starter หรือของเรา แล้วเสนอการเรียง (ตาม `rank`/ลำดับ variant ของ Medusa หรือเลข) ให้ owner ตัดสินก่อนแก้ | qa #1166 | — | ☐ |
+| SFUI-N23 | ปุ่มเลือก option บน PDP เรียงค่าแบบ string (เช่น 500/1000/2000 แสดงเป็น 1000, 2000, 500) — พฤติกรรมเดิม; ตรวจว่ามาจาก starter หรือของเรา แล้วเสนอการเรียง (ตาม `rank`/ลำดับ variant ของ Medusa หรือเลข) ให้ owner ตัดสินก่อนแก้ | qa #1166 | — | ☑ |
+| SFUI-N24 | ปุ่มค่า option บน PDP ที่เป็นอักษรไทยล้วนยาวเท่ากัน (เช่น "แดง" ฿111 กับ "ฟ้า" ฿222) ได้ id ของ radio ซ้ำกัน → กด "ฟ้า" แล้วได้ราคาและ `v_id` ของ "แดง" (บั๊กเดิมก่อน r79) | qa #1169 (D2) | SFUI-N23 | ☑ |
+
+### กฎ (follow-up หลัง r78 — spec 09)
+136. (SFUI-N23 — owner 2026-12-27 "ตามที่แอดมินตั้ง แล้วตามตัวเลข") ลำดับค่าของ product option บนหน้าร้าน:
+     (a) ที่มา: `OptionSelect` (`product-actions/option-select.tsx` — มาจาก starter) แค่ `option.values.map` → ลำดับตามที่ store API คืน ซึ่ง Medusa ไม่เรียงให้
+         (Postgres ไม่การันตี — qa #1166 เห็น 1000, 2000, 500)
+     (b) (review #1169 ทาง ก — ตามถ้อยคำ owner) เรียงด้วย helper `sortOptionValues` (`src/lib/util/option-value-order.ts`): ค่าที่มี `rank` ของ product option value
+         เรียงตาม rank ก่อน (Medusa ≥ 2.16 — admin ลากเรียงที่ Settings > Product Options; rank 0 นับเป็น rank) → ค่าที่ไม่มี rank (null/undefined) อยู่หลังค่าที่มี rank:
+         ถ้าค่าที่ไม่มี rank **ขึ้นต้นด้วยตัวเลขทุกค่า** (เลขอารบิกหรือเลขไทย เช่น 500/1000/2000, "2 ชิ้น"/"10 ชิ้น") → natural (`Intl.Collator("th", { numeric: true })` — 500 < 1000 < 2000);
+         ไม่ใช่ทุกค่า (เช่น S/M/L ของสินค้า seed, ข้อความไทย, ตัวเลขผสมข้อความ) → คงลำดับที่ API คืน **ไม่เรียงตามตัวอักษร** (owner ไม่ได้ตัดสินให้เรียงข้อความ);
+         rank เท่ากัน → คงลำดับที่ API คืน (sort แบบ stable); คืน array ใหม่ (ไม่ mutate prop)
+     (c) ใช้ที่ `OptionSelect` (PDP desktop + mobile และฟอร์มซื้อกลุ่ม `/g/` — component เดียวกัน) เท่านั้น · ไม่แตะ `OptionsPicker` (ถูกซ่อนด้วย `hideOptionsPicker`
+         ทุกจุดที่ใช้ — qa #1169 D1) · ตัวกรองที่เห็นจริงบน `/store` คือ facet ของ `store-refinements/option-refinements.tsx` (search index `sortBy: ["name:asc"]`)
+         ยังเรียงตามชื่อ — แยกเป็น follow-up
+     (d) `rank` มากับ field เริ่มต้น `*options.values` ของ `GET /store/products` และ `fields=*values` ของ `GET /store/product-options` — ไม่ต้องเพิ่ม fields
+137. (SFUI-N24 — qa #1169 D2) id ของ radio ในปุ่มค่า option (`OptionSelect`) ต้องไม่ซ้ำกันแน่นอน:
+     (a) ต้นเหตุ: id เดิมสร้างจาก `` `${name}-${value}` `` แล้วแทนอักขระที่ไม่ใช่ `A-Za-z0-9_-` ด้วย "-" → ค่าที่เป็นอักษรไทยล้วนและยาวเท่ากัน ("แดง"/"ฟ้า" = 3 อักขระ)
+         ได้ id เดียวกัน (`options-<option id>-----`); ปุ่มเป็น native `<input type="radio">` + `<label htmlFor>` (ไม่ใช่ Radix) และ browser ผูก `htmlFor` กับ element
+         แรกที่มี id นั้น → label ทุกปุ่มชี้ radio ตัวแรก กด "ฟ้า" แล้ว `onChange` ของ "แดง" ทำงาน (ราคา/`v_id`/ตะกร้าได้แดง)
+     (b) id = `useId()` ของ `OptionSelect` ชุดนั้น + ลำดับปุ่ม (แนวเดียวกับ id ของฟอร์มอื่นในหน้าร้าน) → ไม่ซ้ำทั้งในชุดและข้ามชุด (PDP desktop + แถบมือถือ
+         render พร้อมกัน, ฟอร์มซื้อกลุ่ม `/g/`) และไม่ขึ้นกับข้อความของค่า · `name`/`value` ของ radio, testid `option-button`/`product-options`/
+         `group-options` คงเดิม · ในหน้าร้านไม่มีจุดอื่นที่สร้าง id จากข้อความด้วย regex แบบเดียวกัน (grep `src/`)
+
+### Acceptance criteria (follow-up หลัง r78 — spec 09, SFUI-N23)
+- ☑ AC-744 (SFUI-N23, กฎ 136b) unit `src/sfui-n23-option-value-order.test.tsx` (describe "sortOptionValues"): ไม่มี rank → 500, 1000, 2000 (และ "1 ชิ้น", "2 ชิ้น", "10 ชิ้น");
+  rank ชนะตัวเลข (rank 0 นับ); rank null/undefined อยู่หลังแล้ว natural; rank เท่ากัน → คงลำดับ input; ไม่ mutate array เดิม, รับ null/undefined (ล้มบน stub ที่ไม่เรียง) ·
+  ข้อความ (review #1169): S/M/L/XL ไม่มี rank → คงลำดับ input (ไม่ใช่ L, M, S, XL); ค่าไทย → คงลำดับ input; ตัวเลขผสมข้อความ → คงลำดับ input;
+  rank บางค่า + ที่เหลือเป็นตัวเลข → rank ก่อนแล้ว natural; rank บางค่า + ที่เหลือเป็นข้อความ → rank ก่อนแล้วคงลำดับ input (5 เคสข้อความล้มบน helper เดิมของ PR)
+- ☑ AC-745 (SFUI-N23, กฎ 136c) unit render ของจริงในไฟล์เดียวกัน: `OptionSelect` ปุ่ม `option-button` เรียง 500, 1000, 2000 และตาม rank เมื่อมี (prop เดิมไม่ถูกเรียง;
+  ล้มบน develop — ได้ 1000, 2000, 500); S/M/L ไม่มี rank → S, M, L
+- ☑ AC-746 (SFUI-N23, กฎ 136a–b) e2e ใหม่ `e2e/sfui-n23-option-value-order.spec.ts` ที่ 390 และ 1280: สินค้าของ test ที่ option มีค่า 1000/2000/500 ไม่มี rank → ปุ่มใน
+  `product-options` เรียง 500, 1000, 2000 (ล้มบน develop — ได้ 1000, 2000, 500)
+- ☑ AC-747 (SFUI-N23, กฎ 136b, d) e2e ไฟล์เดียวกัน: สินค้าอีกตัวตั้ง `ranks` `{ "2000": 0, "1000": 1 }` ผ่าน `POST /admin/product-options/:id` (validator
+  `AdminUpdateProductOption.ranks` — ยืนยันค่าที่บันทึก: 500 = null) ก่อนเปิดหน้าครั้งแรก (PDP cache แคตตาล็อก 60 วิ — ADR-017) → ปุ่มเรียง 2000, 1000, 500
+  (ล้มบน develop) · `afterAll` ลบสินค้าแล้วลบ option ของ test
+
+### Acceptance criteria (follow-up หลัง r78 — spec 09, SFUI-N24)
+- ☑ AC-748 (SFUI-N24, กฎ 137a–b) unit `src/sfui-n24-thai-option-id.test.tsx` render `OptionSelect` ของจริง (native radio + label — ไม่ mock) ค่า "แดง"/"ฟ้า":
+  id ของ radio ไม่ซ้ำ, `label.control` ของแต่ละปุ่มคือ radio ของค่านั้น และคลิก label "ฟ้า" → `updateOption("opt_color", "ฟ้า")` (ล้มก่อนแก้ — id `options-opt_color-----` ซ้ำ)
+- ☑ AC-749 (SFUI-N24, กฎ 137b) unit ไฟล์เดียวกัน: `OptionSelect` สองชุดที่ `name` เดียวกันในหน้าเดียว (เช่น PDP + แถบมือถือ) → id ทั้ง 4 ไม่ซ้ำ และ label แต่ละตัวชี้ radio
+  ในปุ่มเดียวกัน (ล้มก่อนแก้ — id `x----` ซ้ำ 4 ตัว)
+- ☑ AC-750 (SFUI-N24, กฎ 137a) e2e ใหม่ `e2e/sfui-n24-thai-option-id.spec.ts` ที่ 390 และ 1280: สินค้าของ test option "สี" ค่า แดง (฿111) / ฟ้า (฿222) → กด ฟ้า → แดง → ฟ้า
+  แต่ละครั้ง `v_id` ใน URL = variant ของสีนั้น, `product-price` `data-value` = ราคาของสีนั้น และปุ่มนั้นถูกเลือก (ล้มก่อนแก้ — กดฟ้าได้ `v_id` ของแดง) ·
+  `afterAll` ลบสินค้าแล้วลบ option ของ test

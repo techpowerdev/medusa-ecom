@@ -1,0 +1,63 @@
+SFUI-N24 — id ของ radio ในปุ่มค่า option ไม่ซ้ำ (ค่าไทยยาวเท่ากัน) (spec 09 กฎ 137, AC-748–750)
+รันในเครื่อง 2026-12-27 บน worktree feat/SFUI-N24-thai-option-id (stack บน feat/SFUI-N23-option-value-order 5ee1083f)
+stack: backend medusa develop :9263 (DB ของ task, seed), storefront next build + next start :8263
+
+== Red (ก่อนแก้) ==
+unit src/sfui-n24-thai-option-id.test.tsx บน option-select.tsx เดิม: 2 failed (2)
+  AssertionError: id ไม่ซ้ำ: options-opt_color-----, options-opt_color-----: expected 1 to be 2 // Object.is equality
+  AssertionError: id ไม่ซ้ำ: x----, x----, x----, x----: expected 1 to be 4 // Object.is equality
+e2e e2e/sfui-n24-thai-option-id.spec.ts บน production build ก่อนแก้ (กดฟ้า):
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /[?&]v_id=variant_<id>(&|$)/
+    Received string:  "http://localhost:8263/th/products/sfuin24-thai-1798308883900?v_id=variant_<id>"
+  (Expected = v_id ของฟ้า, Received = v_id ของแดง) — 1 failed, อีก test ไม่รัน (serial)
+
+== Green: unit (vitest) ==
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+
+unit ทั้งชุด storefront: Test Files 275 passed (275), Tests 3780 passed (3780)
+test:e2e:unit: 443 passed (7.6s)
+lint: 0 errors (warning เดิม ไม่มีในไฟล์ที่แตะ) · typecheck: ผ่าน · storefront build: ผ่าน
+
+== Green: e2e (chromium, production build) ==
+  [1/2] [chromium] › e2e/sfui-n24-thai-option-id.spec.ts:68:7 › AC-750 ค่าไทยยาวเท่ากัน: กดฟ้า → ราคาและ v_id ของฟ้า แล้วกดแดงกลับได้แดง (390)
+  [2/2] [chromium] › e2e/sfui-n24-thai-option-id.spec.ts:68:7 › AC-750 ค่าไทยยาวเท่ากัน: กดฟ้า → ราคาและ v_id ของฟ้า แล้วกดแดงกลับได้แดง (1280)
+  (รันซ้ำหลังเปลี่ยนชื่อ test เป็น AC-750: 2 passed; ชุด 34 ไฟล์รันก่อนเปลี่ยนชื่อ)
+ไฟล์ที่อ้าง PDP/option-button/product-options/group-options (34 ไฟล์ รวมไฟล์ใหม่):
+  e2e/affiliate-last-click.spec.ts
+  e2e/core-108-pagination-chip.spec.ts
+  e2e/core-19a-nav-cart-search.spec.ts
+  e2e/core-24-pdp-quantity.spec.ts
+  e2e/core-25-pdp-option-reset.spec.ts
+  e2e/core-32-shipping-profile-filter.spec.ts
+  e2e/core-4e-checkout-polish.spec.ts
+  e2e/core-87-facet-heading.spec.ts
+  e2e/core-93-label-chip.spec.ts
+  e2e/core-store.spec.ts
+  e2e/ev-30-confirm-shipping-address.spec.ts
+  e2e/ev-n4-partner-block-variant.spec.ts
+  e2e/group-buy-join.spec.ts
+  e2e/group-buy-ui-polish.spec.ts
+  e2e/pay-27-promptpay-amount-changed.spec.ts
+  e2e/sfui-12c-feature-forms.spec.ts
+  e2e/sfui-16-select.spec.ts
+  e2e/sfui-18-thai-address.spec.ts
+  e2e/sfui-19-button-size.spec.ts
+  e2e/sfui-19d-refinements.spec.ts
+  e2e/sfui-21c-choice-card.spec.ts
+  e2e/sfui-24b-manual-findings.spec.ts
+  e2e/sfui-25a-manual-findings.spec.ts
+  e2e/sfui-26l-group-join-layout.spec.ts
+  e2e/sfui-27-focus-under-header.spec.ts
+  e2e/sfui-3b-sheet.spec.ts
+  e2e/sfui-4-store.spec.ts
+  e2e/sfui-8-floating-label.spec.ts
+  e2e/sfui-9b-font.spec.ts
+  e2e/sfui-n21-pdp-variant-gallery.spec.ts
+  e2e/sfui-n23-option-value-order.spec.ts
+  e2e/sfui-n24-thai-option-id.spec.ts
+  e2e/thai-ui-checkout.spec.ts
+  e2e/thai-ui-pages.spec.ts
+ผลรวม: 99 passed, 13 skipped (ต้องใช้ Stripe key จริง — pay-27 8, sfui-21c-choice-card 2, sfui-19-button-size ส่วนที่ใช้ Stripe — รอ CI), 0 failed, 0 flaky
