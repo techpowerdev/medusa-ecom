@@ -271,6 +271,23 @@ medusaIntegrationTestRunner({
       }
     })
 
+    // SFUI-N26 AC-754 (spec 09 กฎ 138c): ค่า "ขนาด" ของสินค้าตัวอย่างมี rank ตามลำดับไซซ์ — หน้าร้านเรียงตาม rank (กฎ 136b)
+    // เดิมไม่มี rank → ค่าข้อความคงลำดับที่ API คืน (qa #1170 เห็น L, M, S)
+    it("AC-754 ranks the size values of the sample products in size order", async () => {
+      const { data } = await query().graph({
+        entity: "product",
+        fields: ["handle", "options.title", "options.values.value", "options.values.rank"],
+        filters: { handle: ["t-shirt", "sweatshirt"] },
+      })
+      const ranks = Object.fromEntries(
+        data.map((p) => [
+          p.handle,
+          Object.fromEntries((p.options?.[0]?.values ?? []).map((v) => [v?.value, v?.rank])),
+        ])
+      )
+      expect(ranks).toEqual({ "t-shirt": { S: 0, M: 1, L: 2 }, sweatshirt: { M: 0, L: 1 } })
+    })
+
     // CORE-10 AC-30 (spec 01 กฎข้อ 17): รันซ้ำบน DB ที่ seed ครบแล้วไม่สร้างอะไรเพิ่ม
     it("AC-30 is idempotent: running seed again does not change resource counts", async () => {
       const count = async (entity: string, filters?: Record<string, unknown>) =>

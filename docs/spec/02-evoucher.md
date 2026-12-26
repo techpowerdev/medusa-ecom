@@ -828,9 +828,9 @@ regression: grep `product-row`, `cart-shipping`, `checkout-button`, `step=delive
   (`evoucher_partner`/`evoucher_pool` ที่ชื่อมี tag ของ run ถูกลบทั้งหมด — ก่อนแก้ค้าง 2 partner + 2 pool ต่อ run); e2e เดิมที่อ้าง `evoucher-partner-block` ผ่าน:
   `ev-7e-vouchers-partner`, `evoucher-storefront`
 
-## Follow-up หลัง r79 — spec 02 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+## Follow-up หลัง r79 — spec 02 (r80 — ปิดแล้ว 2026-12-27)
 ที่มา: notes ของ review/qa r79 ตอนปิดรอบ 2026-12-27 · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| EV-N6 | hygiene e2e `ev-7e-vouchers-partner.spec.ts` ทิ้ง partner/pool ค้างใน DB แบบเดียวกับ EV-N5 → ลบใน `afterAll` ตามลำดับ pool → partner → สินค้า (กฎ 48) | builder/review #1168 | — | ☐ |
+| EV-N6 | hygiene e2e `ev-7e-vouchers-partner.spec.ts` ทิ้ง partner/pool ค้างใน DB แบบเดียวกับ EV-N5 → ลบใน `afterAll` ตามลำดับ pool → partner → สินค้า (กฎ 48) | builder/review #1168 | — | ✕ ใน PR ปิดรอบ r80 (ปิดโดยไม่แก้ — session หลักตัดสิน 2026-12-27: ev-7e ส่งรหัสให้ลูกค้าครบแล้ว กฎ 36a ห้ามลบ pool ที่มีรหัสส่งแล้ว จึงลบผ่าน admin API ไม่ได้; ลบตรงใน DB ข้ามกฎธุรกิจ — DB ของ CI สร้างใหม่ทุก run ข้อมูลที่ค้างไม่กระทบ) |

@@ -10,6 +10,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { sortOptionValues } from "@lib/util/option-value-order"
 
 import { OPTION_VALUES_ATTRIBUTE } from "./attributes"
 
@@ -64,7 +65,15 @@ export function groupItems(
     })
   }
 
-  return Array.from(groups.values())
+  // SFUI-N25 (spec 09 กฎ 139 — owner 2026-12-27 "เรียงตัวเลขอย่างเดียว"): ต่อกลุ่ม ค่าที่ขึ้นต้นด้วยตัวเลขทุกค่า → เรียงเลข
+  // (500 < 1000 < 2000) ไม่งั้นคงลำดับฐาน name:asc — กฎ 136b ส่วนที่ไม่มี rank (facet ของ index ไม่มี rank)
+  return Array.from(groups.values()).map((group) => ({
+    ...group,
+    // helper อ่านข้อความจาก `value` — ส่งชื่อค่า (label) ไปเรียง แล้วคืน item เดิม (value ของ facet = "<option>:<ค่า>")
+    values: sortOptionValues(
+      group.values.map((item) => ({ value: item.label, item }))
+    ).map(({ item }) => item),
+  }))
 }
 
 const OptionRefinements = () => {

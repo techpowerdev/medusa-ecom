@@ -1,0 +1,46 @@
+SFUI-N25 — ผล test (spec 09 กฎ 139, AC-756–758) — 2026-12-27, local stack (backend :9264 + storefront prod build :8264, DB r80n25)
+
+== RED: unit บน develop (ก่อนแก้ option-refinements.tsx) — 4 ล้ม (เคสตัวเลข), 2 ผ่าน (ข้อความ/ผสม คงลำดับฐาน)
+     × 1000, 2000, 500 → 500, 1000, 2000 7ms
+     × ค่าตัวเลขตามด้วยหน่วย (10 ชิ้น, 2 ชิ้น) → 2 ชิ้น, 10 ชิ้น 2ms
+     × หลายกลุ่มเรียงแยกกัน และลำดับกลุ่มคงเดิม 1ms
+     × count / isRefined / value ติดไปกับค่าของตัวเองหลังเรียง 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed (6)
+
+== RED: e2e บน build ของ develop — ได้ 1000, 2000, 500
+    - Expected  - 3
+    + Received  + 3
+
+      Array [
+    -   /^500\s*\(1\)$/,
+    -   /^1000\s*\(1\)$/,
+    -   /^2000\s*\(1\)$/,
+    +   "1000(1)",
+    +   "2000(1)",
+    +   "500(1)",
+      ]
+    Error: expect(locator).toHaveText(expected) failed
+    test-results/sfui-n25-store-facet-order-a9f48-0-2000-และ-ขนาด-คง-L-S-390--chromium/test-failed-1.png
+  1 failed
+  1 did not run
+
+== GREEN: unit ทั้งชุด storefront (vitest)
+ Test Files  276 passed (276)
+      Tests  3786 passed (3786)
+
+== GREEN: e2e/sfui-n25-store-facet-order.spec.ts (390 + 1280) --repeat-each=3 แล้วรันซ้ำอีกรอบ
+  6 passed (4.8s)
+  2 passed (1.9s)
+
+== e2e ทุก spec ที่อ้างหน้า /store หรือ testid ของ option-refinements/store-refinements (35 ไฟล์, workers=2)
+  7 failed
+  3 skipped
+  91 passed (6.2m)
+ล้ม 7 ตัว เฉพาะ e2e/line-6a-login.spec.ts — ต้องใช้ LINE provider + LIFF stub แบบ CI (stack ในเครื่องไม่ได้ตั้ง LINE_*) ไม่เกี่ยวกับไฟล์ที่แก้
+
+== e2e:unit
+  443 passed (6.9s)
+
+== lint / typecheck: exit 0 (lint มี warning เดิม 0 error)
