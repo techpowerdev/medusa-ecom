@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { ActiveFlashSales, CardFlashState } from "@lib/util/flash-sale"
 
 // FS-N3 (spec 03 กฎข้อ 55 a–d, AC-590): การ์ดรู้ว่า "ข้อมูลแฟลชพร้อม" หรือไม่ — ฝั่ง server (`getCardFlashPrices`) และฝั่ง client
-// (`CardFlashPricesProvider` → `useCardFlashReady()`) + helper `flashPriceAbsent` ที่ใช้ตัดสิน "ไม่มีราคาแฟลชให้ซื้อ" ที่เดียว (สิทธิ์หมด = ไม่มีราคา)
+// (`CardFlashPricesProvider` → `useCardFlashState().ready` — FS-N9 กฎ 61 ลบ `useCardFlashReady()`) + helper `flashPriceAbsent` ที่ใช้ตัดสิน "ไม่มีราคาแฟลชให้ซื้อ" ที่เดียว (สิทธิ์หมด = ไม่มีราคา)
 type Cards = { data: ActiveFlashSales | null; complete: boolean }
 type Deferred = {
   args: unknown[]
@@ -161,7 +161,7 @@ describe("(2) getCardFlashPrices (กฎ 55c)", () => {
   })
 })
 
-describe("(3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d)", () => {
+describe("(3) CardFlashPricesProvider → useCardFlashState().ready (กฎ 55d, FS-N9 กฎ 61)", () => {
   let container: HTMLDivElement
   let root: Root
   const unhandled: unknown[] = []
@@ -183,11 +183,11 @@ describe("(3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d)", () 
   })
 
   const show = async (variantIdsByProduct: Record<string, string[]>) => {
-    const { CardFlashPricesProvider, useCardFlashPrice, useCardFlashReady } = await import(
+    const { CardFlashPricesProvider, useCardFlashPrice, useCardFlashState } = await import(
       "@modules/products/components/flash-sale"
     )
     const Consumer = () => {
-      const ready = useCardFlashReady()
+      const { ready } = useCardFlashState()
       const price = useCardFlashPrice("prod_a")
       return createElement(
         "span",
@@ -248,6 +248,14 @@ describe("(3) CardFlashPricesProvider → useCardFlashReady() (กฎ 55d)", () 
     await show({ prod_a: ["var_a"], prod_c: ["var_c"] })
     expect(cardCalls).toHaveLength(2)
     expect(probe()).toBe("false|-")
+  })
+
+  it("FS-N9 (กฎ 61): ไม่มี export useCardFlashReady (ไม่คง alias) และไม่มี Provider → useCardFlashState().ready = false", async () => {
+    const mod = await import("@modules/products/components/flash-sale")
+    expect("useCardFlashReady" in mod).toBe(false)
+    const Bare = () => createElement("span", { "data-testid": "probe" }, String(mod.useCardFlashState().ready))
+    await act(async () => root.render(<Bare />))
+    expect(probe()).toBe("false")
   })
 })
 

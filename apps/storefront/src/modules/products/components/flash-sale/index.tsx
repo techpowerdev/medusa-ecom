@@ -183,14 +183,12 @@ export function useCardFlashSale(campaignId: string): FlashSaleData | undefined 
   return useContext(CardFlashPricesContext).sales[campaignId]
 }
 
-/** GB-N25: สถานะทั้งก้อนของ `CardFlashPricesProvider` ที่ใกล้ที่สุด (ส่วนแคมเปญหน้าแรกนับการ์ดกลุ่มที่แสดงเพื่อตั้ง "i จาก N") */
+/**
+ * GB-N25: สถานะทั้งก้อนของ `CardFlashPricesProvider` ที่ใกล้ที่สุด (ส่วนแคมเปญหน้าแรกนับการ์ดกลุ่มที่แสดงเพื่อตั้ง "i จาก N")
+ * — ข้อมูลพร้อมหรือยังอ่านจาก `.ready` (FS-N3 กฎข้อ 55d; ไม่มี Provider → false — FS-N9 กฎข้อ 61)
+ */
 export function useCardFlashState(): CardFlashState {
   return useContext(CardFlashPricesContext)
-}
-
-/** FS-N3 (กฎข้อ 55d): ข้อมูล flash ของ `CardFlashPricesProvider` ที่ใกล้ที่สุดพร้อมหรือยัง — ไม่มี Provider → false */
-export function useCardFlashReady(): boolean {
-  return useContext(CardFlashPricesContext).ready
 }
 
 /** FS-14: ราคา flash ของการ์ดจาก `CardFlashPricesProvider`; ไม่มีราคา flash → `fallback` (ราคาปกติ) */

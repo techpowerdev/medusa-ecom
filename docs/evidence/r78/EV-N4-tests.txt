@@ -1,0 +1,24 @@
+# EV-N4 — e2e เปลี่ยนตัวเลือกบน PDP e-voucher แล้ว partner block เปลี่ยนตาม variant (spec 02 กฎ 47, AC-738)
+branch feat/EV-N4-partner-block-variant-e2e จาก origin/develop 3b7dbeab · Node 22 · 2026-12-26 · prod build (next build + next start ของโค้ด PDP เท่ากับ develop) + medusa develop ในเครื่อง
+
+## ผล: ไม่พบบั๊ก — SelectedVariantPartnerBlock (useSearchParams) ตาม v_id ที่ PDP เขียนด้วย history.replaceState (FS-N7) ได้
+
+## e2e (chromium, --workers=1)
+  ✓  1 [chromium] › e2e/ev-7e-vouchers-partner.spec.ts:30:5 › AC-43: vouchers แบ่งหน้า 20 + support_contact, ลิงก์ javascript: ไม่ถูก render, PDP บล็อกเดียวระหว่างโหลด (1.9s)
+  ✓  2 [chromium] › e2e/ev-n4-partner-block-variant.spec.ts:100:7 › AC-738 เปลี่ยนตัวเลือกบน PDP e-voucher → v_id และ partner block เปลี่ยนตาม variant (390) (464ms)
+  ✓  3 [chromium] › e2e/ev-n4-partner-block-variant.spec.ts:100:7 › AC-738 เปลี่ยนตัวเลือกบน PDP e-voucher → v_id และ partner block เปลี่ยนตาม variant (1280) (452ms)
+  ✓  4 [chromium] › e2e/evoucher-storefront.spec.ts:16:5 › AC-36: PDP ของ voucher มี evoucher-partner-block ภาษาไทย ส่วนสินค้าปกติไม่มี (3.0s)
+  ✓  5 [chromium] › e2e/evoucher-storefront.spec.ts:40:5 › AC-6 + AC-36: บัตรกำนัลของฉันแสดงเฉพาะ code ของตนเอง พร้อมปุ่มคัดลอก (1.8s)
+  5 passed (8.5s)
+
+## mutation ในเครื่อง (ไฟล์ชั่วคราว ไม่ commit) — พิสูจน์ว่า e2e จับบั๊กแบบที่ review #1154 กังวลได้
+หลัง hydrate ถอด patch ของ Next บน history.replaceState (window.history.replaceState = History.prototype.replaceState) → URL เปลี่ยนแต่ useSearchParams ไม่รู้:
+    Error: expect(locator).toHaveText(expected) failed — evoucher-partner-name
+    Expected: "Partner 500 evn4-…"  Received: "Partner 1000 evn4-…"  (บล็อกค้างของ variant ตั้งต้น)
+    1 failed
+(ก่อนหน้านั้นลองถอด patch ตอน load event — Next patch ทีหลังจึงไม่มีผล ผ่าน 2/2 — ไม่นับ)
+
+## ชุดเต็ม
+- pnpm --filter storefront test:e2e:unit: 443 passed (7.4s)
+- pnpm --filter storefront lint: ผ่าน · typecheck: ผ่าน
+- ไม่มีโค้ดใน src เปลี่ยน → ไม่รัน test:unit ซ้ำ (ชุดเต็มรันใน FS-N9/GB-N41 แล้ว)

@@ -2502,13 +2502,12 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 - ☑ AC-734 (SFUI-N21, กฎ 135h) e2e ใหม่ `e2e/sfui-n21-pdp-variant-gallery.spec.ts` ที่ 390 และ 1280: สินค้า 2 สี 3 รูป (variant images) → เลือกแดง → `v_id` ของแดง และ gallery = รูปที่ 1;
   เปลี่ยนเป็นน้ำเงิน → รูปที่ 2–3; กลับเป็นแดง → รูปที่ 1
 
-## Follow-up หลัง r77 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+## Follow-up หลัง r77 — spec 09 (r78 — ปิดแล้ว 2026-12-26)
 ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N22 | ทดสอบ `line-link-success` หลังยกเลิกเชื่อม LINE (กฎ 135a — `Alert` ของ shadcn มี `role="alert"` + ถูก focus) กับ screen reader จริง (VoiceOver macOS/iOS + NVDA) ทั้ง customer และ affiliate: อ่านซ้ำ 2 รอบหรือไม่ → ถ้าซ้ำ เสนอทาง (เช่นถอด `role="alert"` เมื่อ focus เอง) ให้ owner ตัดสินก่อนแก้ | review #1161 | — | ☐ |
-
+| SFUI-N22 | ทดสอบ `line-link-success` หลังยกเลิกเชื่อม LINE (กฎ 135a — `Alert` ของ shadcn มี `role="alert"` + ถูก focus) กับ screen reader จริง (VoiceOver macOS/iOS + NVDA) ทั้ง customer และ affiliate: อ่านซ้ำ 2 รอบหรือไม่ → ถ้าซ้ำ เสนอทาง (เช่นถอด `role="alert"` เมื่อ focus เอง) ให้ owner ตัดสินก่อนแก้ | review #1161 | — | ✕ ใน PR ปิดรอบ r78 (ปิดโดยไม่แก้ — owner ตัดสิน "ยอมรับ" 2026-12-26: ไม่ทดสอบกับ screen reader จริง; ผลกระทบสูงสุดคืออ่านข้อความสำเร็จซ้ำเฉพาะผู้ใช้ screen reader ตอนยกเลิกเชื่อม LINE ซึ่งเกิดไม่บ่อย) |
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
   D4 = ก, D5 = ก; ความสูงช่อง 36px ตาม default ของ shadcn; เพิ่มกติกาการจัดวาง (กฎ 37, AC-37) — breakpoint ตาม class มาตรฐานของ Tailwind: คู่ช่องตั้งแต่ `md:` (owner 2026-11-27)
@@ -2517,3 +2516,10 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 - ~~Q5~~ ตัดสินแล้ว (owner 2026-11-27): ทำแบบ stack แบบรอบ 44–45 ได้
 - ~~Q1~~ ตัดสินแล้ว (owner 2026-11-26): **ยอมรับ** browser ขั้นต่ำของ Tailwind v4 (Safari 16.4+, Chrome 111+, Firefox 128+)
 - ~~Q2~~ ตัดสินแล้ว (owner 2026-11-26): **งด release `develop → main`** ระหว่าง SFUI-2 merge จนถึง SFUI-6 merge (ยกเว้น hotfix); ทำงานแบบ stack ได้ (ดูหัวข้อ Tasks)
+
+## Follow-up หลัง r78 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ qa r78 ตอนปิดรอบ 2026-12-26 · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| SFUI-N23 | ปุ่มเลือก option บน PDP เรียงค่าแบบ string (เช่น 500/1000/2000 แสดงเป็น 1000, 2000, 500) — พฤติกรรมเดิม; ตรวจว่ามาจาก starter หรือของเรา แล้วเสนอการเรียง (ตาม `rank`/ลำดับ variant ของ Medusa หรือเลข) ให้ owner ตัดสินก่อนแก้ | qa #1166 | — | ☐ |
