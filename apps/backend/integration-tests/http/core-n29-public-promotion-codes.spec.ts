@@ -1,7 +1,12 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type { IPromotionModuleService, MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"
-import { createApiKeysWorkflow, createProductsWorkflow, createPromotionsWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  createApiKeysWorkflow,
+  createProductsWorkflow,
+  createPromotionsWorkflow,
+  createRegionsWorkflow,
+} from "@medusajs/medusa/core-flows"
 import winston from "winston"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
@@ -158,6 +163,10 @@ medusaIntegrationTestRunner({
         input: { api_keys: [{ title: "core-n29", type: "publishable", created_by: "" }] },
       })
       storeHeaders = { headers: { "x-publishable-api-key": result[0].token } }
+      // ร้านจริงมี region TH/THB เสมอ (seed) — CORE-N41 เทียบสกุลเงินของโค้ดกับ region (กฎข้อ 223b)
+      await createRegionsWorkflow(getContainer()).run({
+        input: { regions: [{ name: "Thailand", currency_code: "thb", countries: ["th"] }] },
+      })
     })
 
     describe("AC-641 — เฉพาะโค้ดที่มีธงและใช้ได้ตอนนี้", () => {
@@ -219,6 +228,30 @@ medusaIntegrationTestRunner({
         const res = await settle(api.get("/store/promotion-codes", storeHeaders))
         expect(res.status).toBe(200)
         expect(res.data.promotion_codes.map((c: { code: string }) => c.code)).toEqual(["PUB10"])
+      })
+
+      // CORE-N41 (กฎข้อ 223, AC-685; Q-CORE-N41 = ข): โค้ดที่ผูกกับ context ของตะกร้าไม่ขึ้นรายการ
+      it("rule region/country/sales channel/currency และสกุลเงินที่ไม่ใช่ของ region → ไม่อยู่ในผล", async () => {
+        const container = getContainer()
+        const fixed = (currency_code: string) => ({
+          application_method: { type: "fixed", target_type: "order", allocation: "across", value: 50, currency_code },
+        })
+        const rule = (attribute: string, value: string) => ({
+          rules: [{ attribute, operator: "in", values: [value] }],
+        })
+        await container.resolve<IPromotionModuleService>(Modules.PROMOTION).createPromotions([
+          promo("PUB10"),
+          promo("REGPUB", rule("region.id", "reg_x")),
+          promo("CTRYPUB", rule("shipping_address.country_code", "th")),
+          promo("SCPUB", rule("sales_channel_id", "sc_x")),
+          promo("CURPUB", rule("currency_code", "thb")),
+          promo("FIXTHB", fixed("thb")),
+          promo("FIXUSD", fixed("usd")),
+        ])
+
+        const res = await settle(api.get("/store/promotion-codes", storeHeaders))
+        expect(res.status).toBe(200)
+        expect(res.data.promotion_codes.map((c: { code: string }) => c.code)).toEqual(["FIXTHB", "PUB10"])
       })
 
       it("ไม่มีโค้ดสาธารณะ → 200 รายการว่าง", async () => {

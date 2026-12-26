@@ -137,6 +137,12 @@ describe("render (กฎ 212a, c, d)", () => {
     expect(textOf(html, "promotion-storefront-public-hint")).toBe(en("storefrontPublic.hint.automatic"))
   })
 
+  it("rule region.id ใน data.rules → Switch disabled + hint context_specific (กฎ 223d)", () => {
+    const { html } = render({ rules: [{ attribute: "region.id", operator: "in", values: [{ value: "reg_1" }] }] })
+    expect(tag(html, "promotion-storefront-public-switch")).toMatch(/\sdisabled=""/)
+    expect(textOf(html, "promotion-storefront-public-hint")).toBe(en("storefrontPublic.hint.context_specific"))
+  })
+
   it("ข้อห้ามแต่เปิดอยู่ → Switch ยังกดปิดได้ (กฎ 211a)", () => {
     const { html } = render({ is_automatic: true, metadata: { storefront_public: true } })
     const sw = tag(html, "promotion-storefront-public-switch")!

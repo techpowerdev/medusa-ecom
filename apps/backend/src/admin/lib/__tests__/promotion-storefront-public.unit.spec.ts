@@ -3,10 +3,14 @@
 // jest ตั้ง instance แยก lng=en ไว้ที่ `src/admin/__tests__/i18n-setup.ts` — test ที่เปลี่ยนภาษาคืนเป็น en ใน afterEach
 import { getI18n } from "react-i18next"
 
-import { PROMO_LINK_CODE as BACKEND_PROMO_LINK_CODE } from "../../../lib/public-promotion"
+import {
+  CONTEXT_RULE_ATTRIBUTES as BACKEND_CONTEXT_RULE_ATTRIBUTES,
+  PROMO_LINK_CODE as BACKEND_PROMO_LINK_CODE,
+} from "../../../lib/public-promotion"
 import { THAI } from "../../__tests__/i18n-check"
 import resources from "../../i18n"
 import {
+  CONTEXT_RULE_ATTRIBUTES,
   PROMO_LINK_CODE,
   STOREFRONT_PUBLIC_HINTS,
   isStorefrontPublic,
@@ -52,11 +56,45 @@ describe("storefrontPublicHint (กฎ 212c)", () => {
     ["buyget", { type: "buyget" }],
     ["group_buy", { code: "GB-abc123" }],
     ["group_buy", { code: "gbt-abc123" }],
+    ["context_specific", { rules: [{ attribute: "region.id" }] }],
+    ["context_specific", { rules: [{ attribute: "shipping_address.country_code" }] }],
+    ["context_specific", { rules: [{ attribute: "sales_channel_id" }] }],
+    ["context_specific", { rules: [{ attribute: "currency_code" }] }],
     ["fixed_shipping", { application_method: { type: "fixed", target_type: "shipping_methods" } }],
     ["code_format", { code: "SAVE 10" }],
     ["code_format", { code: "X".repeat(65) }],
   ])("%s → สวิตช์ disabled", (hint, over) => {
     expect(storefrontPublicHint({ ...base, ...over }, NOW)).toEqual({ hint, blocked: true })
+  })
+
+  // CORE-N41 (กฎข้อ 223d, AC-684): rule context อ่านจาก data.rules ได้ (fields เริ่มต้นของ GET /admin/promotions/:id มี rules.attribute)
+  // สกุลเงินที่ไม่ใช่ของ region ต้องรู้ region → ตรวจที่ backend (กฎ 223c → toast) แบบ customer_specific
+  it("rule อื่น (customer/items) ไม่มี hint ฝั่ง admin; context rule มาก่อน fixed ค่าส่ง", () => {
+    expect(storefrontPublicHint({ ...base, rules: [{ attribute: "customer.groups.id" }] }, NOW)).toBeNull()
+    expect(storefrontPublicHint({ ...base, rules: [{ attribute: "items.product.id" }] }, NOW)).toBeNull()
+    expect(
+      storefrontPublicHint(
+        {
+          ...base,
+          rules: [{ attribute: "region.id" }],
+          application_method: { type: "fixed", target_type: "shipping_methods" },
+        },
+        NOW
+      )
+    ).toEqual({ hint: "context_specific", blocked: true })
+  })
+
+  it("CONTEXT_RULE_ATTRIBUTES ของ admin ตรงกับของ backend (กฎ 223a)", () => {
+    expect([...CONTEXT_RULE_ATTRIBUTES]).toEqual([...BACKEND_CONTEXT_RULE_ATTRIBUTES])
+  })
+
+  it("hint context_specific (กฎข้อ 223d): en/th ตรงตัว", () => {
+    expect(at("en", "storefrontPublic.hint.context_specific")).toBe(
+      "Codes limited to a region, country, sales channel or currency cannot be shown in the code list."
+    )
+    expect(at("th", "storefrontPublic.hint.context_specific")).toBe(
+      "โค้ดที่จำกัดภูมิภาค ประเทศ ช่องทางการขาย หรือสกุลเงิน แสดงในรายการโค้ดไม่ได้"
+    )
   })
 
   it("เหตุผลแรกตามลำดับของกฎ 209 (automatic มาก่อน code ผิดรูปแบบ)", () => {

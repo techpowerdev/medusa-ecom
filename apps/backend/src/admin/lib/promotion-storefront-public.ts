@@ -6,11 +6,23 @@ import { t } from "../i18n/t"
  */
 export const PROMO_LINK_CODE = /^[A-Za-z0-9_-]{1,64}$/
 
-/** เหตุผลของ hint (กฎข้อ 212c, 224): ห้าตัวแรกปิดสวิตช์ ตามลำดับของกฎ 209; `inactive`/`not_started`/`expired` บอกอย่างเดียว */
+/**
+ * rule ระดับ promotion ที่ผูกกับ context ของตะกร้า (spec 01 กฎข้อ 223a) — สำเนาของ `CONTEXT_RULE_ATTRIBUTES` ใน `src/lib/public-promotion.ts`
+ * (เหตุผลเดียวกับ PROMO_LINK_CODE) — unit ตรวจว่าตรงกัน
+ */
+export const CONTEXT_RULE_ATTRIBUTES = [
+  "region.id",
+  "shipping_address.country_code",
+  "sales_channel_id",
+  "currency_code",
+] as const
+
+/** เหตุผลของ hint (กฎข้อ 212c, 223d, 224): หกตัวแรกปิดสวิตช์ ตามลำดับของกฎ 209; `inactive`/`not_started`/`expired` บอกอย่างเดียว */
 export const STOREFRONT_PUBLIC_HINTS = [
   "automatic",
   "buyget",
   "group_buy",
+  "context_specific",
   "fixed_shipping",
   "code_format",
   "inactive",
@@ -25,18 +37,21 @@ type PromotionLike = {
   status?: string | null
   is_automatic?: boolean | null
   metadata?: Record<string, unknown> | null
+  rules?: { attribute?: string | null }[] | null
   application_method?: { type?: string | null; target_type?: string | null } | null
   campaign?: { starts_at?: string | Date | null; ends_at?: string | Date | null } | null
 }
 
 const GROUP_BUY_CODE = /^GBT?-/i
+const CONTEXT_RULES = new Set<string>(CONTEXT_RULE_ATTRIBUTES)
 
 /** กฎข้อ 212a: สถานะสวิตช์ = boolean `true` เท่านั้น (แบบกฎ 209a) */
 export const isStorefrontPublic = (promotion: PromotionLike | undefined) =>
   promotion?.metadata?.storefront_public === true
 
 /**
- * กฎข้อ 212c: ตรวจจาก `data` ของ widget เท่านั้น (ไม่มี request เพิ่ม) — rule ลูกค้า/affiliate ตรวจที่ backend (กฎ 211b → toast)
+ * กฎข้อ 212c: ตรวจจาก `data` ของ widget เท่านั้น (ไม่มี request เพิ่ม) — rule ลูกค้า/affiliate/สกุลเงินที่ไม่ใช่ของ region ตรวจที่ backend
+ * (กฎ 211b, 223c → toast); rule context (กฎ 223d) อ่านจาก `data.rules` (fields เริ่มต้นของ GET /admin/promotions/:id มี `rules.attribute`)
  * `blocked` = สวิตช์ disabled; `null` = ไม่มี hint
  */
 export const storefrontPublicHint = (
@@ -52,7 +67,9 @@ export const storefrontPublicHint = (
         ? "buyget"
         : GROUP_BUY_CODE.test(code)
           ? "group_buy"
-          : method?.type === "fixed" && method.target_type === "shipping_methods"
+          : (promotion.rules ?? []).some((r) => CONTEXT_RULES.has(r.attribute ?? ""))
+            ? "context_specific"
+            : method?.type === "fixed" && method.target_type === "shipping_methods"
             ? "fixed_shipping"
             : !PROMO_LINK_CODE.test(code)
               ? "code_format"

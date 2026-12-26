@@ -21,6 +21,8 @@ export const STOREFRONT_PUBLIC_MESSAGES: Record<PublicPromotionIneligibility, st
   group_buy: "โค้ดซื้อแบบกลุ่มแสดงต่อสาธารณะไม่ได้ / Group-buy codes cannot be shown publicly",
   customer_specific:
     "โค้ดที่จำกัดลูกค้า/กลุ่มลูกค้าแสดงต่อสาธารณะไม่ได้ / Codes limited to customers or customer groups cannot be shown publicly",
+  context_specific:
+    "โค้ดที่จำกัดภูมิภาค/ประเทศ/ช่องทางการขาย/สกุลเงิน แสดงต่อสาธารณะไม่ได้ / Codes limited to a region, country, sales channel or currency cannot be shown publicly",
   affiliate:
     "โค้ดนี้ตรงกับรหัส affiliate แสดงต่อสาธารณะไม่ได้ / This code matches an affiliate code and cannot be shown publicly",
   fixed_shipping:
@@ -35,7 +37,7 @@ type PromotionBody = {
   is_automatic?: boolean
   metadata?: Record<string, unknown> | null
   rules?: { attribute?: string }[]
-  application_method?: { type?: string; target_type?: string }
+  application_method?: { type?: string; target_type?: string; currency_code?: string | null }
 }
 
 // ค่าผลของธง: body ก่อน ค่าเดิมรอง (Promotion module merge metadata — body ที่ไม่มี key คงค่าเดิม; null ล้างทั้งก้อน)
@@ -67,20 +69,28 @@ export async function guardStorefrontPublic(req: MedusaRequest, _res: MedusaResp
     application_method: {
       type: body.application_method?.type ?? existing?.application_method?.type,
       target_type: body.application_method?.target_type ?? existing?.application_method?.target_type,
+      currency_code:
+        body.application_method && "currency_code" in body.application_method
+          ? body.application_method.currency_code
+          : existing?.application_method?.currency_code,
     },
   }
   const code = promotion.code ?? ""
-  let affiliateCodes: string[] = []
-  if (code) {
-    const query = req.scope.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
-    const { data } = await query.graph({
-      entity: "affiliate",
-      fields: ["code"],
-      filters: { code: [...new Set([code, code.toLowerCase()])] },
-    })
-    affiliateCodes = (data as { code: string }[]).map((a) => a.code)
-  }
-  const reason = publicPromotionIneligibility(promotion, affiliateCodes)
+  const query = req.scope.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+  // CORE-N41 (กฎข้อ 223c): region เฉพาะเมื่อมี currency_code → ≤ 3 query.graph เพิ่มต่อ request (promotion, affiliate, region)
+  const [affiliateCodes, regionCurrencies] = await Promise.all([
+    code
+      ? query
+          .graph({ entity: "affiliate", fields: ["code"], filters: { code: [...new Set([code, code.toLowerCase()])] } })
+          .then(({ data }) => (data as { code: string }[]).map((a) => a.code))
+      : [],
+    promotion.application_method?.currency_code
+      ? query
+          .graph({ entity: "region", fields: ["currency_code"] })
+          .then(({ data }) => (data as { currency_code: string }[]).map((r) => r.currency_code))
+      : null,
+  ])
+  const reason = publicPromotionIneligibility(promotion, affiliateCodes, regionCurrencies)
   if (reason) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, STOREFRONT_PUBLIC_MESSAGES[reason])
   }

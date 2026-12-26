@@ -104,7 +104,9 @@ describe("GET /store/promotion-codes — queries", () => {
               }),
             ],
           }
-        : { data: [] }
+        : entity === "region"
+          ? { data: [{ currency_code: "thb" }] }
+          : { data: [] }
     )
     const { body } = await call(graph)
     expect(body.promotion_codes).toEqual([
@@ -131,6 +133,48 @@ describe("GET /store/promotion-codes — queries", () => {
         ends_at: null,
       },
     ])
+  })
+
+  // CORE-N41 (กฎข้อ 223, AC-684): rule context ตัดในรอบแรก; สกุลเงินเทียบกับ region (query ที่ 3 เฉพาะเมื่อมี currency_code)
+  it("rule region/country/sales channel/currency และสกุลเงินที่ไม่ใช่ของ region → ไม่แสดง; query ≤ 3", async () => {
+    const fixed = (code: string, currency_code: string) =>
+      row(code, null, { application_method: { ...row("x").application_method, type: "fixed", currency_code } })
+    const rows = [
+      row("PUB"),
+      row("REGION", null, { rules: [{ attribute: "region.id" }] }),
+      row("COUNTRY", null, { rules: [{ attribute: "shipping_address.country_code" }] }),
+      row("CHANNEL", null, { rules: [{ attribute: "sales_channel_id" }] }),
+      row("CURRULE", null, { rules: [{ attribute: "currency_code" }] }),
+      fixed("FIXTHB", "thb"),
+      fixed("FIXUSD", "usd"),
+    ]
+    const graph = jest.fn(async ({ entity }: { entity: string }) =>
+      entity === "promotion"
+        ? { data: rows }
+        : entity === "region"
+          ? { data: [{ currency_code: "thb" }, { currency_code: "thb" }] }
+          : { data: [] }
+    )
+    const { body } = await call(graph)
+    expect(body.promotion_codes.map((c: { code: string }) => c.code)).toEqual(["FIXTHB", "PUB"])
+    expect(graph.mock.calls.map(([a]) => (a as { entity: string }).entity).sort()).toEqual([
+      "affiliate",
+      "promotion",
+      "region",
+    ])
+    // affiliate ไม่ได้ code ที่ตัดด้วย rule context ในรอบแรก
+    const affiliate = graph.mock.calls.find(([a]) => (a as { entity: string }).entity === "affiliate")![0] as unknown as {
+      filters: { code: string[] }
+    }
+    expect(affiliate.filters.code).not.toContain("REGION")
+  })
+
+  it("ไม่มี candidate ที่มี currency_code → ไม่ query region", async () => {
+    const graph = jest.fn(async ({ entity }: { entity: string }) =>
+      entity === "promotion" ? { data: [row("PUB")] } : { data: [] }
+    )
+    await call(graph)
+    expect(graph.mock.calls.map(([a]) => (a as { entity: string }).entity)).not.toContain("region")
   })
 
   it("อ่านน้อยกว่าเพดาน → ไม่ warn", async () => {

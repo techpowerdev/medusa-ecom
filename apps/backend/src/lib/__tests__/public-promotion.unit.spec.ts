@@ -1,4 +1,5 @@
 import {
+  CONTEXT_RULE_ATTRIBUTES,
   isPromotionUsableNow,
   PROMO_LINK_CODE,
   publicPromotionIneligibility,
@@ -59,16 +60,57 @@ describe("publicPromotionIneligibility (กฎข้อ 209)", () => {
       "fixed_shipping",
     ],
   ])("%s", (_name, over, affiliates, expected) => {
-    expect(publicPromotionIneligibility(ok(over), affiliates)).toBe(expected)
+    expect(publicPromotionIneligibility(ok(over), affiliates, ["thb"])).toBe(expected)
   })
 
-  it("rule ที่ไม่ใช่ customer.* และ fixed ที่ไม่ใช่ค่าส่ง แสดงได้", () => {
+  it("rule อื่น (ไม่ใช่ customer.*/context) และ fixed ที่ไม่ใช่ค่าส่ง สกุลเงินของ region แสดงได้", () => {
     expect(
       publicPromotionIneligibility(
-        ok({ rules: [{ attribute: "region.id" }], application_method: { type: "fixed", target_type: "order" } }),
-        ["other"]
+        ok({
+          rules: [{ attribute: "items.product.id" }],
+          application_method: { type: "fixed", target_type: "order", currency_code: "thb" },
+        }),
+        ["other"],
+        ["thb"]
       )
     ).toBeNull()
+  })
+
+  // CORE-N41 (กฎข้อ 223, AC-684; Q-CORE-N41 = ข): โค้ดที่ผูกกับ context ของตะกร้าไม่เป็นโค้ดสาธารณะ
+  it("CONTEXT_RULE_ATTRIBUTES = region/country/sales channel/currency ตามชื่อ attribute ของ Medusa 2.23.1", () => {
+    expect([...CONTEXT_RULE_ATTRIBUTES].sort()).toEqual(
+      ["currency_code", "region.id", "sales_channel_id", "shipping_address.country_code"].sort()
+    )
+  })
+
+  it.each(["region.id", "shipping_address.country_code", "sales_channel_id", "currency_code"])(
+    "(e2) rule %s → context_specific",
+    (attribute) => {
+      expect(publicPromotionIneligibility(ok({ rules: [{ attribute }] }), [], ["thb"])).toBe("context_specific")
+    }
+  )
+
+  it.each<[string, string, string[] | null, string | null]>([
+    ["fixed USD ในร้าน THB", "usd", ["thb"], "context_specific"],
+    ["fixed THB ตัวพิมพ์ใหญ่", "THB", ["thb"], null],
+    ["fixed THB ร้านไม่มี region", "thb", [], "context_specific"],
+    ["regionCurrencies = null (ยังไม่รู้) → ข้ามการเทียบสกุลเงิน", "usd", null, null],
+  ])("(e2) %s", (_name, currency, regions, expected) => {
+    const am = { type: "fixed", target_type: "order", currency_code: currency }
+    expect(publicPromotionIneligibility(ok({ application_method: am }), [], regions)).toBe(expected)
+  })
+
+  it("(e2) percentage ที่ตั้ง currency_code ไม่ใช่ของ region ก็ไม่แสดง (Medusa เทียบ currency ทุกชนิด)", () => {
+    const am = { type: "percentage", target_type: "items", currency_code: "usd" }
+    expect(publicPromotionIneligibility(ok({ application_method: am }), [], ["thb"])).toBe("context_specific")
+  })
+
+  it("ลำดับ: customer_specific → context_specific → affiliate", () => {
+    const both = ok({ code: "aff", rules: [{ attribute: "customer.id" }, { attribute: "region.id" }] })
+    expect(publicPromotionIneligibility(both, ["aff"], ["thb"])).toBe("customer_specific")
+    expect(publicPromotionIneligibility(ok({ code: "aff", rules: [{ attribute: "region.id" }] }), ["aff"], ["thb"])).toBe(
+      "context_specific"
+    )
   })
 
   it("PROMO_LINK_CODE ตรงตามกฎข้อ 209h", () => {

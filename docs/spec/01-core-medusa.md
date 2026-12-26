@@ -5151,7 +5151,7 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
 | CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☐ |
-| CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☐ |
+| CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☑ |
 | CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) | review #1124 | — | ☐ |
 | CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☑ |
 | CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ |
@@ -5180,3 +5180,27 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
   ข้อห้าม + ปิดอยู่ → `disabled` + hint en; ข้อห้ามแต่เปิดอยู่ → กดปิดได้; draft → hint `inactive`; ยังไม่เริ่ม → hint `not_started`; ลิงก์แชร์ URL เต็ม/path/ไม่แสดงระหว่างโหลด/code ผิดรูปแบบไม่แสดง
   + ปุ่ม Copy `aria-label`; ค่าที่ส่งให้ `useMutation` จริง: `mutationFn` → `sdk.admin.promotion.update(id, { metadata: { storefront_public } })`, `onSuccess` → invalidate
   `promotionsQueryKeys.detail(id)` + `lists()` แล้ว `toast.success`, `onError` → `toast.error` ข้อความ backend/`saveFailed` (การคลิกจริง + กันกดซ้ำยังตรวจใน e2e admin AC-644)
+
+### CORE-N41: โค้ดที่ผูกกับ context ของตะกร้าไม่เป็นโค้ดสาธารณะ (กฎ 223, AC-684–686; Q-CORE-N41 = ข owner 2026-12-26, ADR-056 ภาคผนวก)
+223. (CORE-N41: **ภาคผนวกของกฎ 209, 210a, 211b, 212c**) owner สั่งว่า "ไม่ให้โค้ดแบบนี้เป็นโค้ดสาธารณะ" ส่วนการพิมพ์โค้ดเองและลิงก์ `/promo/<code>` ใช้ได้เหมือนเดิม:
+     (a) helper กฎ 209 เพิ่ม (e2) ต่อจาก (e) `customer_specific` เป็นเหตุผล `context_specific` เมื่อ rule ระดับ promotion มี `attribute` อยู่ใน `CONTEXT_RULE_ATTRIBUTES`
+         = `region.id`, `shipping_address.country_code`, `sales_channel_id`, `currency_code` (ชื่อตาม `rule-attributes-map.js` ของ Medusa 2.23.1);
+     (b) หรือ `application_method.currency_code` มีค่าแต่ไม่ตรงกับ `currency_code` ของ region ใดในร้าน (ไม่สนตัวพิมพ์) ใช้กับ**ทุกชนิด**ส่วนลด เพราะ `computeActions` เทียบ currency ทุกชนิดเมื่อมีค่า
+         helper มีพารามิเตอร์ที่ 3 คือ `regionCurrencies: string[] | null` โดย `null` หมายถึงยังไม่รู้และข้ามข้อ (b);
+     (c) route กฎ 210 รอบแรกเรียก helper ด้วย `null` แล้ว query affiliate กับ region (`entity: "region"`, field `currency_code`) **ขนานกัน** โดย query region เฉพาะเมื่อ code ที่เหลือมี `currency_code`
+         เพดานจึงเป็น ≤ 3 query.graph ต่อ request (แก้ "≤ 2" ของกฎ 210a และ Non-functional r76) ส่วน guard กฎ 211 ใช้ค่าผล `application_method.currency_code` (body ก่อน ค่าเดิมรอง)
+         และ query region เฉพาะเมื่อมีค่า (≤ 3 query เพิ่มต่อ request) แล้วตอบ 400 `NOT_ALLOWED` ข้อความ `STOREFRONT_PUBLIC_MESSAGES.context_specific`
+         "โค้ดที่จำกัดภูมิภาค/ประเทศ/ช่องทางการขาย/สกุลเงิน แสดงต่อสาธารณะไม่ได้ / Codes limited to a region, country, sales channel or currency cannot be shown publicly";
+     (d) widget กฎ 212c: ถ้า `data.rules` มี attribute ใน (a) จะได้ hint `context_specific` ที่ปิดการเปิดสวิตช์ (ลำดับต่อจาก `group_buy` และอยู่ก่อน `fixed_shipping`; fields เริ่มต้นของ
+         `GET /admin/promotions/:id` มี `rules.attribute` อยู่แล้ว จึงไม่มี request เพิ่ม) ข้อความ i18n `storefrontPublic.hint.context_specific`
+         `en` "Codes limited to a region, country, sales channel or currency cannot be shown in the code list." · `th` "โค้ดที่จำกัดภูมิภาค ประเทศ ช่องทางการขาย หรือสกุลเงิน แสดงในรายการโค้ดไม่ได้";
+         ส่วนข้อ (b) ต้องรู้ region จึงตรวจที่ backend แล้วแสดงเป็น toast (แบบ `customer_specific`) — admin เก็บสำเนา `CONTEXT_RULE_ATTRIBUTES` ไว้ และ unit ตรวจว่าตรงกับของ backend
+- ☑ AC-684 (CORE-N41, กฎ 223) unit:
+  - `src/lib/__tests__/public-promotion.unit.spec.ts`: rule 4 attribute ได้ `context_specific`; fixed USD ในร้าน THB ได้ `context_specific`; `THB` ตัวใหญ่ได้ `null`; region ว่างได้ `context_specific`; `null` ข้ามการเทียบ; percentage USD ได้ `context_specific`; ลำดับ customer → context → affiliate
+  - `storefront-public.unit.spec.ts`: rule region/sales channel และ fixed USD ได้ 400 (query promotion + affiliate + region); THB ได้ `next()`; currency ใน body มาก่อนค่าเดิม; ไม่มี currency จะไม่ query region; ข้อความครบทุกเหตุผล
+  - `route.unit.spec.ts`: 7 แถว (rule 4 แบบ + fixed THB/USD) ได้ผล `["FIXTHB", "PUB"]` และ query 3 entity; ไม่มี currency จะไม่ query region
+  - widget: lib unit (hint + สำเนา attribute + i18n) และ render จริง (rule `region.id` ทำให้สวิตช์ disabled และขึ้น hint)
+- ☑ AC-685 (CORE-N41, กฎ 223a–c) integration `core-n29-public-promotion-codes.spec.ts` (beforeEach สร้าง region TH/THB แบบ seed): สร้าง `PUB10`, `REGPUB`/`CTRYPUB`/`SCPUB`/`CURPUB` (rule ละแบบ), `FIXTHB`, `FIXUSD`
+  แล้ว `GET /store/promotion-codes` ได้ `["FIXTHB", "PUB10"]`
+- ☑ AC-686 (CORE-N41, กฎ 223c) integration `core-n30-storefront-public-guard.spec.ts` (11): เปิดธงของ promotion ที่มี rule `region.id` และ fixed USD (ร้าน THB) ได้ 400 `context_specific` โดยธงไม่ถูกตั้ง;
+  fixed THB ได้ 200 และธงเป็น `true`; `POST /admin/promotions` พร้อมธง + rule `sales_channel_id` ได้ 400 `context_specific`

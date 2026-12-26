@@ -1,7 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type { IPromotionModuleService } from "@medusajs/framework/types"
-import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
+import { createProductsWorkflow, createRegionsWorkflow } from "@medusajs/medusa/core-flows"
 import { createAdminUser } from "../helpers/admin"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
@@ -170,6 +170,42 @@ medusaIntegrationTestRunner({
         .resolve(ContainerRegistrationKeys.QUERY)
         .graph({ entity: "promotion", fields: ["id"], filters: { code: "NEWN30" } })
       expect(data).toHaveLength(0)
+    })
+
+    // CORE-N41 (กฎข้อ 223c, AC-686): rule context / สกุลเงินที่ไม่ใช่ของ region → 400 context_specific
+    it("(11) rule region/sales channel หรือ fixed USD ในร้าน THB → 400 context_specific; fixed THB → 200", async () => {
+      await createRegionsWorkflow(getContainer()).run({
+        input: { regions: [{ name: "Thailand", currency_code: "thb", countries: ["th"] }] },
+      })
+      const fixed = (currency_code: string) => ({
+        application_method: { type: "fixed", target_type: "order", allocation: "across", value: 50, currency_code },
+      })
+      const region = await createPromotion("REGN41", { rules: [{ attribute: "region.id", operator: "in", values: ["reg_x"] }] })
+      const usd = await createPromotion("USDN41", fixed("usd"))
+      const thb = await createPromotion("THBN41", fixed("thb"))
+
+      expectRejected(await update(region, FLAG_ON), "context_specific")
+      expectRejected(await update(usd, FLAG_ON), "context_specific")
+      expect((await getPromotion(region)).metadata?.storefront_public).toBeUndefined()
+      expect((await update(thb, FLAG_ON)).status).toEqual(200)
+      expect((await getPromotion(thb)).metadata?.storefront_public).toEqual(true)
+
+      const created = await settle(
+        api.post(
+          "/admin/promotions",
+          {
+            code: "NEWN41",
+            type: "standard",
+            status: "active",
+            is_automatic: false,
+            ...FLAG_ON,
+            rules: [{ attribute: "sales_channel_id", operator: "in", values: ["sc_x"] }],
+            application_method: { ...percentItems, target_rules: [], buy_rules: [] },
+          },
+          headers
+        )
+      )
+      expectRejected(created, "context_specific")
     })
 
     it("(9) โค้ดที่เปิดธงแล้ว แก้ code เป็นค่าที่ตรง affiliate → 400 และ code เดิมไม่เปลี่ยน", async () => {

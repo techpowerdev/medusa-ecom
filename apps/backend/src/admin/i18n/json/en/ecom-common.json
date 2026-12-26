@@ -32,6 +32,7 @@
       "automatic": "Automatic promotions cannot be shown in the code list.",
       "buyget": "Buy X get Y promotions cannot be shown in the code list.",
       "group_buy": "Group-buy codes cannot be shown in the code list.",
+      "context_specific": "Codes limited to a region, country, sales channel or currency cannot be shown in the code list.",
       "fixed_shipping": "Fixed-amount shipping discounts cannot be shown in the code list.",
       "code_format": "Only codes with A-Z a-z 0-9 _ - (up to 64 characters) can be shown in the code list or shared by link.",
       "inactive": "Shown once the promotion is active.",
