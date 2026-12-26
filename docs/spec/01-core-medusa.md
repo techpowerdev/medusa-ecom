@@ -4666,7 +4666,7 @@ migration script ใหม่ 4 ตัว (CORE-N18, N23, N25 + N28) รัน�
   (ค) ยกเว้น `GBT-*` จาก middleware (คงข้อความ ADR-011 ตรงตัว)
 
 ## Follow-up r76 — ให้ลูกค้ารู้ว่ามีโค้ดส่วนลดอะไรบ้าง: รายการโค้ดสาธารณะ + ลิงก์ใส่โค้ดอัตโนมัติ (2026-12-25)
-Status: approved (owner อนุมัติเรื่อง ข. และ ค. 2026-12-25; ADR-056 accepted; Q-R76-1..5 owner 2026-12-25 = ก ทุกข้อ) · ตรวจบน develop `025b5d74` · ต่อจากกฎข้อ 208 · AC-640–654 · task CORE-N29..N34
+Status: done (☑ CORE-N29..N34 #1099–#1124 ผ่าน train #1104/#1108 บางส่วน — ปิด r76 2026-12-26; เอกสาร #1097) · approved (owner อนุมัติเรื่อง ข. และ ค. 2026-12-25; ADR-056 accepted; Q-R76-1..5 owner 2026-12-25 = ก ทุกข้อ) · ตรวจบน develop `025b5d74` · ต่อจากกฎข้อ 208 · AC-640–654 · task CORE-N29..N34
 (เลข AC ข้าม AC-629–639 โดยตั้งใจ — สงวนให้ planner r75 (PR #1091) ที่ร่างขนานกันอยู่ กันเลขชน; ถ้า r75 ใช้ไม่ครบ ช่วงที่เหลือว่างได้ ไม่ต้องเลื่อนเลข r76)
 Goal (owner's words — ผ่าน session หลัก): "ให้ลูกค้ารู้ว่ามีโค้ดส่วนลดอะไรบ้าง" — ข. ลิงก์ใส่โค้ดอัตโนมัติ (กดจากโพสต์ LINE/โซเชียลแล้วได้ส่วนลดโดยไม่ต้องพิมพ์) ·
 ค. รายการโค้ดสาธารณะในตะกร้าและหน้าชำระเงิน (แอดมินเลือกว่าโค้ดไหนแสดงต่อสาธารณะ)
@@ -4760,7 +4760,9 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
          (ทั้งตัวเดิมและตัวพิมพ์เล็ก — ไม่มีรายการ = ไม่ query) → รวม **≤ 2 query.graph ต่อ request ไม่ขึ้นกับจำนวน promotion** (ไม่ N+1)
      (a1) **จำนวนแถวที่อ่านต้องไม่โตตามจำนวนกลุ่มซื้อ** (ADR-056 ข้อ 5 — `GB-<token>` สะสม 1 ตัวต่อกลุ่ม ทั้ง `active` และ `is_automatic=false` ไม่มีวันลด) — **ห้ามอ่านทุก promotion ที่ active แล้วกรองในหน่วยความจำ**;
          builder เลือก filter ตามลำดับและต้องพิสูจน์ด้วย integration (AC-642 (2)) บน Medusa 2.23.1:
-         ① `{ status: "active", is_automatic: false, metadata: { storefront_public: true } }` กรองใน DB (JSON property ของ MikroORM) + `take: PUBLIC_PROMOTION_LIMIT * 2` — ใช้ได้ = จบ;
+         ① `{ status: "active", is_automatic: false, metadata: { storefront_public: true } }` กรองใน DB (JSON property ของ MikroORM) + `take: PUBLIC_PROMOTION_SCAN_LIMIT = 200` เรียง `created_at` ใหม่ก่อน
+            + `logger.warn` (ไม่มี code ใน log) เมื่อได้ครบ 200 แถว เหมือน ② — ใช้ได้ = จบ (แก้ถ้อยคำตอนปิด r74–r76 จาก `take: PUBLIC_PROMOTION_LIMIT * 2`: แถวที่มีธงแต่หมดเวลา/หมด budget ยัง active สะสมได้
+            เพดาน 40 จะทำให้โค้ดที่ใช้ได้หายเงียบ — re-review #1097, review #1099; CORE-N29 ใช้ ①);
          ② ① ไม่ได้ (DAL ทิ้ง/ error) → `{ status: "active", is_automatic: false, code: <ตัด `GB-%`/`GBT-%` แบบไม่สนตัวพิมพ์ ด้วย `$not`+`$ilike` หรือรูปที่ DAL รองรับ> }`
             + `take: PUBLIC_PROMOTION_SCAN_LIMIT = 200` เรียง `created_at` ใหม่ก่อน แล้วกรอง metadata ในหน่วยความจำ; ถ้าได้ครบ 200 แถว → `logger.warn` (ไม่มี code ใน log) ว่าอาจมีโค้ดสาธารณะตกหล่น;
          ③ ทั้งสองใช้ไม่ได้ → หยุดถาม planner (ADR-056 ข้อ 5 ค) — ระบุใน PR ว่าใช้ ① หรือ ② พร้อมผล AC-642 (2)
@@ -4786,7 +4788,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
      (b) เปลี่ยนสวิตช์ → `sdk.admin.promotion.update(id, { metadata: { storefront_public: <ค่าใหม่> } })` ผ่าน `useMutation` แล้ว invalidate `promotionsQueryKeys.detail(id)` + `promotionsQueryKeys.lists()`;
          ระหว่างส่ง `Switch` disabled (กันกดซ้ำ — CLAUDE.md); สำเร็จ → `toast.success`; 400 → `toast.error` ข้อความจาก backend (กฎข้อ 211b) และสวิตช์กลับค่าเดิม
      (c) helper pure ฝั่ง admin `storefrontPublicHint(promotion)` (ไฟล์ `src/admin/lib/promotion-storefront-public.ts` — ตรวจจาก `data` เท่านั้น ไม่มี request เพิ่ม): automatic/buy-get/`GB-`/`GBT-`/fixed ค่าส่ง/code ผิดรูปแบบ
-         → สวิตช์ disabled + `Text` testid `promotion-storefront-public-hint` บอกเหตุผล; status ≠ `active` (เปิดไว้) → hint "แสดงเมื่อเปิดใช้งาน"; campaign หมดเวลา → hint "หมดเวลาแล้ว ไม่แสดง"
+         → สวิตช์ disabled + `Text` testid `promotion-storefront-public-hint` บอกเหตุผล; status ≠ `active` → hint "แสดงเมื่อเปิดใช้งาน" (แสดงไม่ว่าสวิตช์เปิดหรือปิด — แก้ถ้อยคำตอนปิด r74–r76 ตามโค้ด CORE-N31 review #1107); campaign หมดเวลา → hint "หมดเวลาแล้ว ไม่แสดง"
          (rule ลูกค้า/affiliate ตรวจที่ backend — 211b)
      (d) ลิงก์แชร์ testid `promotion-storefront-link` + `Copy` ของ `@medusajs/ui` แสดง**เมื่อ code ผ่าน `PROMO_LINK_CODE` เท่านั้น ไม่ขึ้นกับสวิตช์** (ลิงก์ใช้ได้กับทุกโค้ด — กฎข้อ 216d; สวิตช์คุมแค่รายการในตะกร้า):
          ค่า = `<storefront_url>/th/promo/<encodeURIComponent(code)>`; `storefront_url` มาจาก route admin ใหม่ `GET /admin/storefront-url` (`src/api/admin/storefront-url/route.ts` — `/admin/*` มี auth ของ
@@ -4865,7 +4867,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   ทาง ② เพิ่ม: promotion ที่มีธง 201 ตัวที่ไม่ใช่ GB → handler อ่าน ≤ 200 แถวและมี `logger.warn` 1 ครั้ง (ดักที่ `Transport.prototype.log` ของ winston แบบ `line-email-request.spec.ts`)
 - ☑ AC-643 (CORE-N30, กฎ 211) integration `integration-tests/http/core-n30-storefront-public-guard.spec.ts` (admin): (1) `POST /admin/promotions/:id` `{ metadata: { storefront_public: true } }` ของ percentage ปกติ → 200 และ
   `GET` ได้ `true` พร้อม metadata key เดิม (`note: "x"` ที่ตั้งไว้ก่อน) ยังอยู่; (2) ของ promotion ที่มี rule `customer.groups.id` → 400 ข้อความ `customer_specific`; (3) code เท่า affiliate code → 400 `affiliate`;
-  (4) `GBT-*` ของแคมเปญ → 400 `group_buy`; (5) `GB-*` ของกลุ่ม → ข้อความ locked เดิม (กฎ 48 spec 04 — guard เดิมมาก่อน); (6) automatic → 400 `automatic`; (7) `{ storefront_public: false }` ของทุกเคสข้างบน → 200;
+  (4) `GBT-*` ของแคมเปญ → 400 `group_buy`; (5) `GB-*` ของกลุ่ม → ข้อความ locked เดิม (กฎ 48 spec 04 — guard เดิมมาก่อน); (6) automatic → 400 `automatic`; (7) `{ storefront_public: false }` ของเคส (2)(3)(4)(6) → 200 (แก้ถ้อยคำตอนปิด r74–r76 จาก "ทุกเคสข้างบน": `GB-*` ถูกล็อกทุก POST ตามกฎ 48 spec 04 — review #1102);
   (8) `POST /admin/promotions` สร้างพร้อมธง + rule `customer.groups.id` ใน body → 400 และไม่มี promotion ถูกสร้าง; (9) promotion ที่เปิดธงแล้ว แก้ `code` เป็นค่าที่ตรง affiliate → 400;
   (10) unit: `STOREFRONT_PUBLIC_MESSAGES` มีข้อความทุกเหตุผลของกฎ 209 และทุกข้อความมีอักษรไทยและละติน
 - ☑ AC-644 (CORE-N31, กฎ 212) admin e2e `e2e/core-n31-promotion-storefront-public.spec.ts` (`loginAdmin`, `lng=en` — ADR-031/040): หน้า detail ของ promotion percentage ปกติ (สร้างผ่าน API ใน test) →
@@ -4895,7 +4897,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
   `pending-promo-result` "ใช้โค้ด PUBTEN แล้ว" และ `discount-row` มี `PUBTEN`; reload → ไม่มี `pending-promo-notice` (cookie ถูกลบ); (2) ลิงก์ `NOSUCHCODE` (ไม่มีใน DB) → หลัง login + มีสินค้า ข้อความ = `PROMOTION_FAILED` แล้ว cookie หาย;
   ลิงก์ `ENDED` (campaign หมดเวลา) → `PROMOTION_NOT_APPLICABLE`; (2b) ตั้ง cookie `_pending_promo=bad%20code` เองผ่าน `context.addCookies` → `/th/cart` ไม่มี `pending-promo-notice` และ cookie หายหลังโหลด
   (ไม่มี request `POST /store/carts/*`); (3) มี cookie แล้วกด `pending-promo-dismiss` → notice หาย, cookie หาย, ไม่มี request ไป `/store/carts`; (4) มี cookie แล้ว logout → cookie หาย
-- ☐ AC-653 (**r76b: แทนด้วย AC-661 — CORE-N34 ทำตาม AC-661 (2) แทนข้อนี้**) (CORE-N34, กฎ 216c) e2e ไฟล์เดียวกัน: ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → เปิด `/th/cart` → **ไม่มี** `PUBTEN` ใน `discount-row` (ไม่ใส่เอง), `pending-promo-apply` visible → คลิก → `public-promo-confirm` → ยืนยัน →
+- ✕ AC-653 (ไม่ใช้ — ปิด r74–r76; **r76b: แทนด้วย AC-661 — CORE-N34 ทำตาม AC-661 (2) แทนข้อนี้**) (CORE-N34, กฎ 216c) e2e ไฟล์เดียวกัน: ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → เปิด `/th/cart` → **ไม่มี** `PUBTEN` ใน `discount-row` (ไม่ใส่เอง), `pending-promo-apply` visible → คลิก → `public-promo-confirm` → ยืนยัน →
   `discount-row` มี `PUBTEN`
 - ☑ AC-654 (CORE-N34, กฎ 216c) unit `src/core-n34-apply-pending-promotion.test.ts` (mock `applyPromotions`/cookies): ไม่มี cookie → ไม่เรียก `applyPromotions`; unauthorized → cookie คง; ผลไม่มี code → cookie ถูกลบ + state `not_applicable`;
   `failed` → cookie ถูกลบ; ชุดที่ส่ง = โค้ดลูกค้าเดิมใน cart + code (ไม่รวม automatic/`GB-` ตาม `isCustomerCode` เดิม); conflict → ไม่เรียก `applyPromotions`
@@ -4904,8 +4906,9 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
 - query คงที่: route สาธารณะ ≤ 2 `query.graph` ต่อ request และจำนวนแถว promotion ที่อ่านมีเพดาน ไม่โตตามจำนวน `GB-*` (กฎ 210a1, AC-642); guard admin ≤ 2 query เพิ่มต่อ request (กฎ 211b); storefront อ่านรายการครั้งเดียวต่อหน้าและ cache 60 วินาทีแบบ ADR-017 → backend ได้ ≤ 1 request/นาที/instance ของ storefront
 - ความสด: โค้ดที่ปิดธง/หมดเวลา/หมด budget อาจค้างในรายการ ≤ ~90 วินาที (ADR-017) — การใส่โค้ดตรวจโดย Medusa เสมอ (ไม่มีส่วนลดผิด)
 - กันกดซ้ำ: การ์ด + ฟอร์มใช้ `busyRef` เดียว (กฎ 214c); widget admin disabled ระหว่างส่ง; applier ครั้งเดียวต่อ mount + cookie ถูกลบหลังพยายาม (ไม่วน)
-- ความเป็นส่วนตัว: ลิงก์และ cookie มีแค่ code ของร้าน; route สาธารณะไม่ส่ง id/metadata/rule; ไม่ log code ใน backend route (ไม่มี log ใหม่)
-- observability: ไม่มี log/alert ใหม่ (error ของ route ใช้ error handler เดิม)
+- ความเป็นส่วนตัว: ลิงก์และ cookie มีแค่ code ของร้าน; route สาธารณะไม่ส่ง id/metadata/rule; ไม่ log code ใน backend route (log ใหม่ตัวเดียวคือ warn ของกฎ 210a1 ซึ่งไม่มี code)
+- race ที่ยอมรับ (ปิด r76): เปิดธง ∥ แก้ `code` เป็นค่าที่ตรง affiliate พร้อมกัน → ธงอาจค้างบนโค้ด affiliate — ผลกระทบต่ำเพราะ route สาธารณะกรองซ้ำ (กฎ 210c) (review #1102)
+- observability: ไม่มี alert ใหม่; log ใหม่ตัวเดียว = `logger.warn` เมื่อ route สาธารณะอ่านถึงเพดาน 200 แถว (กฎ 210a1 — แก้ถ้อยคำตอนปิด r74–r76); error ของ route ใช้ error handler เดิม
 
 ### Test plan (r76 — spec 01)
 | ระดับ | AC |
@@ -4921,12 +4924,12 @@ qa: CORE-N31 (widget 1280), CORE-N32 (การ์ด `/cart` + checkout 390/128
 ### Tasks (r76 — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N29 | helper "โค้ดสาธารณะ" + `GET /store/promotion-codes` (กฎ 209–210) | ใหม่ `src/lib/public-promotion.ts`, ใหม่ `src/api/store/promotion-codes/route.ts` (+ middleware ถ้าต้อง validate query — ไม่มี param จึงไม่ต้อง), unit + integration ใหม่ | ~120 + ~280 test | AC-640–642 | PR เอกสาร r76, ADR-056 accepted | — (backend) |
-| CORE-N30 | guard `storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | ใหม่ `src/api/admin/promotions/storefront-public.ts`, `group-buy-lock.ts` (fields ของ `promotionLinks`), `src/api/middlewares.ts`, integration ใหม่ | ~90 + ~200 test | AC-643 | **CORE-N29** (helper) | — |
-| CORE-N31 | widget admin สวิตช์ "แสดงในรายการโค้ดของร้าน" + ลิงก์แชร์ (กฎ 212) | ใหม่ `src/admin/widgets/promotion-storefront-public.tsx`, ใหม่ `src/admin/lib/promotion-storefront-public.ts`, ใหม่ `src/api/admin/storefront-url/route.ts` (อ่าน `STOREFRONT_URL` runtime), `src/admin/i18n/json/{en,th}`, unit + integration + e2e admin ใหม่ — **ไม่แตะ** `Dockerfile`/`ci.yml`/`docker-compose*.yml`/`docs/ops/**` (ใช้ `STOREFRONT_URL` ที่ตั้งอยู่แล้ว: `Dockerfile:23`, `ci.yml:186,299`, `docker-compose.prod.yml:6`; prod บังคับโดย `prod-guards.ts:41`) | ~140 + ~180 test | AC-644 | **CORE-N30** (ข้อความ 400), Q-R76-5 | ✓ admin |
-| CORE-N32 | ข้อความเงื่อนไข + รายการการ์ดโค้ดสาธารณะใน `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | ใหม่ `lib/util/public-promotion.ts`, ใหม่ `lib/data/promotions.ts`, `checkout/components/discount-code/index.tsx`, `cart/templates/{index,summary}.tsx`, `checkout/templates/checkout-summary`, หน้า cart/checkout (ส่ง prop), unit + e2e ใหม่ | ~150 + ~230 test | AC-645–647 | **CORE-N29** (route) | ✓ 390/1280 |
-| CORE-N33 | เตือนก่อนใช้โค้ด: แฟลช = AlertDialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | `lib/util/public-promotion.ts` (`promoConflict`), `discount-code/index.tsx`, prop `flashUnits` ถึง `DiscountCode`, unit + e2e ใหม่ | ~70 + ~200 test | AC-648–650 | **CORE-N32**, Q-R76-4 | ✓ |
-| CORE-N34 | ลิงก์ `/<cc>/promo/<code>` + cookie `_pending_promo` + notice/ใช้อัตโนมัติหลัง login (กฎ 216) | ใหม่ `app/[countryCode]/promo/[code]/route.ts`, ใหม่ `lib/data/pending-promo.ts` (server action), ใหม่ `modules/cart/components/pending-promo-notice/`, `lib/data/customer.ts` (`signout`), `lib/data/session.ts` (`expireSession`), หน้า cart/checkout, unit + e2e ใหม่ | ~160 + ~240 test | AC-651–654 (+ AC-661 แทน AC-653 — r76b) | **CORE-N36** (r76b กฎ 219; เดิม CORE-N33), Q-R76-2, Q-R76-3, Q-R76B-5 | ✓ |
+| CORE-N29 | ☑ #1099 helper "โค้ดสาธารณะ" + `GET /store/promotion-codes` (กฎ 209–210) | ใหม่ `src/lib/public-promotion.ts`, ใหม่ `src/api/store/promotion-codes/route.ts` (+ middleware ถ้าต้อง validate query — ไม่มี param จึงไม่ต้อง), unit + integration ใหม่ | ~120 + ~280 test | AC-640–642 | PR เอกสาร r76, ADR-056 accepted | — (backend) |
+| CORE-N30 | ☑ #1102 (train #1104) guard `storefront_public` บน `POST /admin/promotions(/:id)` (กฎ 211) | ใหม่ `src/api/admin/promotions/storefront-public.ts`, `group-buy-lock.ts` (fields ของ `promotionLinks`), `src/api/middlewares.ts`, integration ใหม่ | ~90 + ~200 test | AC-643 | **CORE-N29** (helper) | — |
+| CORE-N31 | ☑ #1107 (train #1108) widget admin สวิตช์ "แสดงในรายการโค้ดของร้าน" + ลิงก์แชร์ (กฎ 212) | ใหม่ `src/admin/widgets/promotion-storefront-public.tsx`, ใหม่ `src/admin/lib/promotion-storefront-public.ts`, ใหม่ `src/api/admin/storefront-url/route.ts` (อ่าน `STOREFRONT_URL` runtime), `src/admin/i18n/json/{en,th}`, unit + integration + e2e admin ใหม่ — **ไม่แตะ** `Dockerfile`/`ci.yml`/`docker-compose*.yml`/`docs/ops/**` (ใช้ `STOREFRONT_URL` ที่ตั้งอยู่แล้ว: `Dockerfile:23`, `ci.yml:186,299`, `docker-compose.prod.yml:6`; prod บังคับโดย `prod-guards.ts:41`) | ~140 + ~180 test | AC-644 | **CORE-N30** (ข้อความ 400), Q-R76-5 | ✓ admin |
+| CORE-N32 | ☑ #1103 (train #1104) ข้อความเงื่อนไข + รายการการ์ดโค้ดสาธารณะใน `/cart` + checkout + ปุ่ม "ใช้โค้ด" (กฎ 213–214) | ใหม่ `lib/util/public-promotion.ts`, ใหม่ `lib/data/promotions.ts`, `checkout/components/discount-code/index.tsx`, `cart/templates/{index,summary}.tsx`, `checkout/templates/checkout-summary`, หน้า cart/checkout (ส่ง prop), unit + e2e ใหม่ | ~150 + ~230 test | AC-645–647 | **CORE-N29** (route) | ✓ 390/1280 |
+| CORE-N33 | ☑ #1106 (train #1108) เตือนก่อนใช้โค้ด: แฟลช = AlertDialog ยืนยัน, ซื้อกลุ่ม = ปุ่มปิด (กฎ 215) | `lib/util/public-promotion.ts` (`promoConflict`), `discount-code/index.tsx`, prop `flashUnits` ถึง `DiscountCode`, unit + e2e ใหม่ | ~70 + ~200 test | AC-648–650 | **CORE-N32**, Q-R76-4 | ✓ |
+| CORE-N34 | ☑ #1124 ลิงก์ `/<cc>/promo/<code>` + cookie `_pending_promo` + notice/ใช้อัตโนมัติหลัง login (กฎ 216) | ใหม่ `app/[countryCode]/promo/[code]/route.ts`, ใหม่ `lib/data/pending-promo.ts` (server action), ใหม่ `modules/cart/components/pending-promo-notice/`, `lib/data/customer.ts` (`signout`), `lib/data/session.ts` (`expireSession`), หน้า cart/checkout, unit + e2e ใหม่ | ~160 + ~240 test | AC-651–654 (+ AC-661 แทน AC-653 — r76b) | **CORE-N36** (r76b กฎ 219; เดิม CORE-N33), Q-R76-2, Q-R76-3, Q-R76B-5 | ✓ |
 
 ขนาน: CORE-N29 → (CORE-N30 → CORE-N31) ∥ (CORE-N32 → CORE-N33 → **CORE-N35 → CORE-N36 (r76b)** → CORE-N34) — สาย admin กับสาย storefront ขนานกันได้หลัง CORE-N29 ·
 ไฟล์ร่วม: `discount-code/index.tsx` CORE-N32 → N33 (→ N34 อ่าน dialog) · `src/api/middlewares.ts` + `group-buy-lock.ts` CORE-N30 (× feature `src/api/middlewares.ts` ตอน sync เก็บทั้งสองฝั่ง) ·
@@ -4951,7 +4954,7 @@ closure: CORE-N29/N30/N31 → `backend-tests` (+ admin e2e ของ N31); CORE-
 - ☑ ADR-056 accepted (owner 2026-12-25) — ธงใน `promotion.metadata` แทน module ใหม่
 
 ## Follow-up r76b — ย้ายรายการโค้ดสาธารณะเข้า dialog "โค้ดส่วนลด" (owner 2026-12-26)
-Status: approved (owner 2026-12-26 — Q-R76B-1..5 = ก) · ตรวจบน develop `85cff42b` (หลัง CORE-N32 #1104 และ CORE-N33 train #1108) · ต่อจากกฎข้อ 216 · กฎ 217–219 ·
+Status: done ยกเว้น CORE-N39 (☑ CORE-N35 #1115, CORE-N36 #1120, CORE-N37 #1122, CORE-N38 #1126 — ปิด r76b 2026-12-26; เอกสาร #1113; CORE-N39 ☐ ยังไม่เริ่ม) · approved (owner 2026-12-26 — Q-R76B-1..5 = ก) · ตรวจบน develop `85cff42b` (หลัง CORE-N32 #1104 และ CORE-N33 train #1108) · ต่อจากกฎข้อ 216 · กฎ 217–219 ·
 AC-655–661 · task CORE-N35, CORE-N36 · (เพิ่ม 2026-12-26: กฎ 220, AC-665, CORE-N38/N39 — ภาคผนวก ADR-009) · ไม่มี ADR ใหม่ (เป็นการจัดวาง UI ภายใน ADR-030 — Dialog ของ shadcn ที่มีอยู่แล้ว)
 Goal (owner's words — ผ่าน session หลัก 2026-12-26): "แก้ที่ UI ให้เป็น dialog หรือ popup หรือที่เหมาะสม กดแล้วเด้งขึ้นมา ให้กรอกโค้ดที่รู้ หรือเลือกจากในรายการที่แสดงในนั้นแทน
 ไม่ต้องแสดงรายการโค้ดทั้งหมดในหน้าตลอด" — เดิม CORE-N32 แสดงการ์ดทุกใบใต้ช่องกรอกโค้ด หัวข้อ "โค้ดส่วนลดที่ใช้ได้" ซึ่งคล้าย "โค้ดส่วนลดที่ใช้:" จนสับสน
@@ -4991,8 +4994,8 @@ none (storefront เท่านั้น — `DiscountCode` + test)
 
 ### Business rules (r76b — spec 01)
 217. (CORE-N35 — **แทนกฎ 214b ส่วน "ใต้ฟอร์มเพิ่มโค้ด" และส่วนแสดงผลของกฎ 85**) `DiscountCode` ใช้ shadcn `Dialog` (`@/components/ui/dialog`) แทนการเปิดช่องแบบ inline:
-     (a) `add-discount-button` = `DialogTrigger asChild` ของ Button เดิม (`variant="link"`, `-ml-4`, ข้อความ "เพิ่มโค้ดส่วนลด" — testid/class คงเดิม: `sfui-19`, `sfui-21-consistency.unit`,
-         `sfui-baseline.json` ไม่ต้องแก้) — Radix ใส่ `aria-haspopup="dialog"`/`aria-expanded` ให้; state `isOpen` เดิม = `open` ของ `Dialog` (controlled)
+     (a) `add-discount-button` = `DialogTrigger asChild` ของ Button เดิม (`variant="link"`, `-ml-4`, ข้อความ "เพิ่มโค้ดส่วนลด" — testid/class คงเดิม: `sfui-21-consistency.unit`,
+         `sfui-baseline.json` ไม่ต้องแก้; `sfui-19-button-size` **ต้องแก้** ให้คาด `data-slot="dialog-trigger"` เพราะ `DialogTrigger asChild` ทับ data-slot ของ Button — แก้ถ้อยคำตอนปิด r74–r76, review #1115) — Radix ใส่ `aria-haspopup="dialog"`/`aria-expanded` ให้; state `isOpen` เดิม = `open` ของ `Dialog` (controlled)
      (a1) **โครงครอบ**: `<form>` เดิมที่ครอบปุ่ม (`:229`) เปลี่ยนเป็น `<div data-testid="discount-code-section" className="w-full mb-5">` (class เดิมของ form) ซึ่งครอบ `Label` + trigger + `promotion-error` ระดับฟอร์ม;
          `<form {...formProps}>` มีตัวเดียว**อยู่ภายใน `DialogContent`** (ครอบแค่ช่อง + ปุ่มใช้โค้ด) — **ห้ามมี `<form>` ที่ครอบ `DialogContent`/`Dialog` หรือครอบ trigger** เพราะ React ส่ง event
          `submit` ผ่าน portal ขึ้น ancestor ใน React tree (form นอกจะได้ submit ซ้ำ/ผิดตัว) และห้าม form ซ้อน form; unit AC-655 (4) ตรวจ
@@ -5114,10 +5117,10 @@ evidence `docs/evidence/r76/<TASK>/` ≤ 5 รูป/task
 ### Tasks (r76b — spec 01)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| CORE-N35 | dialog "โค้ดส่วนลด": ปุ่มเปิด + ช่องกรอก + การ์ดโค้ดสาธารณะย้ายเข้า dialog, ปิดเมื่อสำเร็จ, error ตอนปิด (กฎ 217) | `checkout/components/discount-code/index.tsx`, ใหม่ `src/core-n35-discount-dialog.test.tsx`, ใหม่ `e2e/core-n35-discount-dialog.spec.ts`, ใหม่ `e2e/support/discount.ts`, e2e/unit เดิมตาม AC-658 | ~110 + ~380 test | AC-655–658 | PR เอกสาร r76b, **CORE-N33** (ไฟล์ `discount-code` + conflict) | ✓ ก่อน/หลัง 390/1280 |
-| CORE-N36 | ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | `discount-code/index.tsx`, ใหม่ `src/core-n36-flash-confirm-in-dialog.test.tsx`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`, unit ของ CORE-N33 | ~60 + ~170 test | AC-659–660 | **CORE-N35** | ✓ 390 |
-| CORE-N37 | hotfix e2e flaky (develop แดงหลัง #1118): AC-267 (D1) ที่ 375 วัดช่อง/ปุ่มขณะ padding ของ `discount-apply-button` ยัง transition หลังจบ loading (`transition-all` + `has-[>svg]:px-3`) — รอปุ่มพ้น `aria-busy` และ `getAnimations()` ของปุ่มจบก่อนวัด; กฎ D1 (tolerance 1px) คงเดิม ไม่แก้ layout | `e2e/sfui-26g-discount-field-error.spec.ts` | ~5 test | AC-267 (D1 — ไม่เปลี่ยนถ้อยคำ) | — | — |
-| CORE-N38 | bug: โค้ดที่ใช้ไม่ได้ (`draft`/`inactive`/campaign ไม่อยู่ในช่วง) ทำให้แฟลชหลุด — นับเฉพาะโค้ดที่ active ใน context exclusivity และ hook `validate` (กฎ 220a–c) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก 2026-12-26) | ~15 + ~210 test | AC-665 | — | — |
+| CORE-N35 | ☑ #1115 (train #1118) dialog "โค้ดส่วนลด": ปุ่มเปิด + ช่องกรอก + การ์ดโค้ดสาธารณะย้ายเข้า dialog, ปิดเมื่อสำเร็จ, error ตอนปิด (กฎ 217) | `checkout/components/discount-code/index.tsx`, ใหม่ `src/core-n35-discount-dialog.test.tsx`, ใหม่ `e2e/core-n35-discount-dialog.spec.ts`, ใหม่ `e2e/support/discount.ts`, e2e/unit เดิมตาม AC-658 | ~110 + ~380 test | AC-655–658 | PR เอกสาร r76b, **CORE-N33** (ไฟล์ `discount-code` + conflict) | ✓ ก่อน/หลัง 390/1280 |
+| CORE-N36 | ☑ #1120 (train #1123) ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | `discount-code/index.tsx`, ใหม่ `src/core-n36-flash-confirm-in-dialog.test.tsx`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`, unit ของ CORE-N33 | ~60 + ~170 test | AC-659–660 | **CORE-N35** | ✓ 390 |
+| CORE-N37 | ☑ #1122 hotfix e2e flaky (develop แดงหลัง #1118): AC-267 (D1) ที่ 375 วัดช่อง/ปุ่มขณะ padding ของ `discount-apply-button` ยัง transition หลังจบ loading (`transition-all` + `has-[>svg]:px-3`) — รอปุ่มพ้น `aria-busy` และ `getAnimations()` ของปุ่มจบก่อนวัด; กฎ D1 (tolerance 1px) คงเดิม ไม่แก้ layout | `e2e/sfui-26g-discount-field-error.spec.ts` | ~5 test | AC-267 (D1 — ไม่เปลี่ยนถ้อยคำ) | — | — |
+| CORE-N38 | ☑ #1126 bug: โค้ดที่ใช้ไม่ได้ (`draft`/`inactive`/campaign ไม่อยู่ในช่วง) ทำให้แฟลชหลุด — นับเฉพาะโค้ดที่ active ใน context exclusivity และ hook `validate` (กฎ 220a–c) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก 2026-12-26) | ~15 + ~210 test | AC-665 | — | — |
 | CORE-N39 | (ทาง ข — ยังไม่เริ่ม) โค้ดที่ active แต่ไม่ผ่าน rule/currency/limit/งบ campaign ต้องไม่ทำให้แฟลชหลุด: dry run `computeActions` ใน hook ด้วย context `"true"` ถ้าไม่มี action ของโค้ด manual ตัวใดให้ใช้ `"false"` (กฎ 220d) — ต้องตัดสินก่อนว่า dry run ทุกครั้งหรือเฉพาะเมื่อมีแฟลช active (ADR-009 ข้อ 2) | `src/workflows/hooks/promotion-exclusivity.ts`, integration | — | — (ตั้งเมื่อเริ่ม) | **CORE-N38** | — |
 
 ลำดับ: CORE-N32 ☑ → CORE-N33 → CORE-N35 → CORE-N36 → **CORE-N34** (CORE-N34 Depends = CORE-N36; ทำตามกฎ 219 + AC-661) · ทั้งสายแตะ `discount-code/index.tsx` จึงต่อกันเป็น stack ห้ามขนาน ·
@@ -5141,3 +5144,17 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 - ☑ **Q-R76B-3** (owner 2026-12-26 ตอบ ก) (CORE-N35) Dialog กลางจอแบบเดียวทุกขนาด (สูง ≤ 85% เลื่อนในกล่อง) → กฎ 217b, i · ไม่เลือก: (ข) `Sheet` ล่างจอบนมือถือ, (ค) shadcn Drawer (`vaul`)
 - ☑ **Q-R76B-4** (owner 2026-12-26 ตอบ ก) (CORE-N35) คงคำ "เพิ่มโค้ดส่วนลด" + "มี N โค้ดให้เลือก" เมื่อมีโค้ดสาธารณะ; หัวข้อในกล่อง "เลือกโค้ดของร้าน" → กฎ 217c–d · ไม่เลือก: (ข) ไม่บอกจำนวน, (ค) "ใช้โค้ดส่วนลด"
 - ☑ **Q-R76B-5** (owner 2026-12-26 ตอบ ก) (CORE-N34) notice ของโค้ดจากลิงก์เมื่อ login + มีสินค้า อยู่ในสรุปเหนือปุ่ม; ตะกร้ามีแฟลช → `pending-promo-apply` เปิด dialog ที่หน้ายืนยัน → กฎ 219 · ไม่เลือก: (ข) บนสุดของหน้า
+
+## Follow-up หลัง r76 — spec 01 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ review/qa r76/r76b ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · ยังไม่มีกฎ/AC — planner เขียนกฎ/AC ก่อนเริ่ม · CORE-N39 อยู่ในตาราง "Tasks (r76b — spec 01)"
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☐ |
+| CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☐ |
+| CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) | review #1124 | — | ☐ |
+| CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☐ |
+| CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☐ |
+| CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
+| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus | review #1106 | — | ☐ |
+| CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☐ |

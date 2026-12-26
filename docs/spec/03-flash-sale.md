@@ -1206,7 +1206,7 @@ none
 none — กฎข้อ 54b (ราคาปกติเมื่อ action ล้ม) planner ตัดสินพร้อมเหตุผล; owner เปลี่ยนเป็น "คงราคาตามกฎข้อ 53" ได้ก่อน merge (แก้แค่ 54b + AC-371 (1)(2) + AC-372)
 
 ## Follow-up r74 — FS-N3 สัญญาณ "ข้อมูลแฟลชพร้อม" ของการ์ด + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (owner 2026-12-25 — ฐานของราคาซื้อแบบกลุ่มบนการ์ด spec 04 r74)
-Status: draft (รอ owner อนุมัติ PR เอกสาร r74) · ตรวจบน develop `a594972b` · กฎข้อ 55 · AC-590–591 · ไม่มี ADR ใหม่
+Status: done (☑ FS-N3 #1086 — ปิด r74 2026-12-26; เอกสาร #1085, #1088) · ตรวจบน develop `a594972b` · กฎข้อ 55 · AC-590–591 · ไม่มี ADR ใหม่
 Goal (owner's words — ผ่าน session หลัก): สินค้าที่อยู่ในแฟลชเซลแสดงแบบแฟลชเซลอย่างเดียว ~~(รวมตอนสิทธิ์หมด)~~ ห้ามมีราคาแฟลชคู่ป้ายซื้อแบบกลุ่ม
 **(คำตัดสินที่สอง owner 2026-12-25 หลังดูภาพ qa #1086: แฟลชชนะเฉพาะตอนที่ยังมีราคาแฟลชให้ซื้อ — สิทธิ์หมดแล้วการ์ดแสดงราคาปกติเฉยๆ และแสดงป้ายซื้อแบบกลุ่มได้ → กฎข้อ 55b, 56)**;
 หน้า static ตัดสินฝั่ง client; สินค้าที่เกี่ยวข้องยังไม่ส่งข้อมูลแฟลชให้การ์ด → ใช้ `CardFlashPricesProvider` + `liveFlash` แบบ `product-rail` ก่อน
@@ -1289,7 +1289,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
 ### Tasks (r74 — FS-N3)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N3 | ☑ สัญญาณ `ready` ของข้อมูลแฟลชบนการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55 a–e) | `src/lib/data/flash-sales.ts`, `src/lib/data/flash-card-prices.ts`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `src/modules/products/components/related-products/index.tsx`, `src/modules/store/templates/paginated-products.tsx`, `src/app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/fs-n3-card-flash-ready.test.tsx`, `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/fs-n3-related-flash.spec.ts` | ~70 + ~230 test | AC-590–591 | PR เอกสาร r74 | ✓ qa ก่อน/หลัง PDP สินค้าที่เกี่ยวข้อง 390/1280 (`docs/evidence/r74/FS-N3/`) |
+| FS-N3 | ☑ #1086 สัญญาณ `ready` ของข้อมูลแฟลชบนการ์ด (server + client) + ราคาแฟลชในสินค้าที่เกี่ยวข้อง (กฎ 55 a–e) | `src/lib/data/flash-sales.ts`, `src/lib/data/flash-card-prices.ts`, `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `src/modules/products/components/related-products/index.tsx`, `src/modules/store/templates/paginated-products.tsx`, `src/app/[countryCode]/(main)/search/page.tsx`, ใหม่ `src/fs-n3-card-flash-ready.test.tsx`, `src/sfui-n9-search-page-parallel.test.ts`, ใหม่ `e2e/fs-n3-related-flash.spec.ts` | ~70 + ~230 test | AC-590–591 | PR เอกสาร r74 | ✓ qa ก่อน/หลัง PDP สินค้าที่เกี่ยวข้อง 390/1280 (`docs/evidence/r74/FS-N3/`) |
 
 ลำดับ: FS-N3 → FS-N4 → FS-N5 → GB-N12 → (GB-N13 ∥ GB-N15) · GB-N14 หลัง FS-N3 ขนานกับสายนี้ (GB-N12 ไม่ต้องรอ GB-N14; GB-N14 ใช้ `ready`/`flashPriceAbsent` ซ่อนการ์ดกลุ่ม) · กฎข้อ 55f ทำใน GB-N15
 
@@ -1297,7 +1297,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
 none
 
 ## Follow-up r74 — FS-N4 เอาป้าย "สิทธิ์ราคาพิเศษหมดแล้ว" ออกจากการ์ดสินค้า (owner 2026-12-25 คำตัดสินที่สอง)
-Status: draft · ตรวจบน develop `9179c3e4` · กฎข้อ 56 · AC-602–603 · ไม่มี ADR ใหม่ (ไม่ขัด ADR ที่ accepted — ป้ายมาจาก spec FS-16/FS-33/FS-41 ไม่ใช่ ADR)
+Status: done (☑ FS-N4 #1090 — ปิด r74 2026-12-26; เอกสาร #1088) · ตรวจบน develop `9179c3e4` · กฎข้อ 56 · AC-602–603 · ไม่มี ADR ใหม่ (ไม่ขัด ADR ที่ accepted — ป้ายมาจาก spec FS-16/FS-33/FS-41 ไม่ใช่ ADR)
 Goal (owner's words — ผ่าน session หลัก หลังดูภาพ qa ของ FS-N3 #1086): ป้าย "สิทธิ์ราคาพิเศษหมดแล้ว" บนการ์ด "งงเปล่าๆ ในหน้าที่แสดงผลเฉยๆ แค่กลับมาแสดงราคาปกติก็พอ";
 คงข้อความสิทธิ์หมดใน PDP ของสินค้าตัวนั้นเอง (จุดที่ลูกค้ากำลังซื้อ); สิทธิ์หมดแล้วแสดงป้ายซื้อแบบกลุ่มได้ (spec 04 กฎ 65–68 — ราคากลุ่มคิดจากราคาปกติจริง กฎข้อ 7b)
 Out of scope: PDP (`flash-sold-out`, กฎข้อ 38b/42) · **การ์ดแคมเปญแฟลชหน้าแรกและหน้า "ดูทั้งหมด" → FS-N5 (กฎข้อ 57, Q-R74-5)** ·
@@ -1375,7 +1375,7 @@ qa (ก่อน/หลัง — owner ขอ): ภาพก่อนจาก 
 ### Tasks (r74 — FS-N4)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N4 | ☑ เอาป้าย `flash-card-sold-out` ออกจากการ์ดสินค้า (ยกเว้นการ์ดแคมเปญ/หน้า "ดูทั้งหมด" → FS-N5) (กฎ 56) | `src/modules/products/components/flash-sale/index.tsx`, `product-preview/index.tsx` (comment), ใหม่ `src/fs-n4-card-sold-out-regular-price.test.tsx`, `src/fs-33-pdp-regular-price.test.ts`, `e2e/sfui-baseline.unit.spec.ts`, `e2e/sfui-21-consistency.unit.spec.ts`, e2e เดิมตามกฎ 56d (ลบ 2 ไฟล์), ใหม่ `e2e/fs-n4-card-sold-out-regular-price.spec.ts` | ~−12 โค้ด + ~270 test (+ ลบ ~170 บรรทัด e2e 2 ไฟล์) | AC-602–603 | **FS-N3** (ไฟล์ `flash-sale/index.tsx`, `flashPriceAbsent`, `fs-n3-*`) | ✓ ก่อน/หลัง |
+| FS-N4 | ☑ #1090 เอาป้าย `flash-card-sold-out` ออกจากการ์ดสินค้า (ยกเว้นการ์ดแคมเปญ/หน้า "ดูทั้งหมด" → FS-N5) (กฎ 56) | `src/modules/products/components/flash-sale/index.tsx`, `product-preview/index.tsx` (comment), ใหม่ `src/fs-n4-card-sold-out-regular-price.test.tsx`, `src/fs-33-pdp-regular-price.test.ts`, `e2e/sfui-baseline.unit.spec.ts`, `e2e/sfui-21-consistency.unit.spec.ts`, e2e เดิมตามกฎ 56d (ลบ 2 ไฟล์), ใหม่ `e2e/fs-n4-card-sold-out-regular-price.spec.ts` | ~−12 โค้ด + ~270 test (+ ลบ ~170 บรรทัด e2e 2 ไฟล์) | AC-602–603 | **FS-N3** (ไฟล์ `flash-sale/index.tsx`, `flashPriceAbsent`, `fs-n3-*`) | ✓ ก่อน/หลัง |
 
 ลำดับ: FS-N3 → FS-N4 → FS-N5 → GB-N12 · GB-N14 ขนานกับ FS-N4/FS-N5 ได้ (test ของ GB สร้างกรณีสิทธิ์หมดจากข้อมูลแคมเปญ ไม่ใช้ literal `{ sold_out: true }` — FS-N5 เพิ่ม `price` ใน entry) ·
 ไม่รวมกับ FS-N3: FS-N3 ~300 LOC อยู่แล้ว + FS-N4 ~270 test → เกิน ~400 และ PR #1086 ผ่าน qa แล้ว
@@ -1385,7 +1385,7 @@ qa (ก่อน/หลัง — owner ขอ): ภาพก่อนจาก 
   เอาป้ายสิทธิ์หมดระดับแคมเปญออก, การ์ดของชิ้นที่สิทธิ์หมดจางทั้งใบแต่ยังคลิกได้ + ราคาแฟลช + "สิทธิ์หมดแล้ว" ต่อชิ้น, ไม่มีป้ายซื้อแบบกลุ่มในบริบทนี้ → กฎข้อ 57 (FS-N5)
 
 ## Follow-up r74 — FS-N5 การ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee (owner 2026-12-25 — Q-R74-5)
-Status: draft · ตรวจบน develop `9179c3e4` · กฎข้อ 57 · AC-604–605 · ไม่มี ADR ใหม่ (แทนกฎข้อ 49b ส่วน sold out, 52 — มาจาก spec ไม่ใช่ ADR)
+Status: done (☑ FS-N5 #1100 — ปิด r74 2026-12-26) · ตรวจบน develop `9179c3e4` · กฎข้อ 57 · AC-604–605 · ไม่มี ADR ใหม่ (แทนกฎข้อ 49b ส่วน sold out, 52 — มาจาก spec ไม่ใช่ ADR)
 Goal (owner's words — ผ่าน session หลัก): การ์ดแคมเปญแฟลชเซลบนหน้าแรกและหน้า "ดูทั้งหมด" ใช้แบบ Shopee — แคมเปญยังแสดงจนนับถอยหลังจบแม้สิทธิ์หมด; เอาป้ายสิทธิ์หมดระดับแคมเปญออก;
 สินค้าที่สิทธิ์ราคาพิเศษหมดยังแสดงราคาแฟลช + ราคาเดิมขีดฆ่า พร้อมข้อความ **"สิทธิ์หมดแล้ว"** (owner 2026-12-25 เลือกคำนี้แทน "ราคาพิเศษครบจำนวนแล้ว" — "ขายหมดแล้ว" ชวนคิดว่าสต็อกหมด) บรรทัดเดียว;
 **การ์ดของชิ้นนั้นจางทั้งใบ** (รูป ชื่อ ราคา) แต่**ยังคลิกเข้าหน้าสินค้าได้** (ของยังขายราคาปกติ + การเข้าถึง); ในบริบทนี้ห้ามมีป้าย "ซื้อแบบกลุ่ม" (ยังโชว์ราคาแฟลช — กติกาข้อ 2);
@@ -1426,7 +1426,7 @@ none (storefront เท่านั้น)
         นอกนั้น (ไม่มีข้อมูล, แคมเปญอื่น, ยังไม่ ready) → null = ราคาปกติ (`fallback`) — ข้อจำกัด: สินค้าที่ variant หนึ่งอยู่ในแคมเปญอื่นที่ยังขายได้ entry เป็นราคาของแคมเปญนั้น →
         บนการ์ดของแคมเปญที่หมดแสดงราคาปกติ (เหมือนกฎข้อ 49b เดิม — ยอมรับ); สินค้าที่อยู่ในแคมเปญ sold out **สองแคมเปญ** (A, B) → entry มี `price` ตัวเดียว
         (`flash_price` ต่ำสุด เช่นของ A) → การ์ดของ A แสดงแบบสิทธิ์หมด ส่วนการ์ดของ B แสดงราคาปกติไม่มี "สิทธิ์หมดแล้ว" (ไม่เก็บราคาต่อแคมเปญ — กรณีหายาก ยอมรับ ไม่ over-engineer)
-    (c) presentational ใหม่ `CampaignFlashView({ flash, campaignId, fallback })` ใน `products/components/flash-sale/index.tsx` (ผู้ใช้ 2 ที่: `CampaignCardFlashPrice` และ `ProductPreview` บริบทแคมเปญ):
+    (c) presentational ใหม่ `CampaignFlashView({ flash, campaignId, fallback })` ใน `products/components/flash-sale/index.tsx` (ผู้ใช้ 2 ที่: `FlashCampaignItem` ใน `home/components/campaigns/flash-campaign-item.tsx` และ `ProductPreview` บริบทแคมเปญ — แก้ถ้อยคำตอนปิด r74–r76: FS-N5 ลบ `CampaignCardFlashPrice` แล้ว review #1100):
         `quotaFull: false` → `FlashPrice` เดิม; `quotaFull: true` → `FlashPrice` ด้วย `className="text-muted-foreground"` (ราคาแฟลช + ราคาเดิมขีดฆ่า — testid เดิม `flash-price`/`flash-original-price`)
         + บรรทัดใต้ราคา `flash-campaign-item-quota-full` = `FLASH_ITEM_QUOTA_FULL_TEXT` = **"สิทธิ์หมดแล้ว"** (owner 2026-12-25; constant ใหม่ใน `lib/util/flash-sale.ts` — ชื่อคงเดิม แก้คำที่นี่ที่เดียว)
         `text-xs leading-5 font-medium text-foreground whitespace-nowrap` บรรทัดเต็ม (`basis-full`) **บรรทัดเดียว**ที่ 320/390/1280px; ข้อความนี้**ไม่จาง** (สีข้อความปกติ — บอกเหตุที่การ์ดจาง);
@@ -1492,7 +1492,7 @@ qa (ก่อน/หลัง — owner ขอ): สินค้าสิทธ�
 ### Tasks (r74 — FS-N5)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N5 | ☑ การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + ราคาแฟลช + "สิทธิ์หมดแล้ว", บริบทแคมเปญไม่มีป้ายกลุ่ม (กฎ 57) | `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `home/components/campaigns/{flash-campaign-card,flash-campaign-products}.tsx`, ใหม่ `home/components/campaigns/flash-campaign-item.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, `product-preview/index.tsx`, ใหม่ `src/fs-n5-campaign-quota-full.test.tsx`, unit เดิมตาม AC-604 (5) (รวม `src/fs-33-pdp-regular-price.test.ts`), ใหม่ `e2e/fs-n5-campaign-quota-full.spec.ts`, `e2e/{fs-43-flash-campaign-page,fs-44-flash-campaign-card}.spec.ts` | ~95 + ~340 test | AC-604–605 | **FS-N4** (ไฟล์ `flash-sale/index.tsx`, e2e `fs-43`/`fs-44`) | ✓ ก่อน/หลัง |
+| FS-N5 | ☑ #1100 การ์ดแคมเปญหน้าแรก + หน้า "ดูทั้งหมด" แบบ Shopee: ลบป้ายระดับแคมเปญ, ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + ราคาแฟลช + "สิทธิ์หมดแล้ว", บริบทแคมเปญไม่มีป้ายกลุ่ม (กฎ 57) | `src/lib/util/flash-sale.ts`, `src/modules/products/components/flash-sale/index.tsx`, `home/components/campaigns/{flash-campaign-card,flash-campaign-products}.tsx`, ใหม่ `home/components/campaigns/flash-campaign-item.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, `product-preview/index.tsx`, ใหม่ `src/fs-n5-campaign-quota-full.test.tsx`, unit เดิมตาม AC-604 (5) (รวม `src/fs-33-pdp-regular-price.test.ts`), ใหม่ `e2e/fs-n5-campaign-quota-full.spec.ts`, `e2e/{fs-43-flash-campaign-page,fs-44-flash-campaign-card}.spec.ts` | ~95 + ~340 test | AC-604–605 | **FS-N4** (ไฟล์ `flash-sale/index.tsx`, e2e `fs-43`/`fs-44`) | ✓ ก่อน/หลัง |
 
 ลำดับ: FS-N4 → FS-N5 → GB-N12 (GB-N12 ใช้ prop `flashCampaignId` ของ `PaginatedProducts` เพื่อข้ามป้ายกลุ่ม — spec 04 กฎ 65f) · แยกจาก FS-N4 เพราะรวมแล้ว ~650 LOC
 
@@ -1501,7 +1501,7 @@ none — owner ตัดสินคำ "สิทธิ์หมดแล้ว
 ไม่ใส่ opacity บนข้อความ) เพื่อให้ contrast ≥ 4.5:1 — owner เปลี่ยนเป็นจางด้วย opacity ทั้งใบได้ แต่ข้อความ muted จะต่ำกว่า 4.5:1 (ต้องยอมรับข้อนี้ก่อน)
 
 ## Follow-up r76b — FS-N6 "เหลือ N ชิ้น" บนการ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" ใช้ข้อมูลสดชุดเดียวกับชิ้นสินค้า (owner 2026-12-26)
-Status: approved (owner 2026-12-26 — Q-R76B-6 = ข: แก้หน้า "ดูทั้งหมด" ด้วย) · ตรวจบน develop `2bf9fcd0` · กฎข้อ 58 · AC-662–664 · ไม่มี ADR ใหม่ (ไม่เปลี่ยน ADR-017 — หน้าแรกยัง cache; ข้อมูลสดมาจาก request เดิมของ FS-14)
+Status: done (☑ FS-N6 #1117 ผ่าน train #1118 — ปิด r76b 2026-12-26; เอกสาร #1113) · approved (owner 2026-12-26 — Q-R76B-6 = ข: แก้หน้า "ดูทั้งหมด" ด้วย) · ตรวจบน develop `2bf9fcd0` · กฎข้อ 58 · AC-662–664 · ไม่มี ADR ใหม่ (ไม่เปลี่ยน ADR-017 — หน้าแรกยัง cache; ข้อมูลสดมาจาก request เดิมของ FS-14)
 Goal (owner's words — ผ่าน session หลัก 2026-12-26): หัวการ์ด "เหลือ N ชิ้น" มาจากข้อมูลหน้าแรกที่ cache ~60–90 วินาที ขณะชิ้นสินค้าอ่านสดฝั่ง client → ขายครบแล้วหัวการ์ดยัง "เหลือ 1 ชิ้น"
 คู่กับ "สิทธิ์หมดแล้ว" (เฉพาะแคมเปญ `show_remaining`) — ให้หัวการ์ดแสดงจำนวนคงเหลือจากข้อมูลสดชุดเดียวกับชิ้นสินค้า ไม่เพิ่ม request ต่อหน้า; ข้อมูลสดยังไม่พร้อม → ใช้ค่าเดิมจาก server;
 owner 2026-12-26 (Q-R76B-6 = ข): แก้หน้า "ดูทั้งหมด" ของแคมเปญด้วย
@@ -1588,7 +1588,7 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
 ### Tasks (r76b — FS-N6)
 | ID | Task | ไฟล์ที่แตะ | ขนาด | AC | Depends | UI/qa |
 |----|------|------|------|----|---------|------|
-| FS-N6 | "เหลือ N ชิ้น" บนหัวการ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" จากข้อมูลสดชุดเดียวกับชิ้นสินค้า (กฎ 58) | `lib/util/flash-sale.ts` (`CardFlashState.sales`, `flashRemainingText`), `products/components/flash-sale/index.tsx`, `lib/data/flash-card-prices.ts`, `home/components/campaigns/flash-campaign-card.tsx`, ใหม่ `home/components/campaigns/flash-campaign-remaining.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, ใหม่ unit + e2e, unit เดิมตาม AC-662 | ~110 + ~340 test | AC-662–664 | PR เอกสาร r76b | ✓ ก่อน/หลัง |
+| FS-N6 | ☑ #1117 (train #1118) "เหลือ N ชิ้น" บนหัวการ์ดแคมเปญแฟลชหน้าแรก + หน้า "ดูทั้งหมด" จากข้อมูลสดชุดเดียวกับชิ้นสินค้า (กฎ 58) | `lib/util/flash-sale.ts` (`CardFlashState.sales`, `flashRemainingText`), `products/components/flash-sale/index.tsx`, `lib/data/flash-card-prices.ts`, `home/components/campaigns/flash-campaign-card.tsx`, ใหม่ `home/components/campaigns/flash-campaign-remaining.tsx`, `store/templates/{flash-campaign,paginated-products}.tsx`, ใหม่ unit + e2e, unit เดิมตาม AC-662 | ~110 + ~340 test | AC-662–664 | PR เอกสาร r76b | ✓ ก่อน/หลัง |
 
 ลำดับ: FS-N6 ขนานกับสาย CORE-N35/N36 ได้ (ไม่มีไฟล์ร่วม) · ไฟล์ร่วมกับ r75: `home/components/campaigns/*` (GB-N24/GB-N25) — ตัวที่ merge หลัง sync เก็บทั้งสองฝั่ง และรัน e2e ของการ์ดหน้าแรกทั้งหมด
 (`fs-44`, `fs-n5`, `group-buy-home-campaigns`, `gb-n14`, `gb-n24`/`gb-n25` ถ้ามีแล้ว) · × feature: ไม่แตะ
@@ -1596,6 +1596,16 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
 ### Open questions (r76b — FS-N6)
 - ☑ **Q-R76B-6** (owner 2026-12-26 ตอบ ข) (FS-N6) หน้า "ดูทั้งหมด" แก้ด้วย — ย้ายบรรทัด "เหลือ N ชิ้น" ลงมาเหนือรายการสินค้าแล้วอ่านจาก response เดียวกับการ์ด (ไม่เพิ่ม request) → กฎ 58g, AC-664 ·
   ทางเลือกที่ไม่เลือก: (ก) แก้เฉพาะหน้าแรก
+
+## Follow-up หลัง r76 — spec 03 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ review/qa r74/r76b ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| FS-N7 | flaky `e2e/fs-33-pdp-regular-price.spec.ts:152` (a) ที่ 375px — ตะกร้ามีครบสิทธิ์แล้ว (CI #1101 retry ผ่าน; PR ไม่แตะไฟล์นี้) | CI #1101 2026-12-26 | — | ☐ |
+| FS-N8 | PDP `flash-remaining` (`flash-sale/index.tsx`) สร้างข้อความ "เหลือ N ชิ้น" เองด้วยเงื่อนไขต่างจาก `flashRemainingText` → ใช้ helper เดียว + unit FS-N6 เช็กซ้ำหลัง poll ว่าตัวนับไม่เพิ่ม | review #1117, qa #1117 | — | ☐ |
+
+หมายเหตุ: qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ตรวจแล้วถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 (ไม่ใช่บั๊ก — review #1127)
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน

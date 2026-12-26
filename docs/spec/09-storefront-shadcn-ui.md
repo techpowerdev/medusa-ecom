@@ -2424,6 +2424,15 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
 ### Open questions (r73 — spec 09)
 none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy/error/focus เดิมที่การ์ด) planner เลือกเพื่อคงกฎ 118b/124b/127 ตรงตัว; ทางแบบ LINE (dialog ค้างระหว่างลบ + error ใน dialog) ต้องเปลี่ยนกฎ 124b
 
+## Follow-up หลัง r76 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ review/qa r74–r76 ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 | review #1122 | — | ☐ |
+| SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` | qa #1117 | — | ☐ |
+| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) | review #1106 | — | ☐ |
+
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
   D4 = ก, D5 = ก; ความสูงช่อง 36px ตาม default ของ shadcn; เพิ่มกติกาการจัดวาง (กฎ 37, AC-37) — breakpoint ตาม class มาตรฐานของ Tailwind: คู่ช่องตั้งแต่ `md:` (owner 2026-11-27)
