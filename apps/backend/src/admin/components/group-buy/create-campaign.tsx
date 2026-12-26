@@ -13,7 +13,10 @@ import {
   campaignFormSchema,
   emptyCampaignForm,
   isEndsAtPast,
+  isTargetReachField,
   newIdempotencyKey,
+  TARGET_REACH_ERROR,
+  targetReachErrorsToClear,
   toCampaignBody,
 } from "../../lib/group-buy-form"
 import { useSingleFlight } from "../../lib/single-flight"
@@ -113,6 +116,15 @@ export const CreateCampaign = ({
     submitOnce.release()
   }, [open, form, submitOnce])
 
+  // GB-N36 (spec 04 กฎ 91): ช่องในชุดของกฎ 72 เปลี่ยน → ล้าง error ของกฎ 72 ทั้งชุด (submit ใหม่ตรวจอีกครั้ง)
+  useEffect(() => {
+    const { unsubscribe } = form.watch((_values, { name }) => {
+      const stale = targetReachErrorsToClear(name, form.formState.errors)
+      if (stale.length) form.clearErrors(stale)
+    })
+    return unsubscribe
+  }, [form])
+
   const create = useMutation({
     mutationFn: groupBuyApi.createCampaign,
     onSuccess: () => {
@@ -133,7 +145,11 @@ export const CreateCampaign = ({
           return
         }
         for (const [field, message] of Object.entries(result.fields)) {
-          form.setError(field === "product" ? "product_id" : (field as keyof CampaignForm), { message })
+          if (isTargetReachField(field)) {
+            form.setError(field, { type: TARGET_REACH_ERROR, message })
+          } else {
+            form.setError(field === "product" ? "product_id" : (field as keyof CampaignForm), { message })
+          }
         }
         return
       }

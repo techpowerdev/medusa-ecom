@@ -203,7 +203,7 @@
       "percentageMax": "Percentage discount cannot exceed 100",
       "product": "Select the product of this campaign",
       "maxQuantityBelowUnits": "Max discounted quantity must be at least max units per person",
-      "targetUnreachable": "Target can't be reached: {{target}} > {{limits}}"
+      "targetUnreachable": "Target can't be reached: {{target}} exceeds {{limits}}"
     }
   },
   "flashSale": {

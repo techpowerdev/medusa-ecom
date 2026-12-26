@@ -114,6 +114,18 @@ const TARGET_REACH_FIELDS = {
 } as const satisfies Record<string, FieldName>
 type TargetReachField = keyof typeof TARGET_REACH_FIELDS
 
+// GB-N36 (spec 04 กฎ 91): error ของกฎ 72 ผูกเป็นชุด — ฟอร์ม setError ด้วย type นี้ แล้วล้างทั้งชุดเมื่อช่องในชุด (รวม target_type) เปลี่ยน
+// (react-hook-form ตรวจซ้ำเฉพาะช่องที่เปลี่ยน — error ของช่องอื่นในชุดจะค้างจน submit ใหม่) error รูปค่า (schema) ไม่ถูกแตะ
+export const TARGET_REACH_ERROR = "targetReach"
+export const isTargetReachField = (field: string): field is TargetReachField => Object.prototype.hasOwnProperty.call(TARGET_REACH_FIELDS, field)
+export const targetReachErrorsToClear = (
+  changed: string | undefined,
+  errors: Partial<Record<string, { type?: unknown } | undefined>>
+): TargetReachField[] =>
+  changed && (changed === "target_type" || isTargetReachField(changed))
+    ? (Object.keys(TARGET_REACH_FIELDS) as TargetReachField[]).filter((field) => errors[field]?.type === TARGET_REACH_ERROR)
+    : []
+
 type FormField = "max_quantity" | "product" | TargetReachField
 export type FormFieldErrors = Partial<Record<FormField, string>>
 
@@ -124,7 +136,7 @@ class FormError extends Error {
   }
 }
 
-// กฎข้อ 72: ใช้ helper ตัวเดียวกับ backend (GB-N18) — ข้อความต่อรายการ "<เป้า> > <ขีดจำกัด> × …" ชื่อช่องผ่าน FIELD_NAMES
+// กฎข้อ 72: ใช้ helper ตัวเดียวกับ backend (GB-N18) — ข้อความต่อรายการ "<เป้า> เกิน <ขีดจำกัด> × …" (GB-N36 กฎ 91) ชื่อช่องผ่าน FIELD_NAMES
 // ช่องที่อยู่หลายรายการได้ข้อความของทุกรายการต่อกันด้วย "; "
 type TargetReachValues = { target_type: string; target_value: number } & Record<
   Exclude<TargetReachField, "target_value">,

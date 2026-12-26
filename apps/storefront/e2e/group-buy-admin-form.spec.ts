@@ -672,7 +672,7 @@ test.describe("GB-N19: ฟอร์มสร้างแคมเปญ — เ�
         await expect(targetError).toBeVisible()
         await expect(maxPeopleError).toBeVisible()
         for (const error of [targetError, maxPeopleError]) {
-          await expect(error).toHaveText("Target can't be reached: Target 6 > Max people per group 5")
+          await expect(error).toHaveText("Target can't be reached: Target 6 exceeds Max people per group 5")
         }
         for (const key of ["target_value", "max_people_per_group"]) {
           await expect(page.getByTestId(`gb-field-${key}`)).toHaveAttribute("aria-invalid", "true")
@@ -690,6 +690,96 @@ test.describe("GB-N19: ฟอร์มสร้างแคมเปญ — เ�
 
       await step("แก้ target เป็น 5 (= max people per group) แล้ว submit → POST 1 ครั้ง 200 และ modal ปิด", async () => {
         await page.getByTestId("gb-field-target_value").fill("5")
+        const response = page.waitForResponse(
+          (res) => res.request().method() === "POST" && new URL(res.url()).pathname === CAMPAIGNS_PATH
+        )
+        await page.getByTestId("gb-campaign-create-submit").click()
+        const res = await response
+        expect(res.status()).toBe(200)
+        created.push((await res.json()).campaign.id)
+        expect(postCount).toBe(1)
+        await expect(page.getByTestId("gb-campaign-create-submit")).toHaveCount(0)
+      })
+    } finally {
+      for (const id of created) {
+        const del = await request.delete(`${BACKEND_URL}${CAMPAIGNS_PATH}/${id}`, { headers: admin })
+        expect.soft(del.ok(), `ลบแคมเปญของ test ${id}: ${del.status()}`).toBe(true)
+      }
+    }
+  })
+})
+
+// GB-N36 (spec 04 กฎ 91, AC-710): error ของกฎ 72 เป็นชุด — แก้ช่องหนึ่งในชุดแล้ว error ของช่องอื่นในชุดหายด้วย (ไม่ค้างจน submit ใหม่);
+// submit ใหม่ตรวจกฎ 72 อีกครั้ง; ถ้อยคำ "exceeds" (lng=en — ADR-031)
+test.describe("GB-N36: ฟอร์มสร้างแคมเปญ — ล้าง error ของเป้าที่ไม่มีทางครบทั้งชุด", () => {
+  test.use({ viewport: { width: 1280, height: 900 }, evidenceTarget: { feature: "r77", taskId: "GB-N36" } })
+
+  test("AC-710: people 6 / max people 5 → แก้ max people เป็น 6 → error ทั้งสองช่องหาย POST 0; แก้ target 7 แล้ว submit → error กลับมา; target 6 → สร้างสำเร็จ", async ({
+    page,
+    request,
+    step,
+    evidence,
+  }) => {
+    test.setTimeout(120_000)
+    const admin = await adminHeaders(request)
+    const token = `GBN36${Date.now()}`
+    const productTitle = `${token} product`
+    await createProduct(request, admin, productTitle)
+    let postCount = 0
+    await page.route(`**${CAMPAIGNS_PATH}`, async (route) => {
+      if (route.request().method() === "POST") postCount++
+      await route.continue()
+    })
+    const targetError = page.getByTestId("gb-target-value-error")
+    const maxPeopleError = page.getByTestId("gb-max-people-per-group-error")
+    const showErrors = async (name: string) => {
+      await page.getByTestId("gb-field-target_value").evaluate((el) => el.parentElement?.parentElement?.scrollIntoView())
+      await evidence(name)
+    }
+    const created: string[] = []
+
+    try {
+      await step("กรอก people 6 / max people per group 5 แล้ว submit → error ใต้ทั้งสองช่อง", async () => {
+        await openCreateForm(page)
+        await fillValidForm(page, `${token} campaign`)
+        await pickProduct(page, productTitle)
+        await page.getByTestId("gb-field-target_type").click()
+        await page.getByTestId("gb-option-target_type-people").click()
+        await expect(page.getByTestId("gb-field-target_type")).toContainText("people")
+        await page.getByTestId("gb-field-target_value").fill("6")
+        await page.getByTestId("gb-field-max_people_per_group").fill("5")
+        await page.getByTestId("gb-campaign-create-submit").click()
+        for (const error of [targetError, maxPeopleError]) {
+          await expect(error).toHaveText("Target can't be reached: Target 6 exceeds Max people per group 5")
+        }
+        await showErrors("before-edit-1280")
+      })
+
+      await step("แก้ max people per group เป็น 6 (ไม่ submit) → error ของทั้งสองช่องหาย aria-invalid ไม่ใช่ true และ POST = 0", async () => {
+        await page.getByTestId("gb-field-max_people_per_group").fill("6")
+        await expect(targetError).toBeHidden()
+        await expect(maxPeopleError).toBeHidden()
+        for (const key of ["target_value", "max_people_per_group"]) {
+          await expect(page.getByTestId(`gb-field-${key}`)).not.toHaveAttribute("aria-invalid", "true")
+        }
+        expect(postCount).toBe(0)
+        await page.getByTestId("gb-field-max_people_per_group").blur()
+        await showErrors("after-edit-1280")
+      })
+
+      await step("แก้ target เป็น 7 แล้ว submit → error ของชุดกลับมาด้วยค่าใหม่ POST = 0", async () => {
+        await page.getByTestId("gb-field-target_value").fill("7")
+        await page.getByTestId("gb-campaign-create-submit").click()
+        for (const error of [targetError, maxPeopleError]) {
+          await expect(error).toHaveText("Target can't be reached: Target 7 exceeds Max people per group 6")
+        }
+        expect(postCount).toBe(0)
+      })
+
+      await step("แก้ target เป็น 6 แล้ว submit → POST 1 ครั้ง 200 และ modal ปิด", async () => {
+        await page.getByTestId("gb-field-target_value").fill("6")
+        await expect(targetError).toBeHidden()
+        await expect(maxPeopleError).toBeHidden()
         const response = page.waitForResponse(
           (res) => res.request().method() === "POST" && new URL(res.url()).pathname === CAMPAIGNS_PATH
         )

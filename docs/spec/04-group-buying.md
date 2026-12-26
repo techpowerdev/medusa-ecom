@@ -1960,7 +1960,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม (กฎ 85, AC-691–692) | builder #1116 | — | ☑ |
 | GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☑ (กฎ 84, AC-679) |
 | GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☑ (กฎ 90, AC-706–708) |
-| GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
+| GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☑ (กฎ 91, AC-709–711) |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` | review #1100, #1105, #1089, #1116 | — | ☐ |
 | GB-N39 | หน้า `/g/` ของแคมเปญที่ไม่ live (admin ปิด/หมดเวลา) ยังแสดงนับถอยหลัง/ความคืบหน้าของกลุ่ม → แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า; sold_out ที่ยัง live คงเดิม (owner Q-GB-N39 2026-12-26 · ข้ามเลข GB-N38 — ดูหมายเหตุด้านบน) | review #1132–#1134 | GB-N27, GB-N28, GB-N29 | ☑ (กฎ 89, AC-693–694) |
 
@@ -2079,6 +2079,21 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
   leave ผ่าน route 200 membership `cancelled` → `sold_out: false`; ไม่มี `cancelGroupMembership`/`addGroupMembership` ตรงใน test นี้
 - ☑ AC-708 (กฎ 90a) unit `membership-status.unit.spec.ts`: ค่า = `["joined","awaiting_payment","paid"]`; ไม่มีไฟล์ใน `src/` (นอก `__tests__`/`admin`) ที่ประกาศ list นี้ซ้ำหรือมีชื่อ `COUNTED_MEMBERSHIP_STATUSES`;
   `service.ts` + `join-group.ts`/`create-group.ts`/`leave-group.ts` import จาก `utils/membership-status` — ล้มบน develop
+
+#### GB-N36 — ฟอร์มสร้างแคมเปญล้าง error ของกฎ 72 ทั้งชุด + ถ้อยคำ "เกิน" (กฎ 91, AC-709–711)
+91. (GB-N36 — **แก้กฎ 72**) (a) ฟอร์ม "Create campaign" (`create-campaign.tsx`) `setError` ของกฎ 72 ด้วย `type: TARGET_REACH_ERROR` (`"targetReach"`); เมื่อช่องในชุด
+    (`target_type`, `target_value`, `max_total_orders`, `max_units_per_person`, `max_people_per_group`) เปลี่ยน → `clearErrors` error ชนิดนี้**ทุกช่องในชุด** (helper pure
+    `targetReachErrorsToClear` ใน `group-buy-form.ts`; subscription `form.watch` ของ react-hook-form) — เดิม react-hook-form ตรวจซ้ำเฉพาะช่องที่เปลี่ยน error ของช่องอื่นในชุดจึงค้างจน submit ใหม่;
+    error รูปค่า (schema) ของช่องอื่นไม่ถูกแตะ; ยังไม่ตรวจกฎ 72 ระหว่างพิมพ์ — submit ใหม่ตรวจอีกครั้ง (ค่ายังขัด → error กลับมา, POST 0)
+    (b) ข้อความ `form.errors.targetUnreachable` ใช้คำแทน ">" ให้ตรงกันสองภาษา: en "Target can't be reached: Target 6 exceeds Max people per group 5",
+    th "ไม่มีทางครบเป้า: เป้าหมาย 6 เกิน จำนวนคนสูงสุดต่อกลุ่ม 5" (ขีดจำกัดหลายตัวยังคั่นด้วย " × ")
+- ☑ AC-709 (กฎ 91a) unit `group-buy-form.unit.spec.ts` `targetReachErrorsToClear`: ช่องใดในชุด (รวม `target_type`) เปลี่ยน → คืนทุกช่องที่มี error `targetReach`; error ชนิดอื่น (schema)
+  และช่องนอกชุด (`max_quantity`) ไม่คืน; ช่องนอกชุด/ไม่มีชื่อเปลี่ยน → `[]` — ล้มบน develop
+- ☑ AC-710 (กฎ 91a) e2e admin (`lng=en`) `group-buy-admin-form.spec.ts` (describe GB-N36) ที่ 1280: people 6 / max people 5 submit → error ใต้สองช่อง; แก้ max people เป็น 6 (ไม่ submit)
+  → `gb-target-value-error` และ `gb-max-people-per-group-error` ซ่อนทั้งคู่, `aria-invalid` ไม่ใช่ `true`, POST 0; แก้ target 7 แล้ว submit → error สองช่องกลับมา (ค่าใหม่) POST 0;
+  target 6 → POST 1 ครั้ง 200 — ล้มบน develop (`gb-target-value-error` ยังมองเห็นหลังแก้ max people)
+- ☑ AC-711 (กฎ 91b) unit `i18n-group-buy.unit.spec.ts`: ข้อความ 3 ช่อง en "… exceeds … × …" และ th "… เกิน … × …" ตรงตัว, ค่า `targetUnreachable` ทั้ง en/th ไม่มี ">";
+  unit/e2e ของ AC-613 ปรับถ้อยคำตาม
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
