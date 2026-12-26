@@ -198,3 +198,76 @@ test("AC-625 1280: grid 2 คอลัมน์ — ใบ 1–2 top เท่�
     await evidence("04-home-campaigns-1280")
   })
 })
+
+/**
+ * GB-N30 (spec 04 กฎ 86, AC-699): สั่งเลื่อนแล้วเก็บ `transform` ของแถวทุก animation frame 20 เฟรม (~330ms) — ใน page เดียวกับการสั่ง
+ * (ไม่มีช่วงหน่วงของ Playwright ระหว่างสั่งกับวัด) · `keyboard` = ส่ง keydown ArrowRight จาก element ที่ focus อยู่ (keydown ของ Carousel)
+ * · ไม่ส่ง = วัดต่อจากการกระทำก่อนหน้า (เช่น `mouse.up`)
+ */
+const sampleTransforms = (page: Page, keyboard: boolean) =>
+  page.evaluate(async (sendKey) => {
+    const list = document.querySelector<HTMLElement>('[data-testid="home-campaigns-list"]')!
+    const before = getComputedStyle(list).transform
+    if (sendKey) document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }))
+    const samples: string[] = []
+    for (let i = 0; i < 20; i++) {
+      await new Promise<void>((r) => requestAnimationFrame(() => r()))
+      samples.push(getComputedStyle(list).transform)
+    }
+    return { before, samples }
+  }, keyboard)
+
+test("AC-699 390: prefers-reduced-motion reduce → ลูกศรคีย์บอร์ดและการปัดหยุดที่ใบถัดไปทันที ไม่มีเฟรมกลางทาง (ไม่ reduce ยังไหลตามเดิม)", async ({
+  page,
+  step,
+}) => {
+  test.setTimeout(FRESH_WITHIN_MS + 90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  /** x ของใบแรกตอนเปิดหน้า = ตำแหน่ง snap (ใบที่เลื่อนมาหยุดตรงแนวเดียวกัน — กฎ 79b) */
+  let snapX = 0
+
+  await step("เปิดหน้าแรกจนเห็นการ์ดทั้ง 3 แคมเปญ (ไม่ reduce)", async () => {
+    await openHome(page)
+    await page.getByTestId("home-campaigns").scrollIntoViewIfNeeded()
+    snapX = (await settledBoxes(page))[0].x
+    await expect(page.getByTestId("home-campaigns").getByRole("region")).not.toHaveAttribute("data-reduced-motion", "true")
+  })
+
+  await step("ไม่ reduce: ลูกศรขวาแล้วแถวไหล — มีค่า transform กลางทางมากกว่าหนึ่งค่า (พิสูจน์ว่าการวัดจับ animation ได้)", async () => {
+    await items(page).first().getByTestId("group-campaign-link").focus()
+    const { before, samples } = await sampleTransforms(page, true)
+    expect(new Set(samples).size, "มีเฟรมกลางทาง").toBeGreaterThan(1)
+    expect(samples.at(-1), "แถวขยับ").not.toBe(before)
+    const boxes = await settledBoxes(page)
+    expect(boxes[1].x, "ใบที่สองหยุดตรงแนว content").toBe(snapX)
+  })
+
+  await step("เปลี่ยนเป็น reduce ระหว่างเปิดหน้า แล้วกดลูกศรขวา → ใบที่สาม (ปลายแถว) มาทันที ทุกเฟรมเป็นค่าสุดท้าย", async () => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    // wrapper render ค่าใหม่แล้ว (Embla reInit ด้วย option ใหม่ใน commit เดียวกัน)
+    await expect(page.getByTestId("home-campaigns").getByRole("region")).toHaveAttribute("data-reduced-motion", "true")
+    await items(page).nth(1).getByTestId("group-campaign-link").focus()
+    const { before, samples } = await sampleTransforms(page, true)
+    expect(samples[0], "เฟรมแรกหลังกดเป็นตำแหน่งใหม่แล้ว").not.toBe(before)
+    expect(new Set(samples).size, "ไม่มีเฟรมกลางทาง").toBe(1)
+    const boxes = await settledBoxes(page)
+    // ใบสุดท้ายหยุดที่ปลายแถว (Embla ตัด snap ที่เลยปลาย) — อยู่ในจอทั้งใบ
+    expect(boxes[2].x, "ใบที่สามเข้ามาในจอ").toBeGreaterThanOrEqual(0)
+    expect(boxes[2].x + boxes[2].width, "ใบที่สามอยู่ในจอทั้งใบ").toBeLessThanOrEqual(390)
+  })
+
+  await step("reduce: ปัด (mouse drag) ขวากลับ → หลังปล่อยเมาส์ทุกเฟรมเป็นตำแหน่ง snap ใบที่สอง", async () => {
+    const b = (await items(page).nth(2).boundingBox())!
+    const y = b.y + 16
+    await page.mouse.move(b.x + 20, y)
+    await page.mouse.down()
+    await page.mouse.move(b.x + 120, y, { steps: 5 })
+    await page.mouse.move(b.x + b.width - 20, y, { steps: 5 })
+    await page.mouse.up()
+    const { samples } = await sampleTransforms(page, false)
+    expect(new Set(samples).size, "หลังปล่อยไม่มีเฟรมกลางทาง").toBe(1)
+    const boxes = await settledBoxes(page)
+    expect(boxes[1].x, "ใบที่สองหยุดตรงแนว content").toBe(snapX)
+  })
+})

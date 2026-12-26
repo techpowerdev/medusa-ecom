@@ -1954,7 +1954,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☐ |
 | GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☐ |
 | GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☐ |
-| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
+| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☑ (กฎ 86, AC-698–699; iOS Safari จริงรอ owner) |
 | GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
 | GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
 | GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม | builder #1116 | — | ☐ |
@@ -1962,6 +1962,20 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
 | GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` | review #1100, #1105, #1089, #1116 | — | ☐ |
+
+#### GB-N30 — carousel `home-campaigns` เคารพ prefers-reduced-motion (กฎ 86, AC-698–699)
+86. (GB-N30 — เพิ่มจากกฎ 79b) wrapper `SwipeRow` (`src/components/carousel.tsx`; `ui/carousel.tsx` ตรงผล CLI ไม่แก้) อ่าน `(prefers-reduced-motion: reduce)`
+    ด้วย `matchMedia` (ฟัง `change` — เปลี่ยนค่าระหว่างเปิดหน้าก็มีผล; ฝั่ง server ถือว่าไม่ reduce) เมื่อ reduce:
+    (a) ส่ง option `duration: 0` ให้ Embla → `scrollNext`/`scrollPrev`/ลูกศรคีย์บอร์ดเลื่อนถึงใบถัดไปในเฟรมเดียว (Embla 8.6 ถือ duration 0 เป็น instant);
+    (b) หลังปล่อยนิ้ว/เมาส์ (event `pointerUp` — Embla ใช้ความเร็วตายตัวไม่อ่าน option) สั่ง `scrollTo(<snap ที่เลือก>, true)` (jump) หยุดที่ snap ทันที;
+    ระหว่างลากใบยังตามนิ้ว (ควบคุมโดยตรง ไม่ใช่ animation) · (c) region มี `data-reduced-motion="true"` เมื่อ option ของ reduce มีผล (e2e รอ attribute นี้);
+    ไม่ reduce → option เดิมของกฎ 79 ทุกอย่าง (ไม่มี `duration`, ไม่ฟัง `pointerUp`) · (d) ปัดบน iOS Safari จริง: ในเครื่องไม่มี browser webkit ของ Playwright
+    (ห้าม `playwright install` — CLAUDE.md) → owner ทดสอบบนมือถือจริง (ไม่บล็อก task)
+- ☑ AC-698 (กฎ 86a–c) unit `src/gb-n30-carousel-reduced-motion.test.tsx` (Carousel ของ shadcn จริง, mock เฉพาะ hook ของ Embla): reduce → option มี `duration: 0` และ option เดิม
+  (`align`, `breakpoints`) ยังอยู่, `pointerUp` → `scrollTo(<selected>, true)`; ไม่ reduce → ไม่มี `duration` และ `pointerUp` ไม่ jump; เปลี่ยนค่า media ระหว่างเปิดหน้า → option ตามค่าใหม่
+- ☑ AC-699 (กฎ 86) e2e `e2e/gb-n25-home-campaigns-layout.spec.ts` (390, แคมเปญ 3 ใบ): เก็บ `transform` ของ `home-campaigns-list` ทุก animation frame 20 เฟรมใน page เดียวกับการสั่ง —
+  ไม่ reduce: ลูกศรขวา → มีค่ากลางทาง > 1 ค่า (การวัดจับ animation ได้); `emulateMedia({ reducedMotion: "reduce" })` ระหว่างเปิดหน้า → ลูกศรขวา: เฟรมแรกเป็นตำแหน่งใหม่และทุกเฟรมค่าเดียว;
+  ปัด (mouse drag) กลับ → หลังปล่อยทุกเฟรมค่าเดียวและใบที่สองหยุดที่ตำแหน่ง snap · ล้มบน develop (reduce ได้ 20 ค่าใน 20 เฟรม)
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
