@@ -4955,7 +4955,7 @@ closure: CORE-N29/N30/N31 → `backend-tests` (+ admin e2e ของ N31); CORE-
 - ☑ ADR-056 accepted (owner 2026-12-25) — ธงใน `promotion.metadata` แทน module ใหม่
 
 ## Follow-up r76b — ย้ายรายการโค้ดสาธารณะเข้า dialog "โค้ดส่วนลด" (owner 2026-12-26)
-Status: done (☑ CORE-N35 #1115, CORE-N36 #1120, CORE-N37 #1122, CORE-N38 #1126 — ปิด r76b 2026-12-26; เอกสาร #1113; CORE-N39 ☑ follow-up หลัง r76 — กฎ 221, AC-666–667) · approved (owner 2026-12-26 — Q-R76B-1..5 = ก) · ตรวจบน develop `85cff42b` (หลัง CORE-N32 #1104 และ CORE-N33 train #1108) · ต่อจากกฎข้อ 216 · กฎ 217–219 ·
+Status: done (☑ CORE-N35 #1115, CORE-N36 #1120, CORE-N37 #1122, CORE-N38 #1126 — ปิด r76b 2026-12-26; เอกสาร #1113; CORE-N39 ☑ #1128 (stack #1138) follow-up หลัง r76 — กฎ 221, AC-666–667) · approved (owner 2026-12-26 — Q-R76B-1..5 = ก) · ตรวจบน develop `85cff42b` (หลัง CORE-N32 #1104 และ CORE-N33 train #1108) · ต่อจากกฎข้อ 216 · กฎ 217–219 ·
 AC-655–661 · task CORE-N35, CORE-N36 · (เพิ่ม 2026-12-26: กฎ 220, AC-665, CORE-N38/N39 — ภาคผนวก ADR-009) · ไม่มี ADR ใหม่ (เป็นการจัดวาง UI ภายใน ADR-030 — Dialog ของ shadcn ที่มีอยู่แล้ว)
 Goal (owner's words — ผ่าน session หลัก 2026-12-26): "แก้ที่ UI ให้เป็น dialog หรือ popup หรือที่เหมาะสม กดแล้วเด้งขึ้นมา ให้กรอกโค้ดที่รู้ หรือเลือกจากในรายการที่แสดงในนั้นแทน
 ไม่ต้องแสดงรายการโค้ดทั้งหมดในหน้าตลอด" — เดิม CORE-N32 แสดงการ์ดทุกใบใต้ช่องกรอกโค้ด หัวข้อ "โค้ดส่วนลดที่ใช้ได้" ซึ่งคล้าย "โค้ดส่วนลดที่ใช้:" จนสับสน
@@ -5122,7 +5122,7 @@ evidence `docs/evidence/r76/<TASK>/` ≤ 5 รูป/task
 | CORE-N36 | ☑ #1120 (train #1123) ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | `discount-code/index.tsx`, ใหม่ `src/core-n36-flash-confirm-in-dialog.test.tsx`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`, unit ของ CORE-N33 | ~60 + ~170 test | AC-659–660 | **CORE-N35** | ✓ 390 |
 | CORE-N37 | ☑ #1122 hotfix e2e flaky (develop แดงหลัง #1118): AC-267 (D1) ที่ 375 วัดช่อง/ปุ่มขณะ padding ของ `discount-apply-button` ยัง transition หลังจบ loading (`transition-all` + `has-[>svg]:px-3`) — รอปุ่มพ้น `aria-busy` และ `getAnimations()` ของปุ่มจบก่อนวัด; กฎ D1 (tolerance 1px) คงเดิม ไม่แก้ layout | `e2e/sfui-26g-discount-field-error.spec.ts` | ~5 test | AC-267 (D1 — ไม่เปลี่ยนถ้อยคำ) | — | — |
 | CORE-N38 | ☑ #1126 bug: โค้ดที่ใช้ไม่ได้ (`draft`/`inactive`/campaign ไม่อยู่ในช่วง) ทำให้แฟลชหลุด — นับเฉพาะโค้ดที่ active ใน context exclusivity และ hook `validate` (กฎ 220a–c) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก 2026-12-26) | ~15 + ~210 test | AC-665 | — | — |
-| CORE-N39 | ☑ (ทาง ข — กฎ 221, AC-666–667 ในหัวข้อ "Follow-up หลัง r76") โค้ดที่ active แต่ไม่ผ่าน rule/currency/limit/งบ campaign ต้องไม่ทำให้แฟลชหลุด: dry run `computeActions` ใน hook ด้วย context `"true"` ถ้าไม่มี action ของโค้ด manual ตัวใดให้ใช้ `"false"` (กฎ 220d) — dry run ทุกครั้งที่มีโค้ด manual active (กฎ 221b) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n39-unusable-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก CORE-N39) | ~30 + ~230 test | AC-666–667 | **CORE-N38** | — |
+| CORE-N39 | ☑ #1128 (stack #1138) (ทาง ข — กฎ 221, AC-666–667 ในหัวข้อ "Follow-up หลัง r76") โค้ดที่ active แต่ไม่ผ่าน rule/currency/limit/งบ campaign ต้องไม่ทำให้แฟลชหลุด: dry run `computeActions` ใน hook ด้วย context `"true"` ถ้าไม่มี action ของโค้ด manual ตัวใดให้ใช้ `"false"` (กฎ 220d) — dry run ทุกครั้งที่มีโค้ด manual active (กฎ 221b) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n39-unusable-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก CORE-N39) | ~30 + ~230 test | AC-666–667 | **CORE-N38** | — |
 
 ลำดับ: CORE-N32 ☑ → CORE-N33 → CORE-N35 → CORE-N36 → **CORE-N34** (CORE-N34 Depends = CORE-N36; ทำตามกฎ 219 + AC-661) · ทั้งสายแตะ `discount-code/index.tsx` จึงต่อกันเป็น stack ห้ามขนาน ·
 release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ลำพังคือรายการเต็มหน้าที่ owner ไม่ต้องการ) · CORE-N31 (admin) ขนานกับสายนี้ได้ · ไม่มี migration · × feature: ไม่แตะ
@@ -5146,20 +5146,22 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 - ☑ **Q-R76B-4** (owner 2026-12-26 ตอบ ก) (CORE-N35) คงคำ "เพิ่มโค้ดส่วนลด" + "มี N โค้ดให้เลือก" เมื่อมีโค้ดสาธารณะ; หัวข้อในกล่อง "เลือกโค้ดของร้าน" → กฎ 217c–d · ไม่เลือก: (ข) ไม่บอกจำนวน, (ค) "ใช้โค้ดส่วนลด"
 - ☑ **Q-R76B-5** (owner 2026-12-26 ตอบ ก) (CORE-N34) notice ของโค้ดจากลิงก์เมื่อ login + มีสินค้า อยู่ในสรุปเหนือปุ่ม; ตะกร้ามีแฟลช → `pending-promo-apply` เปิด dialog ที่หน้ายืนยัน → กฎ 219 · ไม่เลือก: (ข) บนสุดของหน้า
 
-## Follow-up หลัง r76 — spec 01 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ review/qa r76/r76b ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · ยังไม่มีกฎ/AC — planner เขียนกฎ/AC ก่อนเริ่ม · CORE-N39 อยู่ในตาราง "Tasks (r76b — spec 01)"
+## Follow-up หลัง r76 — spec 01 (r77 — ปิดแล้ว 2026-12-26)
+ที่มา: notes ของ review/qa r76/r76b ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · CORE-N39 อยู่ในตาราง "Tasks (r76b — spec 01)"
+Status: done (☑ CORE-N39..N44, N46..N48 #1128–#1158, CORE-N45 ✕ — ปิด r77 2026-12-26 ที่ develop `eaf7201d`; ผ่าน stack #1138 และ train #1146/#1145 → #1152, #1159) ·
+กฎ 221–227 · AC-666–669, 680–686, 689–690, 718–724 (☑ ทั้งหมด) · AC-670–671 จองไว้ให้คลื่น A แต่ไม่ได้ใช้ (ไม่มี AC เลขนี้)
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☑ (ยอมรับพฤติกรรม Medusa + runbook — หมายเหตุ CORE-N40, AC-669) |
-| CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☑ |
-| CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) (กฎ 226, AC-718) | review #1124 | — | ☑ |
-| CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☑ |
-| CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ |
-| CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ✕ (ปิดโดยไม่แก้ — session หลักตัดสิน (ง) ยอมรับ 2026-12-26: เวลารอจริง ≤ ~65 วิ ตาม cache 60 วิ ของ ADR-017; ทางอื่นต้องเพิ่ม route revalidate + secret/env ใน `ci.yml` ไม่คุ้ม — หมายเหตุ CORE-N48, AC-719–721 เดิมที่จองไว้ย้ายให้ CORE-N48) |
-| CORE-N48 | hygiene หลัง r77 — backend/admin/เอกสาร: สกุลเงินเทียบแบบ `===` ตาม Medusa + allow-list rule ที่ไม่ผูก context + guard `rules/batch` (review #1141), unit widget CORE-N31 `staleTime`/`useSingleFlight` (review #1131), runbook ซ่อนสินค้า เหตุผลผลค้นหา + ขั้นตรวจ (review #1138), `fillDatePicker` รองรับ `lng=th` (qa #1151), ปิด CORE-N45 (กฎ 227, AC-719–724) | review #1131, #1138, #1141; qa #1151 | — | ☑ |
-| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus (กฎ 225, AC-689–690) | review #1106 | — | ☑ |
-| CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☑ (กฎ 222, AC-668) |
+| CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☑ #1138 (ยอมรับพฤติกรรม Medusa + runbook — หมายเหตุ CORE-N40, AC-669) |
+| CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☑ #1141 (train #1146 → #1152) |
+| CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) (กฎ 226, AC-718) | review #1124 | — | ☑ #1156 (train #1159) |
+| CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☑ #1131 (train #1146 → #1152) |
+| CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ #1130 (train #1146 → #1152) |
+| CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ✕ ใน #1158 (train #1159) (ปิดโดยไม่แก้ — session หลักตัดสิน (ง) ยอมรับ 2026-12-26: เวลารอจริง ≤ ~65 วิ ตาม cache 60 วิ ของ ADR-017; ทางอื่นต้องเพิ่ม route revalidate + secret/env ใน `ci.yml` ไม่คุ้ม — หมายเหตุ CORE-N48, AC-719–721 เดิมที่จองไว้ย้ายให้ CORE-N48) |
+| CORE-N48 | hygiene หลัง r77 — backend/admin/เอกสาร: สกุลเงินเทียบแบบ `===` ตาม Medusa + allow-list rule ที่ไม่ผูก context + guard `rules/batch` (review #1141), unit widget CORE-N31 `staleTime`/`useSingleFlight` (review #1131), runbook ซ่อนสินค้า เหตุผลผลค้นหา + ขั้นตรวจ (review #1138), `fillDatePicker` รองรับ `lng=th` (qa #1151), ปิด CORE-N45 (กฎ 227, AC-719–724) | review #1131, #1138, #1141; qa #1151 | — | ☑ #1158 (train #1159) |
+| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus (กฎ 225, AC-689–690) | review #1106 | — | ☑ #1139 (train #1145 → #1152) |
+| CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☑ #1129 (stack #1138) (กฎ 222, AC-668) |
 
 ### CORE-N39 — กฎ/AC (follow-up หลัง r76; แถว task อยู่ในตาราง "Tasks (r76b — spec 01)")
 221. (CORE-N39 — ทาง ข ของ Q-CORE-N38 = "ก แล้วค่อย ข"; ภาคผนวก ADR-009 CORE-N39; **แทนกฎ 220d**) โค้ด manual ที่ active แต่ Medusa ไม่ใส่ต้องไม่ทำให้แฟลชหลุด:
@@ -5280,10 +5282,10 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
          prefix `items.`, `shipping_methods.` และยอด `item_total`, `item_subtotal`, `original_item_total`, `original_item_subtotal`, `shipping_subtotal`, `subtotal`, `total`
          (field ของ `cartFieldsForRefreshSteps` ใน `@medusajs/core-flows` 2.23.1 ที่ส่งเป็น context ของ `computeActions`) ผ่าน helper `isContextRuleAttribute`
          (`src/lib/public-promotion.ts`); attribute อื่นทั้งหมด (`region.id`, `region_id`, `shipping_address.*`, `sales_channel_id`, `currency_code`, `email`, `locale`, `metadata.*`,
-         ชื่อที่ไม่รู้จัก, ไม่มีค่า) = `context_specific` · `customer.*` ยังตรวจก่อนเป็น `customer_specific` (กฎ 209e) · **เหตุผลที่เลือก allow-list**: route ของ Medusa
+         ชื่อที่ไม่รู้จัก, ไม่มีค่า) = `context_specific` · `customer.*`/`customer_id` ยังตรวจก่อนเป็น `customer_specific` (กฎ 209e) · **เหตุผลที่เลือก allow-list**: route ของ Medusa
          รับ `attribute` อิสระ (`AdminCreatePromotionRule.attribute` = `z.string()`; `validateRuleAttribute` ใช้แค่ route ตัวเลือกของ dashboard) — ปฏิเสธเมื่อไม่รู้ปลอดภัยกว่า
          (ผลเสียสุดคือโค้ดไม่ขึ้นรายการ แต่ยังพิมพ์เอง/ลิงก์ `/promo/<code>` ได้ตามกฎ 223) ไม่ต้องไล่รายชื่อทุก bump · widget กฎ 223d ใช้สำเนา allow-list
-         (`CART_CONTENT_RULE_PREFIXES`/`CART_CONTENT_RULE_ATTRIBUTES` ใน `src/admin/lib/promotion-storefront-public.ts`) แล้ว hint `context_specific` ทุก rule นอก allow-list ที่ไม่ใช่ `customer.*`
+         (`CART_CONTENT_RULE_PREFIXES`/`CART_CONTENT_RULE_ATTRIBUTES` ใน `src/admin/lib/promotion-storefront-public.ts`) แล้ว hint `context_specific` ทุก rule นอก allow-list ที่ไม่ใช่ `customer.*`/`customer_id`
          **ถ้อยคำอธิบายตัว allow-list** (review #1158 — session หลักตัดสิน): `STOREFRONT_PUBLIC_MESSAGES.context_specific` = "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly"
          และ i18n `storefrontPublic.hint.context_specific` `th` "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงในรายการโค้ดไม่ได้" · `en` "Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown in the code list."
          · `customer_id` (ไม่มีจุด) นับเป็น `customer_specific` แบบ `customer.*` (helper `isCustomerRuleAttribute` — nit review #1158)
@@ -5292,7 +5294,7 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
          `regionCurrencies.includes(currency)` แบบเดียวกัน: `"THB"` ในร้าน `thb` = `context_specific` (ใส่แล้ว Medusa ไม่ให้ส่วนลด จึงไม่แสดง)
      (c) **guard `rules/batch`** (แทนกฎ 211c): `guardStorefrontPublicRulesBatch` บน `POST /admin/promotions/:id/rules/batch` (route ของ Medusa — middleware ต่อจาก
          `validateAndTransformBody` ของ core): ทำงานเมื่อ body มี `create` หรือ `update` และ promotion เดิมมี `metadata.storefront_public === true`;
-         rules ค่าผลหลัง batch = rule เดิม − `delete` (ตาม id), `update` ทับ `attribute` ตาม id, + `create` → มี `customer.*` = 400 `NOT_ALLOWED` ข้อความ `customer_specific`,
+         rules ค่าผลหลัง batch = rule เดิม − `delete` (ตาม id), `update` ทับ `attribute` ตาม id, + `create` → มี `customer.*`/`customer_id` = 400 `NOT_ALLOWED` ข้อความ `customer_specific`,
          มี attribute นอก allow-list = 400 ข้อความ `context_specific` (ลำดับกฎ 209 e → e2) และ rule ไม่ถูกเขียน · batch ที่มีแค่ `delete` และโค้ดที่ไม่ได้เปิดธง → `next()` ·
          query.graph เพิ่ม 0 ครั้ง (`promotionLinks` อ่านร่วมกับ guard GB — fields เพิ่ม `rules.id`) · `target-rules`/`buy-rules` ไม่ตรวจ (ไม่ผูก context — route สาธารณะไม่อ่าน)
      (d) unit widget CORE-N31 (แทน regex test ที่ CORE-N43 ลบ): query `["storefront-url"]` มี `staleTime: Infinity` และ `queryFn` เรียก `GET /admin/storefront-url`;
@@ -5312,7 +5314,7 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
   `shipping_address.province`, `shipping_address.postal_code`, `sales_channel_id`, `currency_code`, `email`, `locale`, `metadata.source`, ชื่อที่ไม่รู้จัก, `""` และ `null` → `context_specific`;
   `items.product.id`, `items.product.categories.id`, `items.variant_id`, `shipping_methods.shipping_option.shipping_option_type_id`, `item_total`, `subtotal` → `null`;
   fixed `"THB"` ในร้าน `["thb"]` → `context_specific` (เดิม `null`) และ `"thb"` → `null`; `customer_id` → `customer_specific` · admin lib unit: ข้อความ hint en/th ตรงตัวตามกฎ 227a, hint `context_specific` ของ `region_id`/`shipping_address.province`/`email`,
-  สำเนา allow-list ตรงกับ backend และ hint ตรงกับ `isContextRuleAttribute` (ยกเว้น `customer.*`) — ล้มบน develop `b1125fb3`
+  สำเนา allow-list ตรงกับ backend และ hint ตรงกับ `isContextRuleAttribute` (ยกเว้น `customer.*`/`customer_id`) — ล้มบน develop `b1125fb3`
 - ☑ AC-720 (CORE-N48, กฎ 227c) unit `storefront-public.unit.spec.ts` (`guardStorefrontPublicRulesBatch`): เปิดธง + create `region.id`/`shipping_address.province` → 400 `context_specific`,
   create `customer.groups.id`/`customer_id` → 400 `customer_specific`, update rule เป็น `email` → 400 (query แค่ promotion); ข้อความ `context_specific` ตรงตัวตามกฎ 227a; create `items.*` → `next()`; delete ล้วน → `next()` ไม่ query;
   update rule context เป็น `item_total` / create พร้อม delete rule context → `next()`; ไม่เปิดธง → `next()`; ลงทะเบียนบน `POST /admin/promotions/:id/rules/batch` ·

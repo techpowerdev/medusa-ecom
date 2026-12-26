@@ -5,7 +5,7 @@ import { STOREFRONT_COUNTRY as CC, Headers, adminHeaders, ok, publishableKey } f
 // SFUI-N19 (spec 09 กฎข้อ 132, AC-687): ชื่อ collection เป็นคำเดียวยาว (ตัวเลขติดกันแบบชื่อที่ e2e สร้าง — qa #1117) ใน footer
 // ตัดบรรทัดในคอลัมน์ของตัวเอง หน้าไม่ล้นแนวนอนที่ 320/390 — สร้าง 4 collection (> 3 = รายการ 2 คอลัมน์ กรณีแคบที่สุด)
 // footer อ่าน collection ผ่าน Data Cache (`CATALOG_REVALIDATE_SECONDS` 60 — FS-17) → reload จนเห็นชื่อ (≤ 150 วิ)
-// SFUI-N21 (spec 09 กฎ 135f, AC-733): footer แสดง `slice(0, 6)` ของ `/store/collections` (query เดียวกับ footer) ซึ่ง Medusa เรียง id ASC เป็นค่าเริ่ม
+// SFUI-N21 (spec 09 กฎ 135f, AC-732): footer แสดง `slice(0, 6)` ของ `/store/collections` (query เดียวกับ footer) ซึ่ง Medusa เรียง id ASC เป็นค่าเริ่ม
 // (ulid — เก่าก่อน) → collection ของ test อยู่ท้ายรายการ: หลังสร้างอ่านรายการด้วย query เดียวกันแล้วเลือกชื่อของเราที่อยู่ใน 6 อันแรกจริง
 // (collection ที่สร้างทีหลังเรียงต่อท้าย จึงดันตัวที่เลือกออกไม่ได้) แล้วรอชื่อนั้นตรงตัว — ไม่พึ่งลำดับที่สมมติ
 test.use({ evidenceTarget: { feature: "r77", taskId: "SFUI-N19" } })
