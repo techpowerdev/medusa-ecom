@@ -1,0 +1,25 @@
+# EV-N5 — hygiene e2e ev-n4: afterAll ลบ pool → partner → สินค้า + ตัด assert ซ้ำ (spec 02 กฎ 48, AC-743)
+branch feat/EV-N5-partner-block-e2e-cleanup จาก origin/develop c0005b9f · Node 22 · 2026-12-27 · prod build (next build + next start) + medusa develop ในเครื่อง (DB ของ task เอง)
+
+## Red — รัน spec เวอร์ชัน develop (สำเนาชั่วคราว ไม่ commit) แล้วนับแถวที่ชื่อมี tag ของ run (evn4-*) ใน DB
+  2 passed
+  evoucher_partner ที่ยังไม่ถูกลบ: 2 · evoucher_pool ที่ยังไม่ถูกลบ: 2   (afterAll ลบแค่สินค้า → ค้าง 2 partner + 2 pool ต่อ run)
+
+## Green — e2e (chromium, --workers=1)
+Running 5 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/ev-7e-vouchers-partner.spec.ts:30:5 › AC-43: vouchers แบ่งหน้า 20 + support_contact, ลิงก์ javascript: ไม่ถูก render, PDP บล็อกเดียวระหว่างโหลด (2.8s)
+  ✓  2 [chromium] › e2e/ev-n4-partner-block-variant.spec.ts:109:7 › AC-738 เปลี่ยนตัวเลือกบน PDP e-voucher → v_id และ partner block เปลี่ยนตาม variant (390) (747ms)
+  ✓  3 [chromium] › e2e/ev-n4-partner-block-variant.spec.ts:109:7 › AC-738 เปลี่ยนตัวเลือกบน PDP e-voucher → v_id และ partner block เปลี่ยนตาม variant (1280) (457ms)
+  ✓  4 [chromium] › e2e/evoucher-storefront.spec.ts:16:5 › AC-36: PDP ของ voucher มี evoucher-partner-block ภาษาไทย ส่วนสินค้าปกติไม่มี (2.5s)
+  ✓  5 [chromium] › e2e/evoucher-storefront.spec.ts:40:5 › AC-6 + AC-36: บัตรกำนัลของฉันแสดงเฉพาะ code ของตนเอง พร้อมปุ่มคัดลอก (1.9s)
+
+  5 passed (9.5s)
+
+  นับหลังรัน (แถวที่ชื่อมี evn4-*):  partner ยังอยู่ 2 / ถูกลบ 2 · pool ยังอยู่ 2 / ถูกลบ 2 · สินค้า evn4-* ยังอยู่ 0
+  → 2 partner + 2 pool ของ run นี้ถูกลบครบ (ที่ "ยังอยู่ 2" คือของ run เวอร์ชัน develop ข้างบน); DELETE ทุกตัว ok() ตาม deleteAllThenExpectOk
+
+## ชุดเต็ม
+- pnpm --filter storefront test:e2e:unit: 443 passed (6.3s)
+- pnpm lint && pnpm typecheck: ผ่าน
+- ไม่มีโค้ดใน src เปลี่ยน → ไม่รัน test:unit / integration
