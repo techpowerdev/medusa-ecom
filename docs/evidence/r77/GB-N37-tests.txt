@@ -1,0 +1,20 @@
+# GB-N37 — ผลทดสอบ (spec 04 กฎ 92, AC-716–717) — hygiene storefront r74/r75
+
+## Red บน develop 3069c404 (unit)
+ × src/gb-n12-card-group-price.test.ts > GB-N37 ProductPreview + flashCampaignId (กฎ 92) > สิทธิ์ยังไม่หมด → รูปเป็นลูกตัวแรกของ product-wrapper ตรงๆ (ไม่มี div ครอบ) + ราคาแฟลชของแคมเปญ
+      Tests  1 failed | 28 passed (29)
+ (อีก 2 เคสใหม่ผ่านบน develop — ลำดับ flashCampaignId → กลุ่ม ตรงกันอยู่แล้ว: unit กันถอยหลัง)
+## mutation ของกฎ 92d: ลบ `!campaign.sold_out` ออกจากเงื่อนไข group-list-empty
+ × src/gb-n23-group-list-page.test.tsx > sold_out → group-list-sold-out (constant) ไม่มีลิงก์ join/ปุ่มสร้างทีม แต่ยังเห็นความคืบหน้า
+      Tests  1 failed | 6 passed (7)
+
+## Green (unit)
+ src/gb-n12-card-group-price.test.ts + src/gb-n23-group-list-page.test.tsx: Tests 36 passed (36)
+
+## e2e (chromium, build production ในเครื่อง, --workers 1 แบบ CI) — 13 ไฟล์
+ gb-n12-card-group-price (afterAll แบบใหม่), fs-43-flash-campaign-page, fs-n5-campaign-quota-full, fs-n6-campaign-remaining-live,
+ sfui-5b-catalog, sfui-6-parity, gb-n25-home-campaigns-layout, gb-n23-group-list, gb-n13-static-card-group-price,
+ fs-n4-card-sold-out-regular-price, fs-44-flash-campaign-card, group-buy-home-campaigns, fs-n7-pdp-vid-no-scroll
+  36 passed (10.7m)
+ หมายเหตุ: รอบแรกรัน --workers 3 → gb-n12/gb-n13/gb-n23/fs-n5 ที่ 390 ล้ม "หน้าไม่เลื่อนแนวนอน" จากข้อมูลของ test อื่นที่สร้างพร้อมกัน
+ (CI ใช้ 1 worker) — รอบ --workers 1 ผ่านทั้งหมด
