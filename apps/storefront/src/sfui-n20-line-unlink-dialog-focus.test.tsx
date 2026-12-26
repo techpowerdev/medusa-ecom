@@ -90,4 +90,26 @@ describe.each([
     expect(q<HTMLButtonElement>(`${p}line-unlink-cancel`)!.disabled).toBe(false)
     expect(dialog!.contains(document.activeElement)).toBe(true)
   })
+
+  // SFUI-N21 (กฎ 135a, AC-730): ยืนยันสำเร็จ → ปุ่มเปิดจะหายหลัง router.refresh → focus ไปที่ข้อความสำเร็จ (ไม่ตก body) และคงอยู่หลัง refresh
+  it("SFUI-N21: ยืนยันสำเร็จ → dialog ปิด focus อยู่ที่ line-link-success และยังอยู่หลังหน้า refresh เป็นยังไม่เชื่อม", async () => {
+    unlinkLineAccount.mockResolvedValue({ state: "success" })
+    await open()
+    await act(async () => q<HTMLButtonElement>(`${p}line-unlink-confirm`)!.click())
+    await settle()
+    expect(q(`${p}line-unlink-dialog`)).toBeNull()
+    const success = q(`${p}line-link-success`)
+    expect(success).not.toBeNull()
+    expect(document.activeElement).toBe(success)
+
+    // router.refresh → server ส่ง status ใหม่: ไม่เชื่อมแล้ว (ปุ่ม line-unlink-button หาย, line-link-button ขึ้น)
+    await act(async () =>
+      root.render(<LineLink countryCode="th" status={{ linked: false, passwordLogin: true }} flash={null} actor={actor} />)
+    )
+    await settle()
+    expect(trigger()).toBeNull()
+    expect(q(`${p}line-link-button`)).not.toBeNull()
+    expect(document.activeElement).toBe(q(`${p}line-link-success`))
+    expect(document.activeElement).not.toBe(document.body)
+  })
 })

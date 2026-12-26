@@ -1,0 +1,29 @@
+GB-N40 — hygiene กลุ่มหลัง r77 (spec 04 กฎ 93, AC-725–729)
+รันในเครื่อง 2026-12-26 (backend :9262, storefront :8262 next build + start, Redis db 3)
+
+[red ก่อนแก้]
+- unit src/gb-n26-group-page-edge.test.tsx (GB-N40 d): 2 failed — หน้าสิ้นสุด + ลูกค้า login → retrieveCustomer/listGroupBuyMemberships ได้ 1 ครั้ง (คาด 0)
+- unit src/gb-n32-group-progress.test.tsx (GB-N40 e): 2 failed บน progress.tsx ของ develop — Root ไม่มี class reduced-motion
+- unit group-join.test.tsx (GB-N40 g) mutation: ให้ GroupPage แสดง unavailableNotice เองเสมอ → GB-N29 ล้ม ("expected <p> to be null");
+  test เดิม (render GroupJoin เดี่ยว) ไม่ล้มกับ mutation เดียวกัน
+- regex เดิมของ membership-status.unit.spec.ts (GB-N40 h): import แบบ quote เดี่ยว/alias → false (ผิด), บรรทัด comment → true (ผิด)
+
+[green]
+unit
+  src/gb-n26-group-page-edge.test.tsx                               39 passed
+  src/gb-n32-group-progress.test.tsx                                2 passed
+  src/gb-n23-group-list-page.test.tsx                               8 passed
+  src/modules/group-buy/components/group-page/group-join.test.tsx   14 passed
+  src/gb-n13-live-card-group-price.test.tsx + fs-n3-card-flash-ready 22 passed (LiveCardGroup ใช้ useCardFlashState — ไม่แก้ test)
+  backend membership-status.unit.spec.ts                            4 passed
+  pnpm --filter storefront test:unit                                3748 tests passed
+  pnpm --filter storefront test:e2e:unit                            434 passed
+  pnpm --filter backend test:unit                                   173 suites / 3445 tests passed
+e2e (chromium)
+  e2e/gb-n27-group-campaign-ended.spec.ts                           3 passed (390/1280 + หน้ารายการ 404; build นี้ยังไม่มี FS-N7 — ข้อ (a) ใช้ของ #1159)
+  e2e/gb-n32-group-progress.spec.ts                                 3 passed (AC-703 390/1280 + AC-727 reduced-motion)
+  e2e/gb-n26-group-page-edge.spec.ts                                2 passed
+  ชุด 25 ไฟล์ที่อ้าง /g/, progress, การ์ดกลุ่ม (core-102/103/30/32, gb-n12/13/14/23/24, group-buy-*, sfui-5e/8/9e/12c/16/18/19/21/25a/26l/27)
+                                                                    104 passed, 2 skipped (Stripe)
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน

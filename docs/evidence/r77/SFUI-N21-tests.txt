@@ -1,0 +1,24 @@
+SFUI-N21 — hygiene หน้าร้านหลัง r77 (spec 09 กฎ 135, AC-730–734) — stack บน GB-N40
+รันในเครื่อง 2026-12-26 (backend :9262, storefront :8262 next build + start, LINE verify จำลอง :4262, Redis db 3; ไม่มี Stripe key จริง)
+
+[red ก่อนแก้]
+- unit src/sfui-n20-line-unlink-dialog-focus.test.tsx (SFUI-N21): 2 failed (customer + affiliate) — หลังยกเลิกสำเร็จ focus ไปปุ่ม line-unlink-button ที่กำลังจะหาย
+- e2e:unit e2e/sfui-n21-button-wrapper.unit.spec.ts: 1 failed — 16 ไฟล์นอก src/components import Button จาก @/components/ui/button
+- e2e:unit e2e/sec-1-stripe-key-out-of-trace.unit.spec.ts (describe SFUI-N21) บน stripe-api.ts ของ develop: 2 failed — GET 429 ไม่ลองใหม่ (เรียก 1 ครั้ง)
+
+[root cause flaky pay-27 (j) — จาก log CI ของ #1152 run 51906673146 shard 5/6]
+  step "จ่าย PI ใหม่ (test mode)": Stripe GET /v1/payment_intents/<id> → 429 {"code":"lock_timeout", "message":"This object cannot be accessed right now because
+  another API request or Stripe process is currently accessing it ... retry the request"} ที่ authorizePromptPay (support/stripe.ts:39, expect.poll)
+  → throw ใน callback ของ poll ล้มทันที (15.5s) แล้ว retry #1 ผ่าน · แก้: stripeApi ลอง GET ที่ได้ 429 ใหม่ (250/500/1000/2000ms) — pay-27 รอยืนยันใน CI
+
+[green]
+unit
+  src/sfui-n20-line-unlink-dialog-focus.test.tsx + src/components/button.test.tsx   36 passed
+  pnpm --filter storefront test:unit                                               271 files / 3750 tests passed
+  pnpm --filter storefront test:e2e:unit                                           439 passed
+e2e (chromium)
+  ชุด 53 ไฟล์ (spec ที่อ้าง testid ของปุ่มที่ย้ายไป wrapper + line-7/line-8b + sfui-n18/n19/26g/19 + PDP core-25/fs-33/sfui-6 + sfui-n21-pdp-variant-gallery)
+                                                                                   180 passed, 2 skipped (Stripe), 4 failed ด้วย ENOENT ของไฟล์ trace/attachment ใน test-results (ไม่ใช่ assertion)
+  รันซ้ำ 4 ไฟล์นั้น + sfui-n21-pdp-variant-gallery + sfui-26g บน build ล่าสุด              17 passed
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน

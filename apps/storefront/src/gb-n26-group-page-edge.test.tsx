@@ -14,6 +14,7 @@ const { data } = vi.hoisted(() => ({
     customer: null as unknown,
     memberships: null as unknown,
     membershipCalls: 0,
+    customerCalls: 0,
     products: [] as unknown[] | Error,
   },
 }))
@@ -41,7 +42,12 @@ vi.mock("@lib/data/group-buy", () => ({
 }))
 vi.mock("@lib/data/group-join", () => ({ joinGroupBuy: vi.fn(), prepareGroupCart: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({ setShippingMethod: vi.fn() }))
-vi.mock("@lib/data/customer", () => ({ retrieveCustomer: async () => data.customer }))
+vi.mock("@lib/data/customer", () => ({
+  retrieveCustomer: async () => {
+    data.customerCalls++
+    return data.customer
+  },
+}))
 vi.mock("@lib/util/site", () => ({ getSiteOrigin: async () => "http://shop.test" }))
 vi.mock("@lib/data/products", () => ({
   listProducts: async () => {
@@ -119,6 +125,7 @@ beforeEach(() => {
   data.customer = null
   data.memberships = null
   data.membershipCalls = 0
+  data.customerCalls = 0
   data.products = [product]
   vi.spyOn(Date, "now").mockReturnValue(NOW)
   container = document.createElement("div")
@@ -417,6 +424,29 @@ describe("GB-N39 หน้า /g/ ของแคมเปญที่สิ้�
     expect(one("group-status")).not.toBeNull()
     expect(one("group-join-unavailable")?.getAttribute("data-reason")).toBe("sold_out")
     expect(one("group-join-unavailable")?.textContent).toBe(GROUP_JOIN_STATE_LABEL.sold_out)
+  })
+
+  // GB-N40 (กฎ 93d, AC-726): หน้าสิ้นสุดไม่ใช้ที่อยู่/membership — ไม่ยิง retrieveCustomer/GB-8 (ลูกค้าที่ login ก็ตาม)
+  it.each([
+    ["admin ปิดก่อน ends_at", () => (data.view = view({}, { live: false }))],
+    ["หมดเวลา", () => (data.view = view({ ends_at: at(-1) }, { ends_at: at(0) }))],
+  ] as [string, () => void][])("GB-N40: %s → ไม่อ่านลูกค้า/membership", async (_case, arrange) => {
+    signedIn([membership("g")])
+    arrange()
+    await show()
+    expectEnded()
+    expect(data.customerCalls).toBe(0)
+    expect(data.membershipCalls).toBe(0)
+  })
+
+  it("GB-N40: แคมเปญ live / ยังไม่เริ่ม → ยังอ่านลูกค้าและ membership ครั้งเดียว (กฎ 80b)", async () => {
+    signedIn([membership("g")])
+    await show()
+    expect([data.customerCalls, data.membershipCalls]).toEqual([1, 1])
+
+    data.view = view({}, { live: false, starts_at: at(1) })
+    await show()
+    expect([data.customerCalls, data.membershipCalls]).toEqual([2, 2])
   })
 
   it("แคมเปญยังไม่เริ่ม (live false เพราะ starts_at > now) → ไม่ใช่หน้าสิ้นสุด (กฎ 49)", async () => {

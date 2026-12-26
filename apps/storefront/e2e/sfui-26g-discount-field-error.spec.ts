@@ -109,9 +109,9 @@ test("AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้
         await input.fill(`NOPE-SFUI26G-D1-${Date.now()}`)
         await apply.click()
         await expect(page.getByTestId("promotion-error")).toBeVisible()
-        // CORE-N37: ปุ่มของ shadcn มี `transition-all` — ตอน loading ใช้ padding `has-[>svg]:px-3` แล้วเมื่อจบ loading padding
-        // ค่อยๆ กลับ 12px → 16px (150ms) ระหว่างนั้นปุ่มแคบกว่าปกติ ถ้าแถวเต็ม (375 บน Linux) ช่องที่ถูก flex หดจะขยายชั่วคราว
-        // → วัดหลังปุ่มพ้น busy และ transition ของปุ่มจบ (ผลของ loading ไม่ใช่ของ promotion-error)
+        // CORE-N37: ตอน loading ปุ่มใช้ padding `has-[>svg]:px-3` (12px) แล้วกลับ 16px เมื่อจบ — เดิม `transition-all` ของ ui/button ทำให้ค่อยๆ กลับ 150ms
+        // (ช่องที่ถูก flex หดขยายชั่วคราวที่ 375 บน Linux); ตั้งแต่ SFUI-N18 (spec 09 กฎ 134) wrapper ไม่ transition padding แล้ว (SFUI-N21 กฎ 135e แก้ comment นี้)
+        // → ยังวัดหลังปุ่มพ้น busy และรอ animation ที่เหลือของปุ่ม (ถ้ามี — ไม่มีก็ผ่านทันที) เป็นตาข่ายกันถอยหลัง
         await expect(apply).not.toHaveAttribute("aria-busy")
         await apply.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))))
         const [i1, b1] = [(await input.boundingBox())!, (await apply.boundingBox())!]

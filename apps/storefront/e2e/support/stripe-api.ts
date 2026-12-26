@@ -13,6 +13,9 @@ export const stripeEnvMode = (publishable: string) =>
 const redact = (text: string, key: string) =>
   (key ? text.split(key).join("[redacted]") : text).replace(/(sk|rk)_(test|live)_[A-Za-z0-9*]+/g, "[redacted]")
 
+/** ระยะรอก่อนลอง GET ที่ได้ 429 ใหม่ (รวม ~3.75 วิ) */
+const GET_RETRY_DELAYS_MS = [250, 500, 1_000, 2_000]
+
 /** เรียก Stripe REST API (`path` เช่น `/v1/payment_intents/pi_…`) — status ไม่ใช่ 2xx → Error ที่มีแค่ method/path/status/body */
 export async function stripeApi<T = unknown>(
   method: "GET" | "POST",
@@ -26,16 +29,25 @@ export async function stripeApi<T = unknown>(
   if (method === "GET" && form) {
     throw new Error(`Stripe ${method} ${path}: GET ส่ง form ไม่ได้ — ใส่พารามิเตอร์ใน query ของ path`)
   }
-  const res = await fetch(`https://api.stripe.com${path}`, {
-    method,
-    // Node fetch ไม่มี timeout เอง (ต่างจาก request ของ Playwright) — Stripe ค้างให้ล้มเร็วพร้อม method/path
-    signal: AbortSignal.timeout(30_000),
-    headers: {
-      authorization: `Bearer ${key}`,
-      ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {}),
-    },
-    body: form ? new URLSearchParams(form).toString() : undefined,
-  })
+  // SFUI-N21 (spec 09 กฎ 135g): GET ที่ได้ 429 (เช่น `lock_timeout` ระหว่าง Stripe ประมวลผล PI เดียวกัน — flaky pay-27 (j) ใน CI #1152)
+  // ลองใหม่แบบเว้นระยะตามที่ Stripe แนะนำ; GET อ่านอย่างเดียวจึงทำซ้ำได้ — POST ไม่ลองซ้ำ, status อื่นล้มทันที
+  let res: Response
+  for (let attempt = 0; ; attempt++) {
+    res = await fetch(`https://api.stripe.com${path}`, {
+      method,
+      // Node fetch ไม่มี timeout เอง (ต่างจาก request ของ Playwright) — Stripe ค้างให้ล้มเร็วพร้อม method/path
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        authorization: `Bearer ${key}`,
+        ...(form ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+      },
+      body: form ? new URLSearchParams(form).toString() : undefined,
+    })
+    const wait = method === "GET" && res.status === 429 ? GET_RETRY_DELAYS_MS[attempt] : undefined
+    if (wait === undefined) break
+    await res.body?.cancel()
+    await new Promise((r) => setTimeout(r, wait))
+  }
   const body = await res.text()
   if (!res.ok) {
     throw new Error(redact(`Stripe ${method} ${path} → ${res.status} ${body}`, key))

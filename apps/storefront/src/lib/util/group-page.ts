@@ -104,7 +104,14 @@ export const GROUP_CLOSED_EARLY_LABEL = "ร้านปิดกลุ่มน
 export const groupCampaignLive = (campaign: Pick<PublicGroupBuyCampaign, "starts_at" | "ends_at" | "live">, now: number) =>
   campaign.live !== false && !!campaign.ends_at && Date.parse(campaign.ends_at) > now && !groupNotStarted(campaign, now)
 
-/** GB-N27 กฎ 81: กลุ่มยัง open แต่แคมเปญไม่ live แล้ว (และไม่ใช่ยังไม่เริ่ม) — `group-join-unavailable[data-reason="campaign_ended"]` */
+/**
+ * GB-N39 กฎ 89: แคมเปญเริ่มแล้วแต่ไม่ live (admin ปิด/หมดเวลา) → หน้า `/g/` แสดงแค่สินค้า + "สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า
+ * GB-N40 กฎ 93d: หน้า `/g/` ใช้ตัดสินว่าไม่ต้องอ่านลูกค้า/membership ด้วย
+ */
+export const groupCampaignEnded = (campaign: Pick<PublicGroupBuyCampaign, "starts_at" | "ends_at" | "live">, now: number) =>
+  !groupCampaignLive(campaign, now) && !groupNotStarted(campaign, now)
+
+/** GB-N39 กฎ 89 (แทนกฎ 81b): ข้อความของหน้าสิ้นสุด `group-campaign-ended` (`group-join-unavailable[data-reason="campaign_ended"]` เลิกใช้แล้ว) */
 export const GROUP_CAMPAIGN_ENDED_LABEL = "แคมเปญนี้สิ้นสุดแล้ว"
 
 /**
