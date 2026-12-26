@@ -232,6 +232,7 @@ test("AC-663/664 ขายครบภายในช่วง cache → หั�
  * 1 ครั้งจากส่วนแคมเปญ (`CardFlashPricesProvider` เดียว — หัวการ์ดอ่านจาก response นี้) + 1 ครั้งต่อ rail ของ collection ใหม่ถ้า rail นั้นขึ้นในหน้านี้
  * (rail มาจาก cache `listCollections` แยก — นับจาก DOM ของการโหลดเดียวกัน) และทุกครั้งเป็น action id เดียวกัน; ไม่นับ action อื่นของหน้า
  * (จำนวนขึ้นกับ collection/rail ทั้งร้าน) — test เดียวกันผ่านบน build ของ develop f2542722 (ก่อนแก้) = จำนวนเท่าเดิม
+ * FS-N8 (spec 03 กฎข้อ 59, AC-713): หลัง poll ผ่าน ตรวจซ้ำว่าตัวนับไม่เพิ่ม
  */
 test("AC-663 (5) server action ข้อมูลแฟลชต่อการโหลดหน้าแรกไม่เพิ่ม (กฎ 58f)", async ({ page }) => {
   test.setTimeout(FRESH_WITHIN_MS + 60_000)
@@ -261,6 +262,15 @@ test("AC-663 (5) server action ข้อมูลแฟลชต่อการ�
   await expect
     .poll(() => ({ flash: flash.length >= 1 + rails, drained: started === answered }), { timeout: 15_000 })
     .toEqual({ flash: true, drained: true })
+  // FS-N8 (review #1117 nit): action ที่ยังค้างในคิวของ Next ตอน poll ผ่านจะยิงต่อทันที → ตรวจซ้ำจนตัวนับนิ่ง 3 รอบติด (ห่าง 500ms)
+  // และคิวว่าง แทนการรอเวลาตายตัว — ถ้ามี action เพิ่ม ตัวนับจะนิ่งที่ค่าใหม่แล้ว assert จำนวนด้านล่างล้ม
+  let last = -1
+  let stable = 0
+  await expect(() => {
+    stable = started === answered && started === last ? stable + 1 : 0
+    last = started
+    expect(stable, "ตัวนับ server action นิ่งและคิวว่าง").toBeGreaterThanOrEqual(3)
+  }).toPass({ intervals: [500], timeout: 15_000 })
   page.off("request", onRequest)
   page.off("requestfinished", onDone)
   page.off("requestfailed", onDone)

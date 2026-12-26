@@ -5152,7 +5152,7 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 |----|------|------|---------|------|
 | CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☑ (ยอมรับพฤติกรรม Medusa + runbook — หมายเหตุ CORE-N40, AC-669) |
 | CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☑ |
-| CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) | review #1124 | — | ☐ |
+| CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) (กฎ 226, AC-718) | review #1124 | — | ☑ |
 | CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☑ |
 | CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ |
 | CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
@@ -5263,3 +5263,11 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
   แล้ว `GET /store/promotion-codes` ได้ `["FIXTHB", "PUB10"]`
 - ☑ AC-686 (CORE-N41, กฎ 223c) integration `core-n30-storefront-public-guard.spec.ts` (11): เปิดธงของ promotion ที่มี rule `region.id` และ fixed USD (ร้าน THB) ได้ 400 `context_specific` โดยธงไม่ถูกตั้ง;
   fixed THB ได้ 200 และธงเป็น `true`; `POST /admin/promotions` พร้อมธง + rule `sales_channel_id` ได้ 400 `context_specific`
+
+### CORE-N42 — กฎ/AC (follow-up หลัง r76; review #1124)
+226. (CORE-N42 — review #1124) กฎ 216e "JWT หมด → ล้างโค้ดที่รอใช้" ต้องมี unit ที่ใช้ `expireSession` + `@lib/data/cookies` **ของจริง**
+     (mock แค่ `next/headers`/`next/cache`/SDK) แล้วตรวจว่า response ตั้ง `PENDING_PROMO_COOKIE` ด้วย `maxAge ≤ 0`, `path: "/"` (อ่านกลับได้ `undefined`) — test ที่ mock
+     `removePendingPromoCookie` (เช่น `core-102`) ไม่นับเป็นหลักฐานของกฎนี้
+
+- ☑ AC-718 (CORE-N42, กฎ 226) unit ใหม่ `apps/storefront/src/core-n42-expire-session-promo.test.ts`: cookie request มี `_medusa_jwt` + `_pending_promo` → `expireSession()` → `_pending_promo` ถูกตั้ง
+  `maxAge ≤ 0` + `path "/"`, `getPendingPromoCookie()` = `undefined` และ JWT ถูกลบ; ผ่านบน develop (พฤติกรรมถูกอยู่แล้ว) และ**ล้มเมื่อลบบรรทัด `removePendingPromoCookie()` ออกจาก `expireSession`** (ตรวจแล้ว)

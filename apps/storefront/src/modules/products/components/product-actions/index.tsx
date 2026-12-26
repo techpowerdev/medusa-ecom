@@ -44,7 +44,6 @@ import FlashCustomerLimit from "../flash-sale/customer-limit"
 import { flashQtySplit, pdpFlashRights } from "@lib/util/flash-sale"
 import { pdpCustomerLimit } from "@lib/util/flash-allowance"
 import MobileActions from "./mobile-actions"
-import { useRouter } from "next/navigation"
 
 type ProductActionsProps = {
   product: HttpTypes.StoreProduct
@@ -60,7 +59,6 @@ export default function ProductActions({
   region,
   disabled,
 }: ProductActionsProps) {
-  const router = useRouter()
   const pathname = usePathname()
   // Preselected on the server so the form posts a valid variant without JavaScript.
   // The page is statically rendered, so `?v_id=` is applied after hydration.
@@ -94,7 +92,7 @@ export default function ProductActions({
   const isValidVariant = !!selectedVariant
 
   // CORE-25 (กฎข้อ 78): ใช้ `v_id` จาก URL ครั้งเดียวต่อสินค้า — RSC refresh (เช่นหลัง add-to-cart) ส่ง `product`
-  // object ใหม่มาได้ขณะที่ URL ยังเป็น `v_id` ของตัวเลือกก่อนหน้า (router.replace ยังไม่ commit) ถ้าใช้ซ้ำจะรีเซ็ตตัวเลือกของลูกค้า
+  // object ใหม่มาได้ขณะที่ URL ยังเป็น `v_id` ของตัวเลือกก่อนหน้า (URL ยังไม่เปลี่ยน) ถ้าใช้ซ้ำจะรีเซ็ตตัวเลือกของลูกค้า
   const urlVariantAppliedFor = useRef<string | null>(null)
 
   useEffect(() => {
@@ -141,7 +139,10 @@ export default function ProductActions({
       params.delete("v_id")
     }
 
-    router.replace(pathname + "?" + params.toString())
+    // FS-N7 (spec 03 กฎข้อ 60): เปลี่ยนแค่ query ของหน้า static เดิม → History API ของ browser (Next sync usePathname/useSearchParams ให้)
+    // ไม่ใช่ router.replace — navigation นั้นยิง RSC ที่ commit ช้าได้ (คิวหลัง server action ข้อมูลแฟลช) และ tree ที่ server ตอบไม่ตรงกับที่
+    // คาดทำให้ Next retry ด้วย scroll ค่าเริ่ม (ไม่สน `scroll: false`) → หน้ากลับขึ้นบนสุดหลังผู้ใช้เลื่อนลง แถบปุ่มมือถือหาย
+    window.history.replaceState(null, "", pathname + "?" + params.toString())
   }, [selectedVariant, isValidVariant, isUrlVariantApplied])
 
   const inStock = useMemo(

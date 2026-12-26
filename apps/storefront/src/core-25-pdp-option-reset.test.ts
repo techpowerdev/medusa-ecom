@@ -5,11 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 // CORE-25 (spec 01 กฎข้อ 78, AC-116; qa #178): option ที่ลูกค้าเลือกบน PDP ต้องไม่ถูกรีเซ็ตเป็นค่าจาก `v_id` ใน URL
 // เมื่อ effect ที่ขึ้นกับ `product.variants` ทำงานซ้ำ — เช่น RSC refresh หลัง server action (add-to-cart) ส่ง `product`
-// object ใหม่มาก่อนที่ `router.replace` ของตัวเลือกใหม่จะ commit URL (URL ยังเป็น `v_id` ของตัวเลือกเดิม)
+// object ใหม่มาขณะที่ URL ยังเป็น `v_id` ของตัวเลือกเดิม (FS-N7: URL เปลี่ยนด้วย History API แล้ว — test จำลอง URL ค้าง)
 const S = "variant_s"
 const M = "variant_m"
 
-// router.replace ไม่เปลี่ยน URL = navigation ที่ยังไม่ commit (สถานะที่ trace ของ CI จับได้)
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() }
 const addToCart = vi.fn()
 
@@ -111,9 +110,12 @@ describe("CORE-25: option บน PDP ไม่ถูกรีเซ็ตจา�
 
     await act(async () => sizeInput("M").click())
     expect(sizeInput("M").checked).toBe(true)
-    expect(router.replace).toHaveBeenLastCalledWith(`/th/products/t-shirt?v_id=${M}`)
+    // FS-N7 (spec 03 กฎข้อ 60): v_id เปลี่ยนด้วย History API (ไม่ใช่ router.replace — ไม่มี navigation/RSC)
+    expect(window.location.search).toBe(`?v_id=${M}`)
+    expect(router.replace).not.toHaveBeenCalled()
 
-    // RSC refresh ส่ง product object ใหม่มาก่อน router.replace ของ M จะ commit URL
+    // RSC refresh ส่ง product object ใหม่มาขณะ URL ยังเป็น v_id ของตัวเลือกเดิม (จำลอง URL ค้าง) → ต้องไม่ใช้ v_id ซ้ำ
+    window.history.replaceState(null, "", `/th/products/t-shirt?v_id=${S}`)
     await render()
     expect(sizeInput("M").checked, "ตัวเลือก M ต้องไม่ถูกรีเซ็ตเป็น S").toBe(true)
     expect(postedVariant()).toBe(M)

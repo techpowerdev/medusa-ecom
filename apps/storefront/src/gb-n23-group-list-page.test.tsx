@@ -168,6 +168,12 @@ describe("GB-N23 หน้ารายการกลุ่ม (AC-619)", () => 
     expect(q('[data-testid="group-list-item-join"]')).toHaveLength(0)
     expect(q('[data-testid="group-create-team-button"]')).toHaveLength(0)
     expect(q('[data-testid="group-list-item-progress"]')).toHaveLength(2)
+
+    // GB-N37 (spec 04 กฎ 92 — ยืนยันกฎ 77c): sold_out แสดงแค่ group-list-sold-out ไม่มี group-list-empty ซ้อน (โหมด pool ที่ไม่มีปุ่มสร้างทีมมาบัง)
+    data.campaign = campaign([A, B], { sold_out: true })
+    await show()
+    expect(q('[data-testid="group-list-sold-out"]')).toHaveLength(1)
+    expect(q('[data-testid="group-list-empty"]')).toHaveLength(0)
   })
 
   it("ไม่มี joinable (pool) → group-list-empty; team/both → ปุ่มสร้างทีมแทน empty", async () => {

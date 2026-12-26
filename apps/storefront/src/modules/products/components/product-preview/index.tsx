@@ -111,8 +111,9 @@ export default async function ProductPreview({
   return (
     <LocalizedClientLink href={`/products/${product.handle}`} className="group">
       <div data-testid="product-wrapper" data-quota-full={quotaFull ? "true" : undefined}>
+        {/* GB-N37 (spec 04 กฎ 92): ลำดับเดียวกับส่วนราคา — flashCampaignId ก่อนกลุ่ม; ห่อรูปเฉพาะเมื่อจาง (สิทธิ์หมด) */}
         {flashCampaignId ? (
-          <div className={quotaFull ? "opacity-50" : undefined}>{thumbnail}</div>
+          quotaFull ? <div className="opacity-50">{thumbnail}</div> : thumbnail
         ) : group ? (
           <div className="relative">
             <CardGroupBadge group={group} />

@@ -398,3 +398,38 @@ describe("AC-593 หน้า PaginatedProducts และ SearchPage ของ�
     expect(byTestId(p1, "flash-campaign-item-quota-full")).not.toBeNull()
   })
 })
+
+// GB-N37 (spec 04 กฎข้อ 92, AC-716): ProductPreview บริบทหน้า "ดูทั้งหมด" ของแคมเปญแฟลช (`flashCampaignId`) — ส่วนรูปและส่วนราคาตัดสินลำดับเดียวกัน
+// (`flashCampaignId` ก่อนกลุ่ม) และไม่มี `<div>` ครอบรูปเมื่อชิ้นนั้นสิทธิ์ยังไม่หมด
+describe("GB-N37 ProductPreview + flashCampaignId (กฎ 92)", () => {
+  const render = async (props: Record<string, unknown>) => {
+    const { default: ProductPreview } = await import("@modules/products/components/product-preview")
+    return renderServer(
+      await ProductPreview({ product: product("p1") as never, region: { id: "reg_th" } as never, ...props })
+    )
+  }
+
+  it("สิทธิ์ยังไม่หมด → รูปเป็นลูกตัวแรกของ product-wrapper ตรงๆ (ไม่มี div ครอบ) + ราคาแฟลชของแคมเปญ", async () => {
+    const flash = cardFlashPrices(flashData(false), BY_PRODUCT, Date.now()).p1
+    const card = byTestId(await render({ flashCampaignId: "fs_f", flashPrice: flash }), "product-wrapper")!
+    expect(card.firstElementChild?.getAttribute("data-testid"), "ไม่มี div ครอบรูป").toBe("thumbnail")
+    expect(card.hasAttribute("data-quota-full")).toBe(false)
+    expect(byTestId(card, "flash-price")?.className).toContain("text-primary")
+  })
+
+  it("สิทธิ์หมด → div opacity-50 ครอบรูป (คงเดิม — กฎ 57i)", async () => {
+    const flash = cardFlashPrices(flashData(true), BY_PRODUCT, Date.now()).p1
+    const card = byTestId(await render({ flashCampaignId: "fs_f", flashPrice: flash }), "product-wrapper")!
+    expect(card.getAttribute("data-quota-full")).toBe("true")
+    expect(card.firstElementChild?.className).toBe("opacity-50")
+    expect(byTestId(card.firstElementChild!, "thumbnail")).not.toBeNull()
+  })
+
+  it("ส่ง groupCampaigns + flashReady มาพร้อม flashCampaignId → ไม่มีป้าย/ราคากลุ่มทั้งส่วนรูปและส่วนราคา (ราคาแฟลชของแคมเปญ)", async () => {
+    const flash = cardFlashPrices(flashData(false), BY_PRODUCT, Date.now()).p1
+    const host = await render({ flashCampaignId: "fs_f", flashPrice: flash, groupCampaigns: [liveCampaign()], flashReady: true })
+    expectNoGroup(host)
+    expect(byTestId(host, "flash-price")).not.toBeNull()
+    expect(host.innerHTML).toBe((await render({ flashCampaignId: "fs_f", flashPrice: flash })).innerHTML)
+  })
+})

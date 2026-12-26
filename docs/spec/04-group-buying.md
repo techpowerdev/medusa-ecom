@@ -2095,6 +2095,35 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 - ☑ AC-711 (กฎ 91b) unit `i18n-group-buy.unit.spec.ts`: ข้อความ 3 ช่อง en "… exceeds … × …" และ th "… เกิน … × …" ตรงตัว, ค่า `targetUnreachable` ทั้ง en/th ไม่มี ">";
   unit/e2e ของ AC-613 ปรับถ้อยคำตาม
 
+| GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☐ |
+| GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☐ |
+| GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☐ |
+| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
+| GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
+| GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
+| GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม | builder #1116 | — | ☐ |
+| GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☐ |
+| GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
+| GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
+| GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` (กฎ 92, AC-716–717) | review #1100, #1105, #1089, #1116 | — | ☑ |
+
+### Business rules (follow-up หลัง r76 — spec 04)
+92. (GB-N37 — hygiene storefront r74/r75) (a) `ProductPreview` บริบท `flashCampaignId` (หน้า "ดูทั้งหมด" ของแคมเปญแฟลช — spec 03 กฎ 57f, i): ส่วนรูปและส่วนราคาตัดสินลำดับเดียวกัน
+    `flashCampaignId` → กลุ่ม → แฟลช → ราคาปกติ และ `group` เป็น null เสมอเมื่อมี `flashCampaignId` (กฎ 65f) — ตรวจบน develop `3069c404` แล้วลำดับตรงกันอยู่ (nit review #1105 เขียนก่อน GB-N12 แก้)
+    จึงเพิ่ม unit กันถอยหลัง; รูปห่อ `<div className="opacity-50">` **เฉพาะชิ้นที่สิทธิ์หมด** (`data-quota-full`) — สิทธิ์ยังไม่หมดรูปเป็นลูกตัวแรกของ `product-wrapper` ตรงๆ (เดิมมี `<div>` เปล่า — nit review #1100)
+    ทางไม่มี `flashCampaignId` (หมวดหมู่/คอลเลกชัน/ค้นหา — `div.rounded-lg` ของ `Thumbnail` ที่ `sfui-5b`/`sfui-6` วัด) และ `LiveCardGroup` (rail หน้าแรก — GB-N25 carousel) ไม่เปลี่ยน
+    (b) `group-campaign-gate` อ่าน `CardFlashState` ทั้งก้อนด้วย `useCardFlashState()` (nit review #1089) — ทำแล้วใน GB-N25 (`CampaignSlides`) จึงไม่แก้โค้ด
+    (c) e2e `gb-n12-card-group-price` `afterAll`: ปิดแคมเปญกลุ่ม/แฟลชทีละตัวแบบเก็บความล้มเหลว แล้วยังลบ order/สินค้า/collection/category ต่อ จากนั้นค่อย assert ว่าไม่มีความล้มเหลว (nit review #1105)
+    (d) กฎ 77c ยืนยันตามโค้ด: `sold_out` → `group-list-sold-out` อย่างเดียว ไม่มี `group-list-empty` ซ้อน แม้โหมด pool ที่ไม่มีปุ่มสร้างทีม (nit review #1116)
+
+### Acceptance criteria (follow-up หลัง r76 — spec 04)
+- ☑ AC-716 (GB-N37, กฎ 92a, d) unit: `src/gb-n12-card-group-price.test.ts` describe ใหม่ "GB-N37" — `flashCampaignId` + สิทธิ์ยังไม่หมด → ลูกตัวแรกของ `product-wrapper` = `thumbnail`
+  (**ล้มบน develop** `3069c404` — มี `<div>` ครอบ) และราคาแฟลช `text-primary`; สิทธิ์หมด → ลูกตัวแรก `div.opacity-50` ครอบ `thumbnail` + `data-quota-full="true"`; ส่ง `groupCampaigns` + `flashReady` มาพร้อม
+  `flashCampaignId` → ไม่มี testid กลุ่มทั้ง 4 และ HTML เท่ากับไม่ส่ง `groupCampaigns`; `src/gb-n23-group-list-page.test.tsx` เคส `sold_out` เพิ่มโหมด pool → `group-list-sold-out` 1 และ `group-list-empty` 0
+  (ลบเงื่อนไข `!campaign.sold_out` ของ `group-list-empty` แล้ว test ล้ม)
+- ☑ AC-717 (GB-N37, กฎ 92a, c) e2e: `gb-n12-card-group-price` (afterAll แบบใหม่), `fs-43-flash-campaign-page`, `fs-n5-campaign-quota-full`, `fs-n6-campaign-remaining-live`, `sfui-5b-catalog`, `sfui-6-parity`,
+  `gb-n25-home-campaigns-layout`, `gb-n23-group-list` ผ่าน
+
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
   และต้นแบบ `GBT-*` ยังแก้ได้ (มีผลเฉพาะกลุ่มใหม่ — Q5): (ก) **[Recommended]** ตามนี้ — middleware กัน admin route (ADR-026 ทางเลือก 1) ~70 LOC;
