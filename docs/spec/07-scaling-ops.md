@@ -1007,6 +1007,11 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 19. ข้อความ log ของ `refundPaymentsStep` (core-flows `payment/steps/refund-payments`) ตรงกับ runbook `production.md` หัวข้อ "คืนเงินล้ม/ค้าง (ADR-029)" และ `ops-runbook.unit.spec.ts` (กฎข้อ 26b)
 20. Notification module ยัง retry แถว `failure` ด้วย id เดิม และข้ามแถว `success`/`pending` (integration ของ OPS-45 AC-65) ถ้าพฤติกรรมเปลี่ยน ให้ทบทวน `lib/ops-alert.ts`
 21. `registerUsage` และ `listActivePromotions` (นอก interface) ยังเหมือนเดิม และ flow ซื้อกลุ่มที่ convert หลัง campaign หมดเวลาผ่าน (กฎข้อ 27k)
+    (CORE-N47 — spec 01 กฎ 222) context exclusivity ของ `updateCartPromotionsWorkflow.hooks.setPromotionContext` (`src/workflows/hooks/promotion-exclusivity.ts`)
+    พึ่ง Promotion module ตรง: (a) `listActivePromotions` = นิยาม active เดียวกับ `computeActions` (`status = active` + ช่วง `starts_at`/`ends_at` ของ campaign — CORE-N38);
+    (b) `computeActions` dry run ด้วย context `{ ...cart, ...ผลของ hook }` เท่ากับ `getActionsToComputeFromPromotionsStep` (merge แบบ shallow) และ action
+    `addItemAdjustment`/`addShippingMethodAdjustment` ยังมี `code` (CORE-N39); (c) ทั้งสองยังสร้าง `now` เองทุก call ไม่มี option รับ `now` —
+    ถ้ารุ่นใหม่เปิดให้ส่ง `now`/ผลลัพธ์ active ร่วมกัน ให้ทบทวนกฎ 222 · ตรวจด้วย `core-n38-inactive-code-keeps-flash.spec.ts` + `core-n39-unusable-code-keeps-flash.spec.ts` ผ่าน
 22. รายการ route ของ store ที่ refresh payment collection ของ cart ตรงกับรายการ guard ของ PAY-28 (`src/api/middlewares.ts`) ให้ค้น `refreshPaymentCollectionForCartWorkflow` ใน `@medusajs/core-flows` และ `dist/api/store/carts/**`
 23. เงื่อนไขของ `validateShippingStep` ตรงกับ `src/modules/group_buy/utils/shipping-profile.ts` (กฎข้อ 27l)
 24. static `express5-matchers.unit.spec.ts` ผ่าน และ `deps.unit.spec.ts` ผ่าน (dependency ของ admin ตรงกับ dashboard) ส่วน peer React ของ `@medusajs/medusa`/`ui`/`draft-order` ตรงกับที่ pin (`pnpm install` ไม่มี warning เรื่อง peer ของ `@medusajs/*`)
@@ -1020,6 +1025,9 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 29. (เพิ่มรอบ 59 — PAY-38a1 #792, ADR-047; spec 06 กฎข้อ 38a) รายการ field ของ variant ใน `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`
     ตรงกับ `requiredVariantFieldsForInventoryConfirmation` ของเวอร์ชันใหม่ (`@medusajs/core-flows` `dist/cart/utils/prepare-confirm-inventory-input.js` — ไม่ได้ export จึงคัดลอก)
     + `id` และ `confirmVariantInventoryWorkflow` ยังรับ input/คืน error (`type`/`code`) แบบเดิม — integration `pay-38-inventory-availability.spec.ts` ผ่าน (ไม่ใช้ตัวอย่าง JSDoc ของ workflow)
+29a. (CORE-N40 — spec 01 AC-669, runbook `production.md` หัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)") `@medusajs/medusa` `dist/api/store/products/middlewares.js`
+    `applySalesChannelCrossModuleFilter` ยังลบ filter `sales_channel_id` ของ `GET /store/products` เมื่อระบบมี sales channel ≤ 1 และ `applyDefaultFilters` ยังกรอง
+    `status = published` ทั้งรายการและ `/store/products/:id` — ถ้าพฤติกรรมเปลี่ยน (เช่นกรอง channel เสมอ) ให้ปรับ runbook หัวข้อนั้นและหมายเหตุ CORE-N40 ใน spec 01
 
 ### Acceptance criteria (รอบ 53)
 - AC-60 (OPS-44, กฎข้อ 25a/c) ☑ #685 (red 5/8 บน develop → green 8/8 + `deps.unit.spec.ts` ผ่าน — `docs/evidence/medusa-upgrade/OPS-44-tests.txt`) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)
