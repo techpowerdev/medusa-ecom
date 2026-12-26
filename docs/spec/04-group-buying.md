@@ -1953,7 +1953,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 |----|------|------|---------|------|
 | GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ (กฎ 81, AC-672–674) |
 | GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☑ (กฎ 82, AC-675–676) |
-| GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☐ |
+| GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☑ (กฎ 83, AC-677–678) |
 | GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
 | GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
 | GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
@@ -1987,6 +1987,14 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
   กลุ่มปกติ/ผู้ดูอยู่กลุ่มอื่น/สมาชิกของกลุ่มที่ยังรับคน/โหลดสินค้าล้ม/แคมเปญยังไม่เริ่ม → มี href `/th/g/<token>`
 - ☑ AC-676 (กฎ 82) e2e `gb-n26-group-page-edge.spec.ts` (ขยาย): `sold_out` → ไม่มี `group-share-link`; ลูกค้าในกลุ่ม A เปิดกลุ่ม B → มี `group-share-link` ของ B ·
   `gb-n27-group-campaign-ended.spec.ts`: แคมเปญจบ → ไม่มี `group-share-link`; e2e เดิม `group-buy-group-page`/`group-buy-not-started`/`group-buy-home-campaigns`/`sfui-5e-features` ผ่าน
+
+#### GB-N29 — ข้อความเข้าร่วมไม่ได้แสดงที่เดียว (กฎ 83, AC-677–678)
+83. (GB-N29 — **แก้กฎ 80b ส่วนที่แสดง**) `group-join-unavailable` ของกฎ 80b/81 ส่งเป็น prop `unavailableNotice` ให้ `GroupJoin` (ที่ยัง mount แบบ `joinable=false` เพื่อคง error ตาม qa #238 D2 / GB-N26):
+    `joinable=false` และ**มี** error ของ join ที่เพิ่งล้ม → แสดง `group-join-error` อย่างเดียว (error ล่าสุดชนะ — เช่น 409 `GB_GROUP_FULL` แล้วหน้า render ใหม่เป็น `full` ได้ "กลุ่มนี้เต็มแล้ว" ครั้งเดียว);
+    ไม่มี error → แสดง `group-join-unavailable` ตามเดิม (testid/`data-reason`/ข้อความไม่เปลี่ยน) · `GroupJoin` ไม่ mount (สินค้าไม่ขายใน region/โหลดล้ม) → หน้าแสดง `group-join-unavailable` เอง
+- ☑ AC-677 (กฎ 83) unit `group-join.test.tsx`: join ได้ `GB_GROUP_FULL` แล้ว render ใหม่ `joinable=false` + `unavailableNotice` → `group-join-error` 1 ตัว ข้อความเดิม, ไม่มี `group-join-unavailable`,
+  ข้อความกลุ่มเต็มปรากฏครั้งเดียว; mount ใหม่โดยไม่มี error → `group-join-unavailable[data-reason]` ไม่มีฟอร์ม · unit เดิมของ GB-N26 (AC-626) ผ่าน
+- ☑ AC-678 (กฎ 83) e2e `group-buy-join.spec.ts` (ขยายเคส 409 `GB_GROUP_FULL`): หลังปุ่ม join หาย (หน้า render ใหม่) `group-join-error` ยังเป็นข้อความกลุ่มเต็ม และ `group-join-unavailable` = 0
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

@@ -21,7 +21,7 @@ import { useParams, useRouter } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { groupJoinSchema, type GroupJoinValues, unitsLimitMessage } from "@lib/forms/group-join"
 import type { GroupJoinActionError } from "@lib/util/group-join-error"
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react"
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Controller, type FieldPath, useFieldArray, useForm, useWatch } from "react-hook-form"
 import GroupSelectionInfo from "./group-selection-info"
 
@@ -39,6 +39,8 @@ type Props = {
   maxUnitsPerPerson: number | null
   /** กฎข้อ 29e: กลุ่ม open และยังไม่เลย ends_at — false → ซ่อนฟอร์ม/ปุ่มแต่คง error ของ join ไว้ (qa #238 D2) */
   joinable: boolean
+  /** GB-N29 (spec 04 กฎ 83): เหตุผลที่เข้าร่วมไม่ได้ (`group-join-unavailable`) — แสดงเมื่อ joinable=false และไม่มี error ของ join (ข้อความเดียว) */
+  unavailableNotice?: ReactNode
 }
 
 const PREPARE_FAILED = "เตรียมรายการไม่สำเร็จ กรุณาลองใหม่"
@@ -61,7 +63,7 @@ const addressLabel = (a: HttpTypes.StoreCustomerAddress) =>
 // GB-7a2 (spec 04 กฎข้อ 29c–f, 31): เลือกหลาย variant + ที่อยู่ → cart ใหม่ (c1) → วิธีส่ง → sync aff → join (c2)
 // cart ปัจจุบัน (`_medusa_cart_id`) ไม่ถูกอ่าน/แก้ (กฎข้อ 14c); action ที่สร้างข้อมูลกันกดซ้ำด้วย ref (in-flight) + disabled
 // SFUI-26l (spec 09 กฎ 107): ค่าของชุดช่องอยู่ใน react-hook-form (`useForm` + `zodResolver` ตรง — action รับ object ไม่ใช่ FormData จึงไม่ใช้ useActionForm)
-export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson, joinable }: Props) {
+export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson, joinable, unavailableNotice }: Props) {
   const router = useRouter()
   const id = useId()
   const countryCode = useParams().countryCode as string
@@ -225,6 +227,8 @@ export default function GroupJoin({ token, product, addresses, maxUnitsPerPerson
   // หน้า render ใหม่หลัง server action (เช่น setShippingMethod) ตอนกลุ่มหมดเวลา → ซ่อนฟอร์มแต่ยังแสดงผลของ join ที่ล้ม
   if (!joinable) {
     // SFUI-21d (spec 09 กฎ 74 (a)): error ของการกระทำ join = Alert ผ่าน ErrorMessage
+    // GB-N29 (กฎ 83): error ที่เพิ่งล้ม (เช่น 409 กลุ่มเต็ม) ชนะเหตุผลของหน้า — ไม่แสดงข้อความเดียวกันซ้ำสองที่
+    if (!error && unavailableNotice) return <>{unavailableNotice}</>
     return <ErrorMessage error={error} data-testid="group-join-error" />
   }
 

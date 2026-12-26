@@ -55,6 +55,11 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
   const campaignLive = groupCampaignLive(campaign, now)
   const reason: Unavailable | null = !campaignLive ? "campaign_ended" : UNAVAILABLE.includes(state) ? (state as Unavailable) : null
   const unavailable = joinable && !notStarted ? reason : null
+  const unavailableNotice = unavailable && (
+    <p className="text-sm leading-6 font-semibold text-foreground" data-testid="group-join-unavailable" data-reason={unavailable}>
+      {UNAVAILABLE_LABEL[unavailable]}
+    </p>
+  )
   // กฎ 80c: ลิงก์กลุ่มอื่นเมื่อกลุ่มนี้เข้าร่วมไม่ได้ และแคมเปญยัง live (จบแล้วหน้ารายการเป็น notFound)
   const showOtherGroups = (!joinable || unavailable !== null) && campaignLive
   // GB-N28 (กฎ 82): ลิงก์แชร์เฉพาะเมื่อคนอื่น (ไม่ระบุตัว) ยังเข้าร่วมได้ — กลุ่มของผู้ดู/อยู่กลุ่มอื่นไม่มีผล;
@@ -128,11 +133,8 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
         </p>
       )}
 
-      {unavailable && (
-        <p className="text-sm leading-6 font-semibold text-foreground" data-testid="group-join-unavailable" data-reason={unavailable}>
-          {UNAVAILABLE_LABEL[unavailable]}
-        </p>
-      )}
+      {/* GB-N29 (กฎ 83): เมื่อ GroupJoin mount อยู่ ให้ GroupJoin แสดงเหตุผลนี้แทน error ของ join (ข้อความเดียว) */}
+      {unavailableNotice && !loaded && unavailableNotice}
 
       {/* mount ไว้แม้หมดเวลา/เข้าร่วมไม่ได้ (joinable=false → ไม่มีฟอร์ม) เพื่อคง error ของ join ที่เพิ่งล้ม เช่น 409 กลุ่มเต็มระหว่างอยู่บนหน้า — qa #238 D2 */}
       {loaded && !notStarted && (
@@ -142,6 +144,7 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
           addresses={addresses}
           maxUnitsPerPerson={campaign.max_units_per_person}
           joinable={joinable && !unavailable}
+          unavailableNotice={unavailableNotice}
         />
       )}
 
