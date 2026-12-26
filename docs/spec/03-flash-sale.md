@@ -1630,7 +1630,8 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
   ปล่อย → URL มี `v_id` → `scrollY` เท่าเดิมและแถบล่างยังอยู่/กดได้ และไม่มี RSC ของ `v_id` — **ล้มบน develop ทุกครั้ง** (`3069c404`: scrollY 1794 → 0, 3/3)
 - ☑ AC-715 (FS-N7, กฎ 60) `fs-33-pdp-regular-price.spec.ts:152` (a) 375px ไม่แก้ test: CPU throttle ×6 `--repeat-each` บน develop ล้ม 2/10 ด้วยอาการเดียวกับ CI (`mobile-cart-button` not found
   หลัง visible) → หลังแก้ 30 รอบไม่ล้มด้วยอาการนี้; unit `core-25-pdp-option-reset.test.ts` ตรวจว่า URL เปลี่ยนด้วย History API (`router.replace` ไม่ถูกเรียก) และยังจำลอง URL ค้างได้;
-  e2e ทุก spec ที่เปิด PDP ผ่าน (รายการใน `docs/evidence/r77/FS-N7-tests.txt`)
+  e2e ทุก spec ที่เปิด PDP ผ่าน (รายการใน `docs/evidence/r77/FS-N7-tests.txt`); `fs-n5-campaign-quota-full` สองจุดที่ assert URL ของ PDP แบบลงท้ายด้วย handle (`$`)
+  เดิมผ่านเพราะ v_id มาช้า → ตรวจ path ของสินค้านั้นตามด้วย query ใดก็ได้ (`(\?|$)` แบบ `affiliate-tracking`) — ยังพิสูจน์ว่าคลิกการ์ดแล้วไป PDP ของสินค้านั้น
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน

@@ -20,6 +20,10 @@
     (สร้างสินค้าไม่ได้เพราะ handle ชนกัน — `Date.now()` เท่ากันใน 2 worker ที่รัน test เดียวกันซ้ำ, ไม่ใช่อาการ mobile-cart-button)
   unit: core-25-pdp-option-reset, pay-36-product-actions-error, fs-33-pdp-regular-price, fs-37-flash-text-fixes, core-27-add-to-cart-guard, fs-19-mobile-actions — 48 passed
 
+## e2e ที่ assert URL ของ PDP (grep toHaveURL/waitForURL ที่มี products/href)
+  fs-n5-campaign-quota-full.spec.ts:279, :304 เดิม `…/products/<handle>$` → ล้มหลังแก้ (URL มี ?v_id= ทันทีหลัง hydrate; เดิมผ่านเพราะ RSC ของ v_id มาช้า)
+  → แก้เป็น `(\?|$)` แบบ affiliate-tracking · fs-n5 + fs-44: 5 passed
+
 ## e2e ทุก spec ที่เปิด PDP (goto /products/, add-product-button, mobile-cart-button, uiAddSizes/addFromPdp/checkoutToPayment) — 81 ไฟล์, --workers 3
   224 passed · 21 skipped · 10 failed เพราะ env ในเครื่องเท่านั้น (รอ CI):
     line-6c-liff-state (9) — ไม่มี NEXT_PUBLIC_LINE_LIFF_ID/LINE verify mock ในเครื่อง ("e2e ต้องตั้ง NEXT_PUBLIC_LINE_LIFF_ID (ci.yml)", "แลก id_token ของ verify จำลองได้")

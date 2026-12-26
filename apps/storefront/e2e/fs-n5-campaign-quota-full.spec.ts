@@ -276,7 +276,8 @@ test("AC-605 (1)–(3): สิทธิ์หมด → หน้าแรก/�
     await evidence(`after-home-campaign-${w}`)
     const firstId = await items.first().getAttribute("data-product-id")
     await items.first().locator("a").click()
-    await expect(page).toHaveURL(new RegExp(`/${CC}/products/${handles[firstId!]}$`))
+    // FS-N7 (spec 03 กฎ 60): PDP เติม ?v_id= ทันทีหลัง hydrate ด้วย History API — ตรวจ path ของสินค้านั้น (query ใดก็ได้)
+    await expect(page).toHaveURL(new RegExp(`/${CC}/products/${handles[firstId!]}(\\?|$)`))
     await expect(page.getByTestId("flash-sold-out")).toBeVisible({ timeout: 15_000 })
 
     // (2) หน้า ดูทั้งหมด: ไม่มีป้ายระดับแคมเปญ การ์ดทุกใบผลเดียวกับข้อ 1
@@ -300,7 +301,7 @@ test("AC-605 (1)–(3): สิทธิ์หมด → หน้าแรก/�
     await evidence(`after-campaign-page-${w}`)
     const href = await list.locator("a").first().getAttribute("href")
     await list.locator("a").first().click()
-    await expect(page).toHaveURL(new RegExp(`${href}$`))
+    await expect(page).toHaveURL(new RegExp(`${href}(\\?|$)`))
     expect(href).toMatch(new RegExp(`^/${CC}/products/e2e-fsn5-\\d-${run}$`))
     await expect(page.getByTestId("flash-sold-out")).toBeVisible({ timeout: 15_000 })
 
