@@ -127,19 +127,33 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async ({ request }) => {
   // แคมเปญกลุ่มลบไม่ได้หลัง active → ปิด (ended); แฟลชปิดด้วย ends_at; ยกเลิก order ก่อนลบสินค้า
+  // GB-N37 (spec 04 กฎ 92): ปิดแคมเปญตัวไหนล้มก็ยังปิดตัวที่เหลือและลบสินค้า/category/collection ต่อ แล้วค่อยรายงานความล้มเหลวทั้งหมด
+  const failures: string[] = []
+  const attempt = async (label: string, run: () => Promise<unknown>) => {
+    try {
+      await run()
+    } catch (e) {
+      failures.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
   for (const id of groupIds) {
-    await ok(
-      await request.post(`${BACKEND_URL}/admin/group-buy/campaigns/${id}/status`, { headers: admin, data: { status: "ended" } }),
-      `end ${id}`
+    await attempt(`end ${id}`, async () =>
+      ok(
+        await request.post(`${BACKEND_URL}/admin/group-buy/campaigns/${id}/status`, { headers: admin, data: { status: "ended" } }),
+        `end ${id}`
+      )
     )
   }
-  for (const id of Object.values(flash).filter(Boolean)) await endFlashCampaign(request, admin, id)
-  await deleteAllThenExpectOk(request, admin, [
-    orderId && `POST /admin/orders/${orderId}/cancel`,
-    ...KEYS.filter((k) => products[k]).map((k) => `/admin/products/${products[k].id}`),
-    collection && `/admin/collections/${collection.id}`,
-    category && `/admin/product-categories/${category.id}`,
-  ])
+  for (const id of Object.values(flash).filter(Boolean)) await attempt(`end flash ${id}`, () => endFlashCampaign(request, admin, id))
+  await attempt("cleanup", () =>
+    deleteAllThenExpectOk(request, admin, [
+      orderId && `POST /admin/orders/${orderId}/cancel`,
+      ...KEYS.filter((k) => products[k]).map((k) => `/admin/products/${products[k].id}`),
+      collection && `/admin/collections/${collection.id}`,
+      category && `/admin/product-categories/${category.id}`,
+    ])
+  )
+  expect(failures, "afterAll ปิดแคมเปญ/ลบข้อมูลครบ").toEqual([])
 })
 
 const cardIn = (page: Page, key: Key): Locator =>
