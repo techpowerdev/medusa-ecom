@@ -1,0 +1,38 @@
+# GB-N35 — test/hygiene backend r75 (spec 04 กฎ 90, AC-706–708) — 2026-12-26
+
+## RED
+- AC-708 unit membership-status.unit.spec.ts บน develop: 2 failed (service.ts + join-group.ts ประกาศ list ซ้ำ; ไม่ import จาก utils/membership-status)
+- AC-706 mutation: ลบ progress_orders/progress_units จาก fields ของ validateJoinStep → เคส orders/units ล้ม (Received: 201) 2 failed, 2 passed — คืนโค้ดแล้ว
+
+## GREEN — unit
+PASS src/modules/group_buy/__tests__/public-campaign.unit.spec.ts
+PASS src/modules/group_buy/__tests__/membership-status.unit.spec.ts
+Tests:       35 passed, 35 total
+
+## GREEN — integration (ทีละไฟล์)
+PASS integration-tests/http/gb-n17-join-target-reached.spec.ts (24.732 s)
+    ✓ progress_people = target_value on an open group (no max_people_per_group) → 409 for a new customer and an existing member, nothing created (3065 ms)
+    ✓ target_type orders: progress_orders = target_value on an open group → 409 for a new customer, nothing created (1406 ms)
+    ✓ target_type units: progress_units = target_value on an open group → 409 for a new customer, nothing created (1344 ms)
+    ✓ below the target → 201 (844 ms)
+Tests:       4 passed, 4 total
+
+PASS integration-tests/http/group-buy-public.spec.ts (29.381 s)
+    ✓ AC-45: campaigns/active without a customer token → only live, single-product campaigns with open, unexpired pools; allow-list keys, no PII/codes (2884 ms)
+    ✓ AC-46: groups/:token of a team → group + campaign from the group's own promotion; allow-list keys, no PII; same body with a customer token; succeeded; 404; join still 401 (1422 ms)
+      ✓ AC-614: campaigns/active → sold_out true at the cap (still listed with pool_groups), false without a cap, after leave, and ignoring cancelled (2245 ms)
+      ✓ AC-614: campaigns/active → one count call and 2 query.graph calls for 1 or 3 capped campaigns; no count call without caps (459 ms)
+      ✓ AC-615: groups/:token in a full campaign → campaign.sold_out true, group.status open unchanged; count called at most once (527 ms)
+Tests:       5 passed, 5 total
+
+PASS integration-tests/http/gb-n16-create-group-guards.spec.ts (11.287 s)
+      ✓ team (store) และ pool (admin) → 409 GB_MAX_TOTAL_ORDERS_REACHED, กลุ่มไม่เพิ่ม; member leave แล้ว → 201 (1205 ms)
+      ✓ ไม่ตั้ง max_total_orders → สร้างได้ (201) ทั้ง team และ pool (991 ms)
+      ✓ membership joined → 409 GB_ALREADY_IN_OTHER_GROUP, กลุ่มไม่เพิ่ม (662 ms)
+      ✓ membership cancelled อย่างเดียว → 201 (688 ms)
+      ✓ กฎ 69c: ครบ max_total_orders และอยู่กลุ่มอื่น → GB_MAX_TOTAL_ORDERS_REACHED ก่อน (612 ms)
+Tests:       5 passed, 5 total
+
+## ชุดเต็ม
+- pnpm --filter backend test:unit: Test Suites 172 passed, Tests 3393 passed
+- pnpm lint: 0 errors · pnpm typecheck: ผ่าน

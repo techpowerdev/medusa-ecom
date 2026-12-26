@@ -5,8 +5,6 @@ import {
   toPublicCampaign,
   toPublicGroup,
 } from "../utils/public-campaign"
-import { COUNTED_MEMBERSHIP_STATUSES } from "../service"
-import { ACTIVE_MEMBERSHIP_STATUSES } from "../../../workflows/group-buy/join-group"
 
 const rule = (attribute: string, values: string[], operator = "in") => ({
   attribute,
@@ -202,13 +200,6 @@ describe("toPublicCampaign sold_out", () => {
     const campaign = toPublicCampaign(source(max), null, count)
     expect(campaign.sold_out).toBe(expected)
     expect(JSON.stringify(campaign)).not.toMatch(/max_total_orders/)
-  })
-})
-
-// กฎข้อ 73a: method นับของ service ต้องใช้สถานะชุดเดียวกับที่ join ตัดสิน GB_MAX_TOTAL_ORDERS_REACHED
-describe("COUNTED_MEMBERSHIP_STATUSES", () => {
-  it("matches ACTIVE_MEMBERSHIP_STATUSES of joinGroupWorkflow", () => {
-    expect([...COUNTED_MEMBERSHIP_STATUSES].sort()).toEqual([...ACTIVE_MEMBERSHIP_STATUSES].sort())
   })
 })
 

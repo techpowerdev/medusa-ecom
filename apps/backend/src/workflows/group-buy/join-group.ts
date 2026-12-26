@@ -41,9 +41,9 @@ import {
   type ShippingOptionProfile,
 } from "../../modules/group_buy/utils/shipping-profile"
 import { isTargetReached, type GroupBuyTarget } from "../../modules/group_buy/utils/target"
+import { ACTIVE_MEMBERSHIP_STATUSES } from "../../modules/group_buy/utils/membership-status"
 
 export const GROUP_BUY_GROUP_SUCCEEDED = "group_buy.group.succeeded"
-export const ACTIVE_MEMBERSHIP_STATUSES = ["joined", "awaiting_payment", "paid"]
 // ADR-009: ttl ต้องยาวกว่าการ join หนึ่งครั้ง; timeout = เวลารอคิวของ join ที่ยิงพร้อมกัน
 export const LOCK_TIMEOUT = 30
 export const LOCK_TTL = 60

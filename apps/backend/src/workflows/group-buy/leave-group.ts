@@ -12,7 +12,8 @@ import { GROUP_BUY_MODULE } from "../../modules/group_buy"
 import type GroupBuyModuleService from "../../modules/group_buy/service"
 import type { RestoreGroupMembershipInput } from "../../modules/group_buy/service"
 import { assertLeaveAllowed } from "../../modules/group_buy/utils/join"
-import { ACTIVE_MEMBERSHIP_STATUSES, LOCK_TIMEOUT, LOCK_TTL } from "./join-group"
+import { ACTIVE_MEMBERSHIP_STATUSES } from "../../modules/group_buy/utils/membership-status"
+import { LOCK_TIMEOUT, LOCK_TTL } from "./join-group"
 
 export type LeaveGroupInput = { membership_id: string; customer_id: string }
 

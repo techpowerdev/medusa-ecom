@@ -10,6 +10,7 @@ import GroupBuyCampaign from "./models/group-buy-campaign"
 import GroupBuyGroup from "./models/group-buy-group"
 import GroupBuyMembership from "./models/group-buy-membership"
 import { joinProgress, leaveProgress } from "./utils/join"
+import { ACTIVE_MEMBERSHIP_STATUSES } from "./utils/membership-status"
 import type { GroupBuyProgress } from "./utils/target"
 
 export type AddGroupMembershipInput = {
@@ -40,9 +41,6 @@ const progressOf = (g: GroupBuyProgress): GroupBuyProgress => ({
   progress_people: g.progress_people,
 })
 
-// สถานะที่นับเป็นการเข้าร่วม — ชุดเดียวกับ ACTIVE_MEMBERSHIP_STATUSES ของ join-group.ts (unit test ตรวจว่าตรงกัน)
-export const COUNTED_MEMBERSHIP_STATUSES = ["joined", "awaiting_payment", "paid"]
-
 // logic ข้าม module (promotion, draft order, lock) อยู่ใน workflow — ที่นี่มีแค่ CRUD + การเขียนที่ต้องอยู่ใน transaction เดียว
 class GroupBuyModuleService extends MedusaService({
   GroupBuyCampaign,
@@ -63,7 +61,7 @@ class GroupBuyModuleService extends MedusaService({
       `SELECT campaign_id, count(*) AS count FROM group_buy_membership
        WHERE campaign_id IN (?) AND status IN (?) AND deleted_at IS NULL
        GROUP BY campaign_id`,
-      [campaignIds, COUNTED_MEMBERSHIP_STATUSES]
+      [campaignIds, ACTIVE_MEMBERSHIP_STATUSES]
     )
     const counts: Record<string, number> = Object.fromEntries(campaignIds.map((id) => [id, 0]))
     for (const row of rows) {
