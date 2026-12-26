@@ -3,6 +3,7 @@ import { groupSharePath, type PublicGroupBuyCampaign } from "@lib/util/group-pag
 import { poolProgress, type PublicPoolGroup } from "@lib/util/home-campaigns"
 import Link from "next/link"
 import { Button } from "@/components/button"
+import { Progress } from "@/components/progress"
 import { Item, ItemActions, ItemContent } from "@/components/ui/item"
 import Countdown from "@modules/common/components/countdown"
 
@@ -47,16 +48,7 @@ export default function GroupListItem({ pool, campaign, state, index, canJoin, c
             </span>{" "}
             {progress.unit}
           </span>
-          <div
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-label="ความคืบหน้าของกลุ่ม"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress.percent}
-          >
-            <div className="h-full bg-primary" style={{ width: `${progress.percent}%` }} />
-          </div>
+          <Progress value={progress.percent} aria-label="ความคืบหน้าของกลุ่ม" />
         </div>
         <span className="text-xs leading-5 font-normal text-muted-foreground" data-testid="group-list-item-members">
           สมาชิก <span className="tabular-nums">{pool.progress_people}</span> คน

@@ -13,6 +13,7 @@ import {
 } from "@lib/util/group-page"
 import { formatDateTime } from "@lib/util/date"
 import { HttpTypes } from "@medusajs/types"
+import { Progress } from "@/components/progress"
 import Countdown from "@modules/common/components/countdown"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import ShareLinkButton from "@modules/common/components/share-link-button"
@@ -85,16 +86,7 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
             </span>{" "}
             {progress.unit}
           </span>
-          <div
-            className="h-2 w-full overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-label="ความคืบหน้าของกลุ่ม"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress.percent}
-          >
-            <div className="h-full bg-primary" style={{ width: `${progress.percent}%` }} />
-          </div>
+          <Progress value={progress.percent} aria-label="ความคืบหน้าของกลุ่ม" />
         </div>
         <p className="text-sm leading-6 font-normal" data-testid="group-member-count">
           สมาชิก <span className="tabular-nums">{group.progress_people}</span> คน

@@ -1956,12 +1956,27 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☐ |
 | GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
 | GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
-| GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
+| GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☑ (กฎ 88, AC-701–703) |
 | GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม | builder #1116 | — | ☐ |
 | GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☐ |
 | GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
 | GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` | review #1100, #1105, #1089, #1116 | — | ☐ |
+
+#### GB-N32 — แถบความคืบหน้าของกลุ่มใช้ Progress ของ shadcn (กฎ 88, AC-701–703)
+88. (GB-N32 — แทน markup แถบที่เขียนเองของกฎ 29b/77a; spec 09 กฎ 2–3) `src/components/ui/progress.tsx` = ผล `pnpm dlx shadcn@4.23.1 add progress` ตรงตัว (sha256 ใน
+    `e2e/support/shadcn-ui.json`; ไม่มี dependency ใหม่ — `radix-ui`/`cn` มีอยู่แล้ว) ใช้ผ่าน wrapper `src/components/progress.tsx` ตัวเดียวที่ `/g/` (`group-progress`)
+    และแถวหน้ารายการกลุ่ม (`group-list-item-progress`): (a) Progress ของ CLI ไม่ส่ง `value` ถึง Root ของ Radix (ไม่มี `aria-valuenow`) → wrapper ส่ง `aria-valuenow` เอง
+    — ชื่อ "ความคืบหน้าของกลุ่ม", valuemin 0, valuemax 100, valuenow = ร้อยละเดิม (`groupProgress`/`poolProgress`); (b) คง computed style ของ develop: แถบสูง 8px มุมโค้งเต็ม
+    สีพื้น `bg-muted` (ของ CLI เป็น `bg-primary/20` — wrapper ส่ง class ทับ), ส่วนที่เติมสี primary กว้างตามร้อยละ (CLI ใช้ indicator เต็มแถบเลื่อนด้วย
+    `translateX` + overflow hidden — ส่วนที่เห็นเท่าเดิม); ที่ตั้งใจต่างจากเดิม: indicator มี `transition-all` ของ CLI และ Root มี `data-state="indeterminate"` (Radix ไม่รู้ค่า — ไม่มีผลต่อการแสดงผล/ชื่อ a11y)
+- ☑ AC-701 (กฎ 88) static: `progress.tsx` อยู่ใน `shadcn-ui.json` (sha256 ตรวจโดย `sfui-7-ui-pristine`), `add progress --dry-run --diff` = "No changes.", wrapper อยู่ในรายการข้อยกเว้นของ
+  `e2e/sfui-15-select.unit.spec.ts` พร้อมเหตุผล
+- ☑ AC-702 (กฎ 88a) unit `src/gb-n32-group-progress.test.tsx` (render ของจริง ไม่ mock Progress): `GroupPage` และ `GroupListItem` (2/5 ชิ้น) → progressbar ตัวเดียว `data-slot="progress"`,
+  ชื่อ/valuemin/valuemax/valuenow 40, class `bg-muted` ไม่มี `bg-primary/20`, indicator `bg-primary` + `translateX(-60%)` · ล้มบน develop (ไม่มี `data-slot`)
+- ☑ AC-703 (กฎ 88b) e2e ใหม่ `e2e/gb-n32-group-progress.spec.ts` ที่ 390 และ 1280 (pool เป้า 5 ชิ้น ซื้อ 2): `/g/<token>` และหน้ารายการ → `data-slot="progress"`, a11y ตาม AC-702,
+  สูง 8px, สีพื้นเท่า class `bg-muted`, overflow hidden, ส่วนที่เติมสี rgb(23, 23, 23) เห็น 40% ของแถบ มุมโค้งเต็ม · ทุก assertion ยกเว้น `data-slot` ผ่านบน build ของ develop
+  (baseline) · e2e เดิมที่อ้าง progress (`sfui-5e-features`, `group-buy-group-page`, `gb-n23`, `gb-n26` ฯลฯ) ผ่านโดยไม่แก้
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
