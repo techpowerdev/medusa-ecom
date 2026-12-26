@@ -11,6 +11,8 @@ import { PROMOTION_FAILED } from "@modules/checkout/components/discount-code"
 // error ของ "การใส่โค้ด" = FieldError ของ discount-input ใน Field เดียวกัน (testid promotion-error เดิม)
 // error ของ "การลบโค้ด" = Alert ระดับฟอร์มนอก isOpen (กฎ 85, CORE-28) และช่องไม่ aria-invalid
 const applyPromotions = vi.fn()
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
 }))

@@ -20,6 +20,7 @@ import React from "react"
 import { Controller } from "react-hook-form"
 
 import { applyPromotions } from "@lib/data/cart"
+import { dismissPendingPromotion } from "@lib/data/pending-promo"
 import { discountSchema, PROMOTION_FAILED, PROMOTION_NOT_APPLICABLE } from "@lib/forms/discount"
 import { useActionForm } from "@lib/hooks/use-action-form"
 import { actionErrorMessage, settleAction } from "@lib/util/action-result"
@@ -34,6 +35,7 @@ import {
 } from "@lib/util/public-promotion"
 import { HttpTypes } from "@medusajs/types"
 import { X } from "lucide-react"
+import { PendingPromoApplier } from "@modules/cart/components/pending-promo-notice/applier"
 import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
@@ -46,15 +48,18 @@ export const PROMOTION_REMOVE_FAILED = "ลบโค้ดส่วนลดไ�
  * CORE-4i (spec 01 กฎข้อ 72): ตั้งชุดโค้ดของ cart แล้วคืนข้อความ error ที่จะแสดง ("" = สำเร็จ)
  * `wanted` = โค้ดที่ผู้ใช้เพิ่งใส่ — Medusa ตอบ 200 แต่ไม่ใส่โค้ดที่ใช้ไม่ได้ (กฎข้อ 63b); action ที่ reject เอง → fallback
  * `onCodes` (CORE-40 กฎข้อ 98b) = รับชุดโค้ดที่อยู่ใน cart จริงหลัง action สำเร็จ
+ * `onError` (CORE-N34 กฎข้อ 219c) = รับ code ของผลที่ล้ม (เช่น `"unauthorized"`) — ผู้เรียกแยกทางจาก code ไม่เทียบข้อความ
  */
 export const submitPromotionCodes = async (
   codes: string[],
   wanted?: string,
   fallback: string = PROMOTION_FAILED,
-  onCodes?: (codes: string[]) => void
+  onCodes?: (codes: string[]) => void,
+  onError?: (error: string) => void
 ): Promise<string> => {
   const result = await settleAction(applyPromotions(codes))
   if ("error" in result) {
+    onError?.(result.error)
     return actionErrorMessage(result.error, fallback)
   }
   onCodes?.(result.codes)
@@ -77,9 +82,11 @@ type DiscountCodeProps = {
   publicCodes?: PublicPromotionCode[]
   /** CORE-N33 (กฎข้อ 215a): line id → หน่วยราคาแฟลช (`flashUnitsByLine` ที่หน้ามีแล้ว) — ว่าง/ไม่ส่ง = ไม่เตือนเรื่องแฟลช */
   flashUnits?: Record<string, number>
+  /** CORE-N34 (กฎข้อ 219b): code จาก cookie `_pending_promo` (หน้า server ตรวจ `PROMO_LINK_CODE` แล้ว) — notice + ใส่อัตโนมัติในสรุป */
+  pendingPromo?: string
 }
 
-const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], flashUnits }) => {
+const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], flashUnits, pendingPromo }) => {
   // CORE-N35 (spec 01 กฎข้อ 217a): isOpen = open ของ discount-dialog (controlled)
   const [isOpen, setIsOpen] = React.useState(false)
   const countId = React.useId()
@@ -100,6 +107,16 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
   const applyButtonsRef = React.useRef(new Map<string, HTMLButtonElement>())
   const confirmCancelRef = React.useRef<HTMLButtonElement>(null)
   const busyRef = React.useRef(false)
+  // CORE-N34 (กฎข้อ 219b): notice ค้างผลไว้หลัง refresh (cookie ถูกลบแล้ว prop หาย) จนกว่าจะโหลดหน้าใหม่/กดไม่ใช้; prop ใหม่ (ลิงก์ใหม่) → แทน
+  const [noticeCode, setNoticeCode] = React.useState(pendingPromo)
+  const [seenPending, setSeenPending] = React.useState(pendingPromo)
+  if (pendingPromo !== seenPending) {
+    setSeenPending(pendingPromo)
+    if (pendingPromo) setNoticeCode(pendingPromo)
+  }
+  // CORE-N34 (กฎข้อ 219c): หน้ายืนยันเปิดจาก `pending-promo-apply` (นอก DialogTrigger) — ยกเลิก/ESC ปิดทั้งกล่องแล้วคืน focus ปุ่มนี้
+  const pendingReturnRef = React.useRef<HTMLButtonElement | null>(null)
+  const [confirmFromPending, setConfirmFromPending] = React.useState(false)
   // CORE-40 (กฎข้อ 98b): ชุดโค้ดจาก action ที่สำเร็จล่าสุด ผูกกับ prop `cart.promotions` ที่เห็นตอนนั้น —
   // prop เปลี่ยน (cart refresh แล้ว) = ข้อมูลใหม่กว่า → กลับไปใช้ prop
   const latestRef = React.useRef<{
@@ -190,9 +207,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
   const busy = isPending || removingCode !== null || applyingCode !== null
 
   // CORE-N32 (กฎข้อ 214c): การ์ด "ใช้โค้ด" = ทางเดียวกับฟอร์ม (submitPromotionCodes + busyRef) — action โค้ดค้างได้ทีละหนึ่ง
-  const applyPublicCode = async (code: string) => {
+  // คืนผล (null = ไม่ได้ส่งเพราะมี action ค้าง); `unauthorized` ให้ทางโค้ดจากลิงก์คง cookie (กฎข้อ 216c)
+  const applyPublicCode = async (code: string): Promise<{ ok: boolean; unauthorized: boolean } | null> => {
     if (busyRef.current) {
-      return
+      return null
     }
     busyRef.current = true
     setApplyingCode(code)
@@ -201,11 +219,15 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
     form.clearErrors("code")
 
     try {
-      const message = await submitPromotionCodes([...knownCodes(), code], code, PROMOTION_FAILED, rememberCodes)
+      let unauthorized = false
+      const message = await submitPromotionCodes([...knownCodes(), code], code, PROMOTION_FAILED, rememberCodes, (error) => {
+        unauthorized = error === "unauthorized"
+      })
       setCardError(message ? { code, message } : null)
       if (!message) {
         setIsOpen(false)
       }
+      return { ok: !message, unauthorized }
     } finally {
       busyRef.current = false
       setApplyingCode(null)
@@ -223,16 +245,54 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
     applyPublicCode(code)
   }
   // CORE-N36 (กฎข้อ 218b): ยกเลิก (ปุ่ม/ESC) → กลับหน้ารายการ ไม่มี request แล้ว focus ปุ่มการ์ดเดิม
+  // CORE-N34 (กฎข้อ 219c): เปิดจาก notice → ยกเลิก/ESC ปิด discount-dialog ทั้งกล่อง (code อาจไม่มีการ์ดในรายการ) — focus คืนใน onCloseAutoFocus
   const onConfirmCancel = () => {
+    if (confirmFromPending) {
+      setConfirmFromPending(false)
+      setConfirmCode(null)
+      setIsOpen(false)
+      return
+    }
     returnFocusCodeRef.current = confirmCode
     setConfirmCode(null)
   }
+  const onPendingFlashApply = (code: string, button: HTMLButtonElement | null) => {
+    if (busyRef.current) {
+      return
+    }
+    pendingReturnRef.current = button
+    setConfirmFromPending(true)
+    setConfirmCode(code)
+    setIsOpen(true)
+  }
   // CORE-N36 (กฎข้อ 218c): ยืนยัน → กลับหน้ารายการแล้วใช้ทางเดิมของการ์ด (applyPublicCode + busyRef)
-  const onConfirmApply = () => {
+  // review #1120: ใส่ไม่สำเร็จ → focus กลับปุ่มการ์ดเดิม (ไม่ตกที่ container ของกล่อง) — effect ด้านล่างรอจน action จบ
+  const onConfirmApply = async () => {
     const code = confirmCode
+    const fromPending = confirmFromPending
     setConfirmCode(null)
-    if (code) {
+    setConfirmFromPending(false)
+    if (!code) {
+      return
+    }
+    if (!fromPending) {
+      returnFocusCodeRef.current = code
       applyPublicCode(code)
+      return
+    }
+    // CORE-N34 (กฎข้อ 219c): ยืนยันจาก notice — ยืนยันแล้ว focus ตาม Radix (add-discount-button) ไม่กลับ notice
+    pendingReturnRef.current = null
+    const result = await applyPublicCode(code)
+    if (result === null) {
+      return
+    }
+    // ผลทุกแบบปิดกล่อง (error ของ code ที่ไม่มีการ์ดเห็นใน promotion-error ของสรุป — กฎข้อ 217g)
+    setIsOpen(false)
+    // ลบ cookie เมื่อสำเร็จ/ใช้ไม่ได้ — ไม่ลบเมื่อ unauthorized (กฎข้อ 216c); server action ที่ลบ cookie/revalidate
+    // ทำให้ Next render หน้าใหม่ใน response เดียวกัน (เท่ากับ router.refresh() ไม่ต้องเรียกซ้ำ)
+    if (!result.unauthorized) {
+      await dismissPendingPromotion().catch(() => undefined)
+      setNoticeCode(undefined)
     }
   }
   React.useEffect(() => {
@@ -241,12 +301,16 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
       confirmCancelRef.current?.focus()
       return
     }
+    // รอ action ของการ์ดจบก่อน (ปุ่ม disabled ระหว่างส่ง focus ไม่ได้); กล่องปิดแล้ว (สำเร็จ) → Radix คืน focus เอง
+    if (applyingCode !== null) {
+      return
+    }
     const code = returnFocusCodeRef.current
     returnFocusCodeRef.current = null
-    if (code) {
+    if (code && isOpen) {
       applyButtonsRef.current.get(code)?.focus()
     }
-  }, [confirmCode])
+  }, [confirmCode, applyingCode, isOpen])
   const appliedCodes = new Set((cart.promotions ?? []).flatMap((p) => (p.code ? [p.code.toLowerCase()] : [])))
   const codeError = form.formState.errors.code?.message ?? ""
   // CORE-28 (กฎข้อ 85) + CORE-N35 (กฎข้อ 217g): error ของการใส่โค้ด (ฟอร์ม/การ์ด) ยังเห็นเมื่อ dialog ปิด — แสดงในสรุปแทน
@@ -261,12 +325,25 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
           onOpenChange={(open) => {
             setIsOpen(open)
             // เปิดครั้งถัดไปเริ่มที่หน้ารายการเสมอ
-            if (!open) setConfirmCode(null)
+            if (!open) {
+              setConfirmCode(null)
+              setConfirmFromPending(false)
+            }
           }}
         >
           {/* CORE-N35 (กฎข้อ 217a1): ตัวครอบเป็น div (เดิม form) — ห้าม form ครอบ trigger/Dialog เพราะ React ส่ง submit
               ผ่าน portal ขึ้น ancestor ใน React tree; form ตัวเดียวอยู่ใน DialogContent */}
           <div className="w-full mb-5" data-testid="discount-code-section">
+            {/* CORE-N34 (กฎข้อ 219b; Q-R76B-5 = ก): notice โค้ดจากลิงก์ในสรุป เหนือ add-discount-button — applier ครั้งเดียวต่อ code */}
+            {noticeCode && (
+              <PendingPromoApplier
+                key={noticeCode}
+                code={noticeCode}
+                busy={busy}
+                onFlashApply={onPendingFlashApply}
+                onDismissed={() => setNoticeCode(undefined)}
+              />
+            )}
             <Label className="flex gap-x-1 my-2 items-center">
               {/* SFUI-23 (spec 09 กฎ 84) + CORE-N35 (กฎข้อ 217a2): -ml-4 ให้ข้อความชิดซ้าย discount-code-section (padding/พื้นที่กดคงตาม default) */}
               <DialogTrigger asChild>
@@ -308,6 +385,15 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, publicCodes = [], fla
             onInteractOutside={(event) => {
               if (confirmCode !== null) {
                 event.preventDefault()
+              }
+            }}
+            // CORE-N34 (กฎข้อ 219c): ปิดจากหน้ายืนยันที่เปิดจาก notice → focus กลับ pending-promo-apply แทน add-discount-button
+            onCloseAutoFocus={(event) => {
+              const button = pendingReturnRef.current
+              pendingReturnRef.current = null
+              if (button?.isConnected) {
+                event.preventDefault()
+                button.focus()
               }
             }}
           >

@@ -11,7 +11,7 @@ import { CURRENT_PATH_HEADER, RETURN_TO_PARAM, safeReturnTo } from "@lib/util/lo
 import { revalidateTag } from "next/cache"
 import { headers as requestHeaders } from "next/headers"
 import { redirect } from "next/navigation"
-import { getAuthHeaders, getCacheTag, hasSessionCheckMarker, removeAuthToken, removeCartId } from "./cookies"
+import { getAuthHeaders, getCacheTag, hasSessionCheckMarker, removeAuthToken, removeCartId, removePendingPromoCookie } from "./cookies"
 
 /**
  * CORE-102 (spec 01 กฎข้อ 164): จุดร่วมเมื่อ backend ตอบ 401 ทั้งที่มี `_medusa_jwt` — ล้าง JWT และ cache ของ customer
@@ -22,6 +22,8 @@ import { getAuthHeaders, getCacheTag, hasSessionCheckMarker, removeAuthToken, re
 export async function expireSession() {
   await removeAuthToken()
   await removeCartId()
+  // CORE-N34 (spec 01 กฎข้อ 216e): JWT หมด → ล้างโค้ดที่รอใช้
+  await removePendingPromoCookie()
   for (const tag of ["customers", "carts"]) {
     const cacheTag = await getCacheTag(tag)
     if (cacheTag) {

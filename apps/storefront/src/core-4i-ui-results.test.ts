@@ -12,6 +12,8 @@ const applyPromotions = vi.fn()
 const updateLineItem = vi.fn()
 const deleteLineItem = vi.fn()
 const notifyCartUpdated = vi.fn()
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
   updateLineItem: (...a: unknown[]) => updateLineItem(...a),

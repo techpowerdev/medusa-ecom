@@ -1,0 +1,80 @@
+# CORE-N34 — ผลทดสอบ (spec 01 กฎ 216, 219; AC-651, 652, 654, 661 — AC-653 ถูกแทนด้วย AC-661)
+# stack บน CORE-N36 (#1120) — รันในเครื่อง 2026-12-26 (storefront prod build :8234 + backend medusa develop :9234, DB/Redis แยกของ task, LINE mock :4234)
+# รวมงานจาก review #1120: focus กลับการ์ดเมื่อยืนยันแฟลชแล้วล้ม (unit ใหม่ใน core-n36), evidenceTarget ของ e2e core-n33 → CORE-N36, comment clickOverlay
+
+## unit storefront (Vitest) — ไฟล์ใหม่ src/core-n34-apply-pending-promotion.test.ts (AC-654), src/core-n34-pending-promo-notice.test.tsx (กฎ 219) + core-n35/n36
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > ไม่มี cookie → { state: none } ไม่เรียก applyPromotions/backend และไม่ลบ cookie 40ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > cookie ไม่ผ่าน PROMO_LINK_CODE (bad code) → ลบ cookie, { state: none } ไม่เรียก backend 1ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > cookie ไม่ผ่าน PROMO_LINK_CODE (xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx) → ลบ cookie, { state: none } ไม่เรียก backend 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > cookie ไม่ผ่าน PROMO_LINK_CODE (ลดราคา) → ลบ cookie, { state: none } ไม่เรียก backend 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > cookie ไม่ผ่าน PROMO_LINK_CODE (A/B) → ลบ cookie, { state: none } ไม่เรียก backend 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > ไม่มี JWT → unauthorized, cookie คง, ไม่เรียก backend 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > applyPromotions คืน unauthorized → cookie คง 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > ชุดที่ส่ง = โค้ดลูกค้าเดิมใน cart + code (ไม่รวม automatic ตาม isCustomerCode) → สำเร็จ → ลบ cookie, applied 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > ผลไม่มี code (เทียบไม่สนตัวพิมพ์) → ลบ cookie + state not_applicable 1ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > failed (เช่นโค้ดไม่มีใน DB) → ลบ cookie + ข้อความ PROMOTION_FAILED ตรงตัว 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > 409 PROMOTION_NOT_COMBINABLE → ลบ cookie + ข้อความของ code นั้น (ไม่ใช่ fallback) 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > conflict แฟลช (allocation มีหน่วยแฟลช) → { conflict, flash } ไม่เรียก applyPromotions, cookie คง 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > conflict ซื้อกลุ่ม (cart มี GB-*) → { conflict, group_buy } ไม่เรียก applyPromotions 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > ไม่มี cart/ตะกร้าว่าง → { state: none } cookie คง ไม่เรียก applyPromotions 0ms
+ ✓ src/core-n34-apply-pending-promotion.test.ts > applyPendingPromotion (AC-654) > dismissPendingPromotion → ลบ cookie ไม่เรียก backend 0ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: notice ในสรุป (กฎข้อ 219b) > ไม่มี pendingPromo → ไม่มี notice และไม่เรียก action 312ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: notice ในสรุป (กฎข้อ 219b) > applied → notice 1 ตัวก่อน add-discount-button ตามลำดับ DOM + ผล 'ใช้โค้ด X แล้ว'; action ครั้งเดียวแม้ StrictMode 8ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: notice ในสรุป (กฎข้อ 219b) > ผลยังอยู่หลัง refresh ที่ prop pendingPromo หาย (cookie ถูกลบ) 4ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: notice ในสรุป (กฎข้อ 219b) > failed → ข้อความจาก action ตรงตัว; action reject เอง → PROMOTION_FAILED 3ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: notice ในสรุป (กฎข้อ 219b) > state none → ไม่ render notice 6ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: notice ในสรุป (กฎข้อ 219b) > (219d) group_buy → ข้อความกฎ 215b + ปุ่มไม่ใช้โค้ดนี้ ไม่มีปุ่มใช้โค้ด; กดไม่ใช้ → dismiss แล้ว notice หาย 16ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: notice ในสรุป (กฎข้อ 219b) > unauthorized → ข้อความให้เข้าสู่ระบบ + ลิงก์เข้าสู่ระบบ 20ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (1) dialog ปิด → ไม่มีช่อง/การ์ดใน DOM; มีปุ่ม aria-expanded=false + discount-row; นับโค้ด + aria-describedby 330ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (1) publicCodes=[] → ไม่มี public-promo-count และปุ่มไม่มี aria-describedby 7ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (2) คลิกปุ่ม → role=dialog ชื่อ โค้ดส่วนลด มีฟอร์ม + รายการ เลือกโค้ดของร้าน; ไม่ autofocus ช่อง; ข้อความไทยทั้งหมด ไม่มี Close 85ms
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218a) กดใช้โค้ด → หน้ายืนยันใน discount-dialog: ไม่มี alertdialog, ชื่อ dialog เปลี่ยน, ฟอร์ม/รายการ/ปุ่มปิดหาย, focus ปุ่มยกเลิก 427ms
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218b) ESC → กลับหน้ารายการ (dialog ยังเปิด) ไม่ส่ง request focus ปุ่มการ์ดเดิม; ปุ่มยกเลิกก็เช่นกัน 35ms
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218b) คลิก overlay (pointerdown → click) ที่หน้ายืนยัน → dialog ยังเปิดที่หน้ายืนยัน; หน้ารายการคลิกนอกยังปิดได้ (กฎ 217h) 43ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (2) publicCodes=[] → dialog มีแค่ฟอร์ม ไม่มีหัวข้อ เลือกโค้ดของร้าน 19ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (3) ESC → dialog ปิด focus กลับ add-discount-button; ปุ่มปิด ก็ปิดได้ 77ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: แฟลช → หน้ายืนยันใน discount-dialog (กฎข้อ 219c) > ปุ่มใช้โค้ด → dialog เปิดที่หน้ายืนยัน (code ไม่ต้องมีการ์ด); ยกเลิก → ปิดทั้งกล่อง focus กลับปุ่ม; ESC ผลเดียวกัน; ไม่มี request 116ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: แฟลช → หน้ายืนยันใน discount-dialog (กฎข้อ 219c) > ยืนยันสำเร็จ → applyPromotions ชุดเดิม + code, ลบ cookie, dialog ปิด, notice ถูกถอด, focus add-discount-button 88ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: แฟลช → หน้ายืนยันใน discount-dialog (กฎข้อ 219c) > ยืนยันแล้วใช้ไม่ได้ → ลบ cookie, dialog ปิด, error ในสรุป (promotion-error) 21ms
+ ✓ src/core-n34-pending-promo-notice.test.tsx > CORE-N34: แฟลช → หน้ายืนยันใน discount-dialog (กฎข้อ 219c) > ยืนยันแล้ว unauthorized → ไม่ลบ cookie และ notice ยังอยู่ 19ms
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218c) ยืนยัน → applyPromotions 1 ครั้งด้วยชุดเดิม + code; สำเร็จ → dialog ปิด 91ms
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218c) ยืนยันแล้วใช้ไม่ได้ → กลับหน้ารายการ dialog ยังเปิด + public-promo-error ใต้การ์ด 22ms
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218c, review #1120) ยืนยันแล้วล้ม → focus กลับปุ่มการ์ดเดิมหลัง action จบ (ไม่ตกที่ container ของกล่อง) 21ms
+ ✓ src/core-n36-flash-confirm-in-dialog.test.tsx > CORE-N36: หน้ายืนยันแฟลชในกล่อง discount-dialog (AC-659, กฎข้อ 218a–b) > (218d) ไฟล์ DiscountCode ไม่ import alert-dialog 1ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: dialog โค้ดส่วนลด — โครงและการเปิด/ปิด (AC-655) > (4) ไม่มี form ครอบ trigger/dialog; form ที่มี discount-input มีตัวเดียวใน dialog; ส่งครั้งเดียว → applyPromotions 1 ครั้ง 36ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (1) การ์ดค้าง → ปุ่มทุกตัว (รวมลบนอก dialog) disabled, คลิกซ้ำไม่ส่ง; สำเร็จ → ปิด focus ปุ่มเปิด 31ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (1) การ์ดได้ผลแบบไม่ใส่ code → dialog ยังเปิด + public-promo-error ใต้การ์ด = PROMOTION_NOT_APPLICABLE 14ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (2) ฟอร์มสำเร็จ → ปิด; ล้ม → FieldError ใน dialog → ปิด → error ในสรุป → เปิด → กลับเป็น FieldError 37ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (3) ปิด dialog ขณะการ์ดค้าง แล้วผลไม่ใส่ code → dialog ยังปิด + promotion-error ในสรุป = PROMOTION_NOT_APPLICABLE 9ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (4) ลบโค้ดได้ unauthorized → promotion-error ในสรุป = SIGN_IN_AGAIN_MESSAGE โดยไม่เปิด dialog 3ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: กันกดซ้ำ ปิดเมื่อสำเร็จ และ error ขณะปิด (AC-656) > (5) cart มี GB-X → ใน dialog มี public-promo-conflict และทุก public-promo-apply disabled 7ms
+ ✓ src/core-n35-discount-dialog.test.tsx > CORE-N35: ปิด dialog ไม่ล้างค่าที่พิมพ์ (กฎข้อ 217h) > ESC / คลิก overlay / ปุ่มปิด → dialog ปิด, เปิดอีกครั้งค่าที่พิมพ์ยังอยู่ และไม่ส่ง request 26ms
+ Test Files  4 passed (4)
+      Tests  46 passed (46)
+
+## unit storefront ทั้งชุด (vitest run)
+Test Files  262 passed (262)
+Tests  3669 passed (3669)
+
+## e2e project unit (playwright --project=unit)
+431 passed (3.9s)
+
+## e2e (prod build) — e2e/core-n34-promo-link.spec.ts (AC-651, AC-652, AC-661)
+✓  36 [chromium] › e2e/core-n34-promo-link.spec.ts:92:5 › AC-651: route ตั้ง cookie แล้ว 302 ไปหน้าในร้าน — Location ไม่มี code, กัน open redirect, code ผิดรูปไม่ตั้ง cookie (22ms)
+✓  37 [chromium] › e2e/core-n34-promo-link.spec.ts:143:5 › AC-652 (1) + AC-661 (1): ไม่ login → notice บน cart-container; login + สินค้า → notice ในสรุปเหนือปุ่ม แล้วใส่โค้ดให้เอง (1.6s)
+✓  38 [chromium] › e2e/core-n34-promo-link.spec.ts:204:5 › AC-652 (2): โค้ดไม่มีใน DB → PROMOTION_FAILED; campaign หมดเวลา → PROMOTION_NOT_APPLICABLE; cookie ถูกลบทั้งคู่ (2.0s)
+✓  40 [chromium] › e2e/core-n34-promo-link.spec.ts:247:5 › AC-652 (2b)(3)(4): cookie ผิดรูปไม่แสดงและถูกลบ; ไม่ใช้โค้ดนี้ลบ cookie; logout ลบ cookie — ไม่มี POST /store/carts (2.0s)
+✓  42 [chromium] › e2e/core-n34-promo-link.spec.ts:297:5 › AC-661 (2): ตะกร้ามีแฟลช → ไม่ใส่เอง; pending-promo-apply เปิดหน้ายืนยัน — ยกเลิก/ESC ปิดทั้งกล่อง focus กลับปุ่ม; ยืนยันแล้วใส่ (5.4s)
+
+## e2e ที่อ้าง /cart, /checkout, /r/, discount-*, logout/login (35 ไฟล์ — รอบแรก)
+24 failed
+14 skipped
+96 passed (6.0m)
+หมายเหตุ: รอบแรกล้ม 24 test — 8 ตัวเป็น ENOENT ของ test-results (รัน project unit ซ้อนระหว่างรอบ ลบโฟลเดอร์ artifact) และ 16 ตัวเป็น LINE (backend ไม่ได้ตั้ง LINE_API_BASE_URL/mock)
+→ ตั้ง LINE mock + env แล้วรันซ้ำทุกไฟล์ที่มี test ล้ม (9 ไฟล์) ด้านล่าง; skipped = spec ที่ต้องใช้ Stripe จริง (รอ CI)
+
+## รันซ้ำ (affiliate-portal, affiliate-last-click, core-102, core-103, core-4j, core-60, line-7, line-8a, core-n34)
+58 passed (37.2s)
+
+## lint/typecheck
+pnpm lint → 0 errors (warnings เดิมของ repo) · pnpm typecheck → ผ่าน

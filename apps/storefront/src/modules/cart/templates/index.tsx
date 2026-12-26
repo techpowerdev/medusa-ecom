@@ -6,6 +6,8 @@ import FlashCodeNotice from "../components/flash-code-notice"
 import CartErrorNotice from "../components/cart-error-notice"
 import CartCompletedNotice from "../components/cart-completed-notice"
 import FlashEndedRefresh from "../components/flash-ended-refresh"
+import PendingPromoNotice from "../components/pending-promo-notice"
+import { PendingPromoDiscard } from "../components/pending-promo-notice/discard"
 import { CartFlashAllocations, StaleFlashPromotion, flashUnitsByLine } from "@lib/util/flash-sale"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
@@ -20,6 +22,9 @@ const CartTemplate = ({
   flashMaybeEnded,
   flashAllocation,
   publicCodes,
+  pendingPromo,
+  pendingPromoInvalid,
+  signedIn = false,
   shippingOptions,
   stockCaps,
 }: {
@@ -38,15 +43,25 @@ const CartTemplate = ({
   flashAllocation?: CartFlashAllocations | null
   /** CORE-N32 (spec 01 กฎข้อ 214a): โค้ดสาธารณะ (อ่านครั้งเดียวต่อหน้า) → `Summary` → `DiscountCode` */
   publicCodes?: PublicPromotionCode[]
+  /** CORE-N34 (spec 01 กฎข้อ 216b, 219): code จาก cookie `_pending_promo` ที่ผ่าน `PROMO_LINK_CODE` */
+  pendingPromo?: string
+  /** CORE-N34 (กฎข้อ 216c): cookie มีค่าที่ไม่ผ่านรูปแบบ → ไม่แสดง notice และลบหลังโหลด */
+  pendingPromoInvalid?: boolean
+  /** มี `_medusa_jwt` (ข้อความ notice กฎข้อ 216b) */
+  signedIn?: boolean
   /** EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้วสำหรับแถวค่าจัดส่งของ `Summary` */
   shippingOptions?: { id: string }[]
   /** CORE-N22 (spec 01 กฎข้อ 202c): variant id → เพดานตามสต็อก */
   stockCaps?: Record<string, number | null>
 }) => {
   const flashUnits = flashUnitsByLine(flashAllocation)
+  // CORE-N34 (กฎข้อ 219a–b, e): มี JWT + ตะกร้ามีสินค้า → notice อยู่ใน DiscountCode ของสรุป; นอกนั้นบนสุดของ cart-container (ที่เดียว)
+  const pendingInSummary = signedIn && !!cart?.items?.length && !!cart.region
   return (
     <div className="py-12">
       <div className="content-container" data-testid="cart-container">
+        {pendingPromoInvalid && <PendingPromoDiscard />}
+        {pendingPromo && !pendingInSummary && <PendingPromoNotice code={pendingPromo} signedIn={signedIn} />}
         {errorNotice && (
           <CartErrorNotice
             message={errorNotice}
@@ -84,6 +99,7 @@ const CartTemplate = ({
                         shippingOptions={shippingOptions}
                         publicCodes={publicCodes}
                         flashUnits={flashUnits}
+                        pendingPromo={pendingInSummary ? pendingPromo : undefined}
                       />
                     </div>
                   </>

@@ -14,6 +14,8 @@ import {
 // CORE-28 (spec 01 กฎข้อ 85, AC-121; qa #222 O-2): `promotion-error` ต้อง render นอก `isOpen`
 // — error ของการใส่/ลบโค้ด (รวม SIGN_IN_AGAIN_MESSAGE) เห็นทันทีไม่ว่าช่องใส่โค้ดเปิดหรือปิด
 const applyPromotions = vi.fn()
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
 }))
