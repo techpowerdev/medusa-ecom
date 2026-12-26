@@ -5121,7 +5121,7 @@ evidence `docs/evidence/r76/<TASK>/` ≤ 5 รูป/task
 | CORE-N36 | ☑ #1120 (train #1123) ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | `discount-code/index.tsx`, ใหม่ `src/core-n36-flash-confirm-in-dialog.test.tsx`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`, unit ของ CORE-N33 | ~60 + ~170 test | AC-659–660 | **CORE-N35** | ✓ 390 |
 | CORE-N37 | ☑ #1122 hotfix e2e flaky (develop แดงหลัง #1118): AC-267 (D1) ที่ 375 วัดช่อง/ปุ่มขณะ padding ของ `discount-apply-button` ยัง transition หลังจบ loading (`transition-all` + `has-[>svg]:px-3`) — รอปุ่มพ้น `aria-busy` และ `getAnimations()` ของปุ่มจบก่อนวัด; กฎ D1 (tolerance 1px) คงเดิม ไม่แก้ layout | `e2e/sfui-26g-discount-field-error.spec.ts` | ~5 test | AC-267 (D1 — ไม่เปลี่ยนถ้อยคำ) | — | — |
 | CORE-N38 | ☑ #1126 bug: โค้ดที่ใช้ไม่ได้ (`draft`/`inactive`/campaign ไม่อยู่ในช่วง) ทำให้แฟลชหลุด — นับเฉพาะโค้ดที่ active ใน context exclusivity และ hook `validate` (กฎ 220a–c) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก 2026-12-26) | ~15 + ~210 test | AC-665 | — | — |
-| CORE-N39 | ☑ (ทาง ข — กฎ 221, AC-666–667 ในหัวข้อ "Follow-up หลัง r76") โค้ดที่ active แต่ไม่ผ่าน rule/currency/limit/งบ campaign ต้องไม่ทำให้แฟลชหลุด: dry run `computeActions` ใน hook ด้วย context `"true"` ถ้าไม่มี action ของโค้ด manual ตัวใดให้ใช้ `"false"` (กฎ 220d) — ต้องตัดสินก่อนว่า dry run ทุกครั้งหรือเฉพาะเมื่อมีแฟลช active (ADR-009 ข้อ 2) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n39-unusable-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก CORE-N39) | ~30 + ~230 test | AC-666–667 | **CORE-N38** | — |
+| CORE-N39 | ☑ (ทาง ข — กฎ 221, AC-666–667 ในหัวข้อ "Follow-up หลัง r76") โค้ดที่ active แต่ไม่ผ่าน rule/currency/limit/งบ campaign ต้องไม่ทำให้แฟลชหลุด: dry run `computeActions` ใน hook ด้วย context `"true"` ถ้าไม่มี action ของโค้ด manual ตัวใดให้ใช้ `"false"` (กฎ 220d) — dry run ทุกครั้งที่มีโค้ด manual active (กฎ 221b) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n39-unusable-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก CORE-N39) | ~30 + ~230 test | AC-666–667 | **CORE-N38** | — |
 
 ลำดับ: CORE-N32 ☑ → CORE-N33 → CORE-N35 → CORE-N36 → **CORE-N34** (CORE-N34 Depends = CORE-N36; ทำตามกฎ 219 + AC-661) · ทั้งสายแตะ `discount-code/index.tsx` จึงต่อกันเป็น stack ห้ามขนาน ·
 release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ลำพังคือรายการเต็มหน้าที่ owner ไม่ต้องการ) · CORE-N31 (admin) ขนานกับสายนี้ได้ · ไม่มี migration · × feature: ไม่แตะ
@@ -5150,7 +5150,7 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☐ |
+| CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☑ (ยอมรับพฤติกรรม Medusa + runbook — หมายเหตุ CORE-N40, AC-669) |
 | CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☐ |
 | CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) | review #1124 | — | ☐ |
 | CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☐ |
@@ -5193,3 +5193,14 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 
 - ☑ AC-668 (CORE-N47, กฎ 222) เอกสาร: spec 07 เช็กลิสต์ bump ข้อ 21 มีย่อหน้า CORE-N47 อ้าง `listActivePromotions`, `computeActions`, `now` และไฟล์ test `core-n38-*`/`core-n39-*`;
   comment ของ `discountedManualCodes` ใน `workflows/hooks/promotion-exclusivity.ts` อ้างกฎ 222 — ไม่เปลี่ยนพฤติกรรม (integration `core-n39-*`/`core-n38-*` ผ่านเหมือนเดิม)
+
+### CORE-N40 — หมายเหตุ/AC (follow-up หลัง r76; qa #1119 — owner 2026-12-26: ยอมรับพฤติกรรม Medusa + เขียน runbook, ไม่ตั้งกฎใหม่ ไม่มี ADR)
+- **ข้อเท็จจริง (Medusa 2.23.1)**: middleware `applySalesChannelCrossModuleFilter` ของ `GET /store/products` (`@medusajs/medusa` `dist/api/store/products/middlewares.js`)
+  นับ sales channel ทั้งระบบ ถ้า ≤ 1 → **ลบ filter `sales_channel_id`** ออก (ไม่ join `sales_channels`) — สินค้าที่ถอดออกจาก channel เดียวของร้านจึงยังอยู่ในรายการ
+  (รวม `?id=`) ขณะที่ `GET /store/products/:id` ใช้ `applyCrossModuleFilter` เสมอ → 404; มี channel ที่สองเมื่อไร รายการกรองตาม channel ตามปกติ
+  (reproduce ใน integration ระหว่างตรวจ — ไม่ commit test; สาเหตุไม่ใช่ middleware/route/ข้อมูลของเรา)
+- **ผล**: ร้านเรามี sales channel เดียว (seed) → การซ่อนสินค้าจากหน้าร้านให้ตั้ง **status `draft`** (`applyDefaultFilters` กรอง `status = published` ทั้งรายการและ detail)
+  **ไม่ใช่**ถอดออกจาก sales channel — runbook `docs/ops/production.md` หัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)"; เช็กลิสต์ bump spec 07 ข้อ 29a ตรวจพฤติกรรมนี้ทุก bump
+- ☑ AC-669 (CORE-N40) เอกสาร: `docs/ops/production.md` มีหัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)" ที่ระบุ status `draft` เป็นวิธีซ่อน, ห้ามใช้การถอดออกจาก sales channel,
+  อ้าง `applySalesChannelCrossModuleFilter` และวิธีตรวจหลังซ่อน; spec 07 เช็กลิสต์ bump ข้อ 29a ตรวจ middleware นี้ตอน bump; unit `ops-runbook`/`backup-runbook`/`line-env-docs`/
+  `prod-guards`/`ci-workflow` (อ่าน `production.md`) ผ่าน

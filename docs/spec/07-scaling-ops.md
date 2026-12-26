@@ -1025,6 +1025,9 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 29. (เพิ่มรอบ 59 — PAY-38a1 #792, ADR-047; spec 06 กฎข้อ 38a) รายการ field ของ variant ใน `apps/backend/src/api/store/carts/[id]/inventory-availability/route.ts`
     ตรงกับ `requiredVariantFieldsForInventoryConfirmation` ของเวอร์ชันใหม่ (`@medusajs/core-flows` `dist/cart/utils/prepare-confirm-inventory-input.js` — ไม่ได้ export จึงคัดลอก)
     + `id` และ `confirmVariantInventoryWorkflow` ยังรับ input/คืน error (`type`/`code`) แบบเดิม — integration `pay-38-inventory-availability.spec.ts` ผ่าน (ไม่ใช้ตัวอย่าง JSDoc ของ workflow)
+29a. (CORE-N40 — spec 01 AC-669, runbook `production.md` หัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)") `@medusajs/medusa` `dist/api/store/products/middlewares.js`
+    `applySalesChannelCrossModuleFilter` ยังลบ filter `sales_channel_id` ของ `GET /store/products` เมื่อระบบมี sales channel ≤ 1 และ `applyDefaultFilters` ยังกรอง
+    `status = published` ทั้งรายการและ `/store/products/:id` — ถ้าพฤติกรรมเปลี่ยน (เช่นกรอง channel เสมอ) ให้ปรับ runbook หัวข้อนั้นและหมายเหตุ CORE-N40 ใน spec 01
 
 ### Acceptance criteria (รอบ 53)
 - AC-60 (OPS-44, กฎข้อ 25a/c) ☑ #685 (red 5/8 บน develop → green 8/8 + `deps.unit.spec.ts` ผ่าน — `docs/evidence/medusa-upgrade/OPS-44-tests.txt`) static unit ไฟล์ใหม่ `apps/backend/src/__tests__/medusa-pins.unit.spec.ts` — **ล้มบน develop** (ตอนนี้เป็น 2.22.1)
