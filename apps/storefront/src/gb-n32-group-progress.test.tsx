@@ -83,6 +83,8 @@ function expectGroupProgress(boxTestId: string) {
   const classes = bar.className.split(/\s+/)
   expect(classes).toEqual(expect.arrayContaining(["h-2", "w-full", "overflow-hidden", "rounded-full", "bg-muted"]))
   expect(classes).not.toContain("bg-primary/20")
+  // GB-N40 (กฎ 93e, AC-727): prefers-reduced-motion → ปิด transition-all ของ indicator (CLI) ผ่าน class ของ Root (ผลจริงตรวจใน e2e gb-n32)
+  expect(classes).toContain("motion-reduce:*:data-[slot=progress-indicator]:transition-none")
   const fill = bar.querySelector<HTMLElement>('[data-slot="progress-indicator"]')!
   expect(fill.className.split(/\s+/)).toContain("bg-primary")
   expect(fill.style.transform).toBe("translateX(-60%)")

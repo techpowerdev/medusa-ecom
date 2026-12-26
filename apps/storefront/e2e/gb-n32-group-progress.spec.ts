@@ -118,3 +118,27 @@ for (const viewport of [
     })
   })
 }
+
+// GB-N40 (spec 04 กฎ 93e, AC-727): indicator ของ Progress (CLI มี `transition-all`) ไม่ animate เมื่อผู้ใช้ตั้ง prefers-reduced-motion
+// — ปิดผ่าน class ของ wrapper (ห้ามแก้ ui/progress.tsx); ไม่ reduce → transition ของ CLI คงเดิม (กฎ 88 "ที่ตั้งใจต่าง")
+test("AC-727 prefers-reduced-motion → indicator ของแถบความคืบหน้าไม่มี transition (/g/ และหน้ารายการ)", async ({ page, step }) => {
+  const indicator = (box: Locator) => box.locator('[data-slot="progress-indicator"]')
+  const pages = [
+    { path: `/${CC}/g/${token}`, box: () => page.getByTestId("group-progress") },
+    {
+      path: `/${CC}/group-buy/${campaignId}`,
+      box: () => page.locator(`[data-testid="group-list-item"][data-token="${token}"]`).getByTestId("group-list-item-progress"),
+    },
+  ]
+  for (const { path, box } of pages) {
+    await step(`${path}: ไม่ reduce → transition-property all (ของ CLI)`, async () => {
+      await page.emulateMedia({ reducedMotion: "no-preference" })
+      await page.goto(path)
+      await expect(indicator(box())).toHaveCSS("transition-property", "all")
+    })
+    await step(`${path}: reduce → transition-property none`, async () => {
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await expect(indicator(box())).toHaveCSS("transition-property", "none")
+    })
+  }
+})

@@ -217,10 +217,13 @@ describe("GB-N23 หน้ารายการกลุ่ม (AC-619)", () => 
     expect(data.membershipCalls).toBe(1)
     expect(rows().map((r) => r.getAttribute("data-join-state"))).toContain("mine")
 
+    // GB-N40 (กฎ 93f, AC-728): reset ตัวนับก่อนเคส reject — assert 0 ของเคสนี้เอง ไม่พึ่งค่าค้างจากเคส login
+    data.membershipCalls = 0
     data.customer = Promise.reject(new Error("500"))
     ;(data.customer as Promise<unknown>).catch(() => undefined)
     await show()
-    expect(data.membershipCalls).toBe(1)
+    expect(data.membershipCalls).toBe(0)
+    expect(rows().map((r) => r.getAttribute("data-join-state"))).toEqual(["joinable", "joinable", "full"])
   })
 
   it("ไม่พบแคมเปญ → notFound", async () => {
