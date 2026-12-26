@@ -1,0 +1,10 @@
+# CORE-N42 — ผลทดสอบ (spec 01 กฎ 226, AC-718) — expireSession ลบ cookie โค้ดที่รอใช้ (ของจริง ไม่ mock removePendingPromoCookie)
+
+## พฤติกรรมบน develop 3069c404 ถูกอยู่แล้ว → ไม่มีขั้น Red ของโค้ด; พิสูจน์ว่า test จับ regression ด้วยการลบบรรทัด
+## `await removePendingPromoCookie()` ออกจาก expireSession ชั่วคราว:
+ × มี cookie โค้ดที่รอใช้ + JWT → หลัง expireSession ลบทั้งคู่ (maxAge ≤ 0, path /) และอ่านค่าไม่ได้อีก
+   AssertionError: ตั้ง cookie โค้ดที่รอใช้ใน response: expected undefined to be defined
+      Tests  1 failed (1)
+## คืนบรรทัด (โค้ด develop):
+ ✓ src/core-n42-expire-session-promo.test.ts > CORE-N42 expireSession ลบ cookie โค้ดที่รอใช้ (กฎ 226, กฎ 216e) > มี cookie โค้ดที่รอใช้ + JWT → หลัง expireSession ลบทั้งคู่ (maxAge ≤ 0, path /) และอ่านค่าไม่ได้อีก
+ + src/core-102-session-expired.test.ts, src/pay-37-expire-session-cart.test.ts (ไม่แก้): Tests 34 passed (34)

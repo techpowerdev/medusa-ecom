@@ -83,7 +83,8 @@ for (const viewport of VIEWPORTS) {
 
     await step("กดลิงก์หน้าสินค้า → ไปหน้าสินค้าของแคมเปญ", async () => {
       await page.getByTestId("group-ended-product-link").click()
-      await expect(page).toHaveURL(new RegExp(`/${CC}/products/${handle}$`))
+      // FS-N7: PDP ใส่ `?v_id=` ทันทีด้วย history.replaceState → ยอม query ต่อท้าย
+      await expect(page).toHaveURL(new RegExp(`/${CC}/products/${handle}(\\?|$)`))
     })
   })
 }

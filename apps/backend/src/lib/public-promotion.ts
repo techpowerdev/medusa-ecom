@@ -19,16 +19,31 @@ export const PUBLIC_PROMOTION_FILTERS = {
 } as const
 
 /**
- * CORE-N41 (กฎข้อ 223a, Q-CORE-N41 = ข): rule ระดับ promotion ที่ผูกกับ context ของตะกร้า (ชื่อ attribute ตาม
- * `@medusajs/medusa/dist/api/admin/promotions/utils/rule-attributes-map.js` 2.23.1 + `currency_code`) — โค้ดแบบนี้ไม่เป็นโค้ดสาธารณะ
+ * CORE-N48 (กฎข้อ 227a — แทนรายชื่อ 4 attribute ของกฎ 223a): rule ระดับ promotion ที่**ไม่**ผูก context = allow-list ของของในตะกร้า
+ * ที่ผู้ซื้อทำให้ผ่านเองได้ (สินค้า/ยอด/วิธีจัดส่ง — field ของ `cartFieldsForRefreshSteps` ใน `@medusajs/core-flows` 2.23.1 ที่ Medusa ส่งเป็น
+ * context ของ `computeActions`) — attribute อื่นทั้งหมด (`region_id`, `shipping_address.*`, `sales_channel_id`, `currency_code`, `email`, `locale`,
+ * `metadata.*` และชื่อที่ไม่รู้จัก) ผูก context → ไม่เป็นโค้ดสาธารณะ: route `POST /admin/promotions` รับ attribute อิสระ (validator เป็น `z.string()`)
+ * จึงปฏิเสธเมื่อไม่รู้ปลอดภัยกว่าไล่รายชื่อที่ต้องตามทุก bump
  */
-export const CONTEXT_RULE_ATTRIBUTES = [
-  "region.id",
-  "shipping_address.country_code",
-  "sales_channel_id",
-  "currency_code",
+export const CART_CONTENT_RULE_PREFIXES = ["items.", "shipping_methods."] as const
+export const CART_CONTENT_RULE_ATTRIBUTES = [
+  "item_total",
+  "item_subtotal",
+  "original_item_total",
+  "original_item_subtotal",
+  "shipping_subtotal",
+  "subtotal",
+  "total",
 ] as const
-const CONTEXT_RULES = new Set<string>(CONTEXT_RULE_ATTRIBUTES)
+const CART_CONTENT_RULES = new Set<string>(CART_CONTENT_RULE_ATTRIBUTES)
+
+/** กฎข้อ 209e + 227a: rule ของลูกค้า (`customer.*` และ `customer_id` — review #1158) → `customer_specific` */
+export const isCustomerRuleAttribute = (attribute: string | null | undefined) =>
+  !!attribute && (attribute.startsWith("customer.") || attribute === "customer_id")
+
+/** กฎข้อ 227a: `true` = rule นี้ผูก context ของตะกร้า (นอก allow-list) — `customer.*` ตรวจก่อนเป็น `customer_specific` (กฎ 209e) */
+export const isContextRuleAttribute = (attribute: string | null | undefined) =>
+  !CART_CONTENT_RULES.has(attribute ?? "") && !CART_CONTENT_RULE_PREFIXES.some((p) => (attribute ?? "").startsWith(p))
 
 export type PublicPromotionIneligibility =
   | "not_flagged"
@@ -76,7 +91,7 @@ export function publicPromotionIneligibility(
   if (p.group_buy_group?.id || p.group_buy_campaign?.id || GROUP_BUY_CODE.test(code)) {
     return "group_buy"
   }
-  if ((p.rules ?? []).some((r) => r.attribute?.startsWith("customer."))) {
+  if ((p.rules ?? []).some((r) => isCustomerRuleAttribute(r.attribute))) {
     return "customer_specific"
   }
   if (isContextSpecific(p, regionCurrencies)) {
@@ -95,14 +110,15 @@ export function publicPromotionIneligibility(
   return null
 }
 
-// กฎข้อ 223a–b: rule context หรือ `application_method.currency_code` ที่ไม่ใช่ของ region ใด (Medusa computeActions
-// เทียบ currency ทุกชนิดของส่วนลดเมื่อมีค่า — `promotion-module.js` isCurrencyCodeValid)
+// กฎข้อ 227a–b: rule context หรือ `application_method.currency_code` ที่ไม่ใช่ของ region ใด — Medusa computeActions เทียบ currency
+// ทุกชนิดของส่วนลดเมื่อมีค่าด้วย `===` (`promotion-module.js` isCurrencyCodeValid 2.23.1; promotion ไม่ normalize ตัวพิมพ์ ส่วน region/cart
+// เก็บตัวเล็กผ่าน normalizeCurrencyCode) → เทียบตรงตัวแบบเดียวกัน "THB" จึงไม่แสดง (ใส่แล้ว Medusa ไม่ให้ส่วนลด)
 function isContextSpecific(p: PublicPromotionSource, regionCurrencies: readonly string[] | null) {
-  if ((p.rules ?? []).some((r) => CONTEXT_RULES.has(r.attribute ?? ""))) {
+  if ((p.rules ?? []).some((r) => isContextRuleAttribute(r.attribute))) {
     return true
   }
-  const currency = p.application_method?.currency_code?.toLowerCase()
-  return !!currency && regionCurrencies !== null && !regionCurrencies.some((c) => c.toLowerCase() === currency)
+  const currency = p.application_method?.currency_code
+  return !!currency && regionCurrencies !== null && !regionCurrencies.includes(currency)
 }
 
 type Budget = { type?: string | null; limit?: BigNumberInput | null; used?: BigNumberInput | null }

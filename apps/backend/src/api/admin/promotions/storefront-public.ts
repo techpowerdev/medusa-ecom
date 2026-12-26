@@ -7,6 +7,8 @@ import type {
 import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import {
+  isContextRuleAttribute,
+  isCustomerRuleAttribute,
   type PublicPromotionIneligibility,
   type PublicPromotionSource,
   publicPromotionIneligibility,
@@ -21,8 +23,9 @@ export const STOREFRONT_PUBLIC_MESSAGES: Record<PublicPromotionIneligibility, st
   group_buy: "โค้ดซื้อแบบกลุ่มแสดงต่อสาธารณะไม่ได้ / Group-buy codes cannot be shown publicly",
   customer_specific:
     "โค้ดที่จำกัดลูกค้า/กลุ่มลูกค้าแสดงต่อสาธารณะไม่ได้ / Codes limited to customers or customer groups cannot be shown publicly",
+  // CORE-N48 (กฎ 227a, review #1158): อธิบายตัว allow-list — ครอบทุก attribute ที่ไม่ใช่สินค้า/ยอด/วิธีจัดส่ง
   context_specific:
-    "โค้ดที่จำกัดภูมิภาค/ประเทศ/ช่องทางการขาย/สกุลเงิน แสดงต่อสาธารณะไม่ได้ / Codes limited to a region, country, sales channel or currency cannot be shown publicly",
+    "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly",
   affiliate:
     "โค้ดนี้ตรงกับรหัส affiliate แสดงต่อสาธารณะไม่ได้ / This code matches an affiliate code and cannot be shown publicly",
   fixed_shipping:
@@ -52,7 +55,7 @@ function flagOf(body: PromotionBody, existing?: PublicPromotionSource) {
 }
 
 // CORE-N30 (กฎข้อ 211, ADR-056): ตั้ง metadata.storefront_public = true ได้เฉพาะโค้ดที่ helper กฎข้อ 209 ยอมรับ
-// ค่าผลอื่นของธง → next() เสมอ (ปิดได้ทุกเมื่อ); rule ที่เพิ่มภายหลังผ่าน rules/batch route อ่านกรองทิ้งเอง (211c)
+// ค่าผลอื่นของธง → next() เสมอ (ปิดได้ทุกเมื่อ); rule ที่เพิ่มภายหลังผ่าน rules/batch → guardStorefrontPublicRulesBatch (กฎ 227c แทน 211c)
 export async function guardStorefrontPublic(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
   const body = (req.validatedBody ?? {}) as PromotionBody
   const existing: PublicPromotionSource | undefined = req.params?.id ? await promotionLinks(req) : undefined
@@ -97,8 +100,48 @@ export async function guardStorefrontPublic(req: MedusaRequest, _res: MedusaResp
   next()
 }
 
+type RulesBatchBody = {
+  create?: { attribute?: string }[]
+  update?: { id: string; attribute?: string }[]
+  delete?: string[]
+}
+
+// CORE-N48 (กฎข้อ 227c — แทนกฎ 211c): `POST /admin/promotions/:id/rules/batch` ของโค้ดที่เปิดธงอยู่ — rules ค่าผลหลัง batch (เดิม − delete,
+// update ทับ attribute ตาม id, + create) ต้องไม่ได้ `customer_specific`/`context_specific`; batch ที่มีแค่ delete ผ่านเสมอ (ลด rule ไม่ทำให้ไม่ผ่านเพิ่ม)
+// ตรวจเฉพาะเหตุผลจาก rule (code/currency ไม่เปลี่ยนใน route นี้) → query.graph เพิ่ม 0 ครั้ง (promotion ใช้ผลอ่านร่วมกับ guard GB — กฎ 57b spec 04)
+export async function guardStorefrontPublicRulesBatch(req: MedusaRequest, _res: MedusaResponse, next: MedusaNextFunction) {
+  const body = (req.validatedBody ?? {}) as RulesBatchBody
+  if (!body.create?.length && !body.update?.length) {
+    return next()
+  }
+  const existing: { metadata?: Record<string, unknown> | null; rules?: { id?: string; attribute?: string | null }[] } | undefined =
+    await promotionLinks(req)
+  if (existing?.metadata?.storefront_public !== true) {
+    return next()
+  }
+  const removed = new Set(body.delete ?? [])
+  const updated = new Map((body.update ?? []).map((rule) => [rule.id, rule.attribute]))
+  const rules = [
+    ...(existing.rules ?? [])
+      .filter((rule) => !removed.has(rule.id ?? ""))
+      .map((rule) => ({ attribute: updated.get(rule.id ?? "") ?? rule.attribute })),
+    ...(body.create ?? []),
+  ]
+  // ลำดับเดียวกับกฎ 209 (e) → (e2)
+  const reason: PublicPromotionIneligibility | null = rules.some((r) => isCustomerRuleAttribute(r.attribute))
+    ? "customer_specific"
+    : rules.some((r) => isContextRuleAttribute(r.attribute))
+      ? "context_specific"
+      : null
+  if (reason) {
+    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, STOREFRONT_PUBLIC_MESSAGES[reason])
+  }
+  next()
+}
+
 // ลงทะเบียนหลัง guard เดิมทั้งหมด (GB locked → campaign → status → fixed ค่าส่ง) — ข้อความ error เดิมมาก่อน (กฎข้อ 211, แบบ 198b)
 export const adminPromotionStorefrontPublicMiddlewares: MiddlewareRoute[] = [
   { method: ["POST"], matcher: "/admin/promotions", middlewares: [guardStorefrontPublic] },
   { method: ["POST"], matcher: "/admin/promotions/:id", middlewares: [guardStorefrontPublic] },
+  { method: ["POST"], matcher: "/admin/promotions/:id/rules/batch", middlewares: [guardStorefrontPublicRulesBatch] },
 ]

@@ -1602,10 +1602,36 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| FS-N7 | flaky `e2e/fs-33-pdp-regular-price.spec.ts:152` (a) ที่ 375px — ตะกร้ามีครบสิทธิ์แล้ว (CI #1101 retry ผ่าน; PR ไม่แตะไฟล์นี้) | CI #1101 2026-12-26 | — | ☐ |
-| FS-N8 | PDP `flash-remaining` (`flash-sale/index.tsx`) สร้างข้อความ "เหลือ N ชิ้น" เองด้วยเงื่อนไขต่างจาก `flashRemainingText` → ใช้ helper เดียว + unit FS-N6 เช็กซ้ำหลัง poll ว่าตัวนับไม่เพิ่ม | review #1117, qa #1117 | — | ☐ |
+| FS-N7 | flaky `e2e/fs-33-pdp-regular-price.spec.ts:152` (a) ที่ 375px — ตะกร้ามีครบสิทธิ์แล้ว (CI #1101 retry ผ่าน; PR ไม่แตะไฟล์นี้) — root cause = `router.replace` ของ `v_id` พาหน้ากลับขึ้นบน (กฎ 60, AC-714–715) | CI #1101 2026-12-26 | — | ☑ |
+| FS-N8 | PDP `flash-remaining` (`flash-sale/index.tsx`) สร้างข้อความ "เหลือ N ชิ้น" เองด้วยเงื่อนไขต่างจาก `flashRemainingText` → ใช้ helper เดียว + unit FS-N6 เช็กซ้ำหลัง poll ว่าตัวนับไม่เพิ่ม (กฎ 59, AC-712–713) | review #1117, qa #1117 | — | ☑ |
 
 หมายเหตุ: qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ตรวจแล้วถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 (ไม่ใช่บั๊ก — review #1127)
+
+### Business rules (follow-up หลัง r76 — spec 03)
+59. (FS-N8 — review #1117) "เหลือ N ชิ้น" บน PDP (`flash-remaining` ใน `products/components/flash-sale/index.tsx`) ใช้ `flashRemainingText(sale)` (กฎ 58c) ตัวเดียวกับหัวการ์ด/หน้า "ดูทั้งหมด"
+    — แสดงเมื่อ helper คืนข้อความ (`!sold_out && show_remaining && remaining_units != null`) ห้ามประกอบข้อความหรือเงื่อนไขเองอีก; ลำดับป้ายเดิมคง: `sold_out`/สิทธิ์หมด (`flash-sold-out`)
+    และราคาปกติของ S = 0 (กฎ 38b) ตัดสินก่อนเหมือนเดิม · ผลต่างจากก่อนแก้มีกรณีเดียว: `show_remaining: false` แต่ `remaining_units` ไม่ใช่ null (route FS-4 ไม่ส่งแบบนี้ — กฎ 4) → ไม่แสดง
+    · e2e AC-663 (5) หลัง `expect.poll` ผ่าน ตรวจซ้ำว่าตัวนับ server action นิ่ง (คิวว่าง + จำนวนเท่าเดิม 3 รอบติดห่าง 500ms ด้วย `toPass` — ไม่ใช่รอเวลาตายตัว) ก่อน assert จำนวน
+    (ปิดจุดบอด action ที่ค้างในคิวของ Next ตอน poll ผ่าน — nit review #1117; ตัวนับอยู่ใน e2e ไม่ใช่ unit — unit AC-662 (8) นับการเรียกต่อ render อยู่แล้ว)
+60. (FS-N7 — flaky CI #1101) PDP ใส่ `?v_id=` ของ variant ที่เลือก (กฎ 78 spec 01) ด้วย History API ของ browser (`window.history.replaceState(null, "", url)` —
+    Next sync `usePathname`/`useSearchParams` ให้) **ไม่ใช่** `router.replace`: หน้า PDP เป็น static และ v_id ใช้ฝั่ง client เท่านั้น จึงไม่ต้องมี navigation/RSC
+    · root cause (trace ของ CI #1101 shard 4 + reproduce ในเครื่องด้วย CPU throttle ×6 `--repeat-each 10` = ล้ม 2/10): `router.replace` ตอน mount ยิง RSC
+    ที่ commit ช้าได้ (คิวเดียวกับ server action ข้อมูลแฟลช) แล้ว Next ตั้ง `document.documentElement.scrollTop = 0` ตอน commit → test เลื่อนลงจนแถบล่างขึ้นแล้ว
+    หน้ากลับขึ้นบน `mobile-cart-button` หาย (ผู้ใช้จริงที่เลื่อนเร็วก็โดน) · `{ scroll: false }` อย่างเดียวไม่พอ — ทดลองแล้วยังล้ม (server ตอบ tree ไม่ตรงที่คาด →
+    Next 16.3.8 retry ผ่าน server-patch ด้วย scroll ค่าเริ่ม) · คงกติกาเดิม: ใช้ v_id จาก URL ครั้งเดียวต่อสินค้า (ref ของ CORE-25) และ e2e ที่รอ v_id (`uiAddSizes`) รอได้เหมือนเดิม
+
+### Acceptance criteria (follow-up หลัง r76 — spec 03)
+- ☑ AC-712 (FS-N8, กฎ 59) unit ใหม่ `apps/storefront/src/fs-n8-pdp-remaining-helper.test.tsx` render `FlashSale` ของจริง: ข้อความ `flash-remaining` เท่ากับ `flashRemainingText` ทุกเคส
+  (ปกติ / `show_remaining: false` แต่มี `remaining_units` / `remaining_units: null` / `remaining_units: 0` ยังไม่ sold out) และ `show_remaining: false` → ไม่มี `flash-remaining` — **ล้มบน develop** (`3069c404` แสดง "เหลือ 3 ชิ้น");
+  ปกติ = "เหลือ 4 ชิ้น" มีอักษรไทย; e2e เดิมที่อ้าง `flash-remaining` ผ่าน: `flash-sale-storefront`, `flash-sale-fs15`, `sfui-21e-action-errors`, `sfui-9b-font`
+- ☑ AC-713 (FS-N8, กฎ 59) e2e `e2e/fs-n6-campaign-remaining-live.spec.ts` AC-663 (5): หลัง poll ผ่าน ตัวนับ server action นิ่ง 3 รอบติดและคิวว่าง (`toPass` interval 500ms) แล้วจึง assert
+  จำนวน `1 + rail` และ action id เดียว — action ที่ยิงเพิ่มหลัง poll ทำให้ assert จำนวนล้ม
+- ☑ AC-714 (FS-N7, กฎ 60) e2e ใหม่ `e2e/fs-n7-pdp-vid-no-scroll.spec.ts` (375×812, สินค้า seed `t-shirt`): ถือ RSC ของ `?v_id=` (ถ้ามี) จนเลื่อนลงสุดและ `mobile-cart-button` ขึ้น →
+  ปล่อย → URL มี `v_id` → `scrollY` เท่าเดิมและแถบล่างยังอยู่/กดได้ และไม่มี RSC ของ `v_id` — **ล้มบน develop ทุกครั้ง** (`3069c404`: scrollY 1794 → 0, 3/3)
+- ☑ AC-715 (FS-N7, กฎ 60) `fs-33-pdp-regular-price.spec.ts:152` (a) 375px ไม่แก้ test: CPU throttle ×6 `--repeat-each` บน develop ล้ม 2/10 ด้วยอาการเดียวกับ CI (`mobile-cart-button` not found
+  หลัง visible) → หลังแก้ 30 รอบไม่ล้มด้วยอาการนี้; unit `core-25-pdp-option-reset.test.ts` ตรวจว่า URL เปลี่ยนด้วย History API (`router.replace` ไม่ถูกเรียก) และยังจำลอง URL ค้างได้;
+  e2e ทุก spec ที่เปิด PDP ผ่าน (รายการใน `docs/evidence/r77/FS-N7-tests.txt`); `fs-n5-campaign-quota-full` สองจุดที่ assert URL ของ PDP แบบลงท้ายด้วย handle (`$`)
+  เดิมผ่านเพราะ v_id มาช้า → ตรวจ path ของสินค้านั้นตามด้วย query ใดก็ได้ (`(\?|$)` แบบ `affiliate-tracking`) — ยังพิสูจน์ว่าคลิกการ์ดแล้วไป PDP ของสินค้านั้น
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน

@@ -1,6 +1,6 @@
 import { APIRequestContext, Page } from "@playwright/test"
 
-import { ADMIN_UI_OPTIONS, fillDatePicker, loginAdmin } from "./support/admin"
+import { ADMIN_UI_OPTIONS, ADMIN_UI_OPTIONS_TH, adminText, fillDatePicker, loginAdmin } from "./support/admin"
 import { BACKEND_URL, expect, test } from "./support/fixtures"
 import { adminHeaders, Headers } from "./support/medusa"
 
@@ -46,20 +46,25 @@ async function waitToastsGone(page: Page) {
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 15_000 })
 }
 
-async function clickCreateCampaign(page: Page) {
+type Lng = "en" | "th"
+
+async function clickCreateCampaign(page: Page, lng: Lng = "en") {
   await waitToastsGone(page)
-  // spec 08 กฎ 7c, 18: ปุ่มอยู่ใน action ของ DataTable (ไม่รับ data-testid) — หาด้วย role + ชื่อภายใน wrapper
-  await page.getByTestId("gb-campaigns-table").getByRole("button", { name: "Create campaign" }).click()
+  // spec 08 กฎ 7c, 18: ปุ่มอยู่ใน action ของ DataTable (ไม่รับ data-testid) — หาด้วย role + ชื่อภายใน wrapper (ชื่อจาก i18n ของภาษานั้น — spec 10 กฎ 13)
+  await page
+    .getByTestId("gb-campaigns-table")
+    .getByRole("button", { name: adminText(lng, "ecom-group-buy", "list.create"), exact: true })
+    .click()
 }
 
-async function openCreateForm(page: Page) {
+async function openCreateForm(page: Page, lng: Lng = "en") {
   await loginAdmin(page)
   await page.goto(`${BACKEND_URL}/app/group-buying`)
-  await clickCreateCampaign(page)
+  await clickCreateCampaign(page, lng)
   await expect(page.getByTestId("gb-campaign-create-submit")).toBeVisible()
 }
 
-async function fillValidForm(page: Page, name: string) {
+async function fillValidForm(page: Page, name: string, lng: Lng = "en") {
   const fields: Record<string, string> = {
     name,
     target_value: "3",
@@ -70,7 +75,7 @@ async function fillValidForm(page: Page, name: string) {
     await page.getByTestId(`gb-field-${key}`).fill(value)
   }
   // ADM-7: ช่องวันเวลาเป็น DatePicker (spec 08 กฎ 7b)
-  await fillDatePicker(page.getByTestId("gb-field-ends_at"), ictLocal(48))
+  await fillDatePicker(page.getByTestId("gb-field-ends_at"), ictLocal(48), lng)
 }
 
 async function createProduct(request: APIRequestContext, admin: Headers, title: string): Promise<string> {
@@ -393,6 +398,57 @@ test("AC-10: กรอก starts 2026-12-01 10:00 / ends 2026-12-31 23:30 (เ�
     expect(posts).toHaveLength(1)
     expect(posts[0].starts_at).toBe("2026-12-01T03:00:00.000Z")
     expect(posts[0].ends_at).toBe("2026-12-31T16:30:00.000Z")
+  })
+})
+
+// CORE-N48 (spec 01 กฎข้อ 227f, AC-723 — qa #1151): fillDatePicker ใน lng=th — DatePicker แสดงวัน/เดือน/ปี พ.ศ. ชั่วโมง 24 ชม.
+// ค่าที่ส่งต้องเป็น UTC ของเวลาไทยที่กรอก เหมือนเคส en ของ ADM-7 ข้างบน (ปี พ.ศ. ไม่เลื่อน/ไม่ตีเป็น ค.ศ.)
+test.describe("CORE-N48: fillDatePicker lng=th", () => {
+  test.use(ADMIN_UI_OPTIONS_TH)
+
+  test("กรอก starts_at/ends_at ใน admin ภาษาไทย → segment พ.ศ./24 ชม. และ POST ได้ UTC ของเวลาไทยที่กรอก", async ({
+    page,
+    request,
+    step,
+  }) => {
+    test.setTimeout(90_000)
+    const token = `N48th${Date.now()}`
+    const productTitle = `${token} product`
+    await createProduct(request, await adminHeaders(request), productTitle)
+    const posts = campaignPosts(page)
+    // วันสัมพัทธ์กับตอนนี้ (ไม่ใช้วันที่ตายตัว) + เวลาคงที่: 09:05 (ชั่วโมงหลักเดียว) และ 23:30 (พิสูจน์ 24 ชม. — en จะเป็น 11 PM)
+    const startsAt = `${ictLocal(24).slice(0, 10)}T09:05`
+    const endsAt = `${ictLocal(72).slice(0, 10)}T23:30`
+    const utc = (local: string) => new Date(`${local}:00+07:00`).toISOString()
+    const [, y, m, d, hh, mm] = endsAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)!
+    const n = (v: string) => new RegExp(`^0?${Number(v)}$`)
+
+    await step("เปิดฟอร์มภาษาไทยแล้วกรอกวันเวลาด้วย fillDatePicker(..., \"th\")", async () => {
+      await openCreateForm(page, "th")
+      await fillValidForm(page, `CORE-N48 th ${token}`, "th")
+      await fillDatePicker(page.getByTestId("gb-field-starts_at"), startsAt, "th")
+      await fillDatePicker(page.getByTestId("gb-field-ends_at"), endsAt, "th")
+      // วัน/เดือน/ปี พ.ศ./ชั่วโมง 24 ชม./นาที — 5 segment ไม่มี AM/PM
+      await expect(page.getByTestId("gb-field-ends_at").getByRole("spinbutton")).toHaveText([
+        n(d),
+        n(m),
+        String(Number(y) + 543),
+        n(hh),
+        mm,
+      ])
+    })
+
+    await step("ส่งฟอร์ม → body มี starts_at/ends_at เป็น UTC ของเวลาไทยที่กรอก", async () => {
+      await pickProduct(page, productTitle)
+      const response = page.waitForResponse(
+        (res) => res.request().method() === "POST" && new URL(res.url()).pathname === CAMPAIGNS_PATH
+      )
+      await page.getByTestId("gb-field-name").press("ControlOrMeta+Enter")
+      expect((await response).status()).toBe(200)
+      expect(posts).toHaveLength(1)
+      expect(posts[0].starts_at).toBe(utc(startsAt))
+      expect(posts[0].ends_at).toBe(utc(endsAt))
+    })
   })
 })
 

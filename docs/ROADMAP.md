@@ -587,12 +587,12 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
 - **ผลจริง**: เอกสาร #1113 → train #1118 (CORE-N35 #1115, FS-N6 #1117) → hotfix CORE-N37 #1122 (develop แดงหลัง #1118) → train #1123 (CORE-N36 #1120 + GB-N24/GB-N26) → CORE-N34 #1124 → CORE-N38 #1126 ·
   ปิด 2026-12-26 ที่ develop `36cf4536` · AC-653 ✕ (แทนด้วย AC-661) · PR ปิดรอบแก้ถ้อยคำกฎ 217a (`sfui-19` ต้องคาด `data-slot="dialog-trigger"`) · ลำดับ ฟอร์ม → conflict → รายการ (217c) ตรงโค้ดหลัง CORE-N36 แล้ว
 - **backlog หลัง r76** (ตั้งเป็นแถว ☐ ในตาราง "Follow-up หลัง r76" ของ spec 01/03/04/09 — owner สั่งเมื่อพร้อม):
-  - (spec 01) CORE-N40 `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel ☑ (ยอมรับพฤติกรรม Medusa + runbook, AC-669) · ☑ CORE-N41 โค้ด rule region/country/sales channel/currency แสดงทุกคน · CORE-N42 test `expireSession` ลบ cookie โค้ดค้าง ·
+  - (spec 01) CORE-N40 `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel ☑ (ยอมรับพฤติกรรม Medusa + runbook, AC-669) · ☑ CORE-N41 โค้ด rule region/country/sales channel/currency แสดงทุกคน · ☑ CORE-N42 test `expireSession` ลบ cookie โค้ดค้าง ·
     ☑ CORE-N43 test gap backend r76 · ☑ CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · ☑ CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39) ☑ (กฎ 222)
-  - (spec 03) FS-N7 flaky `fs-33-pdp-regular-price:152` · FS-N8 PDP `flash-remaining` ใช้ helper เดียว · (qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 — ไม่ใช่บั๊ก ไม่ตั้ง task)
+  - (spec 03) ☑ FS-N7 flaky `fs-33-pdp-regular-price:152` · ☑ FS-N8 PDP `flash-remaining` ใช้ helper เดียว · (qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 — ไม่ใช่บั๊ก ไม่ตั้ง task)
   - (spec 04) ☑ GB-N27 `/g/` ไม่รู้ status แคมเปญ (ended ก่อน `ends_at` → ลิงก์ 404 + ฟอร์ม join ยังขึ้น) · ☑ GB-N28 ซ่อน `group-share-link` เมื่อเข้าร่วมไม่ได้ · ☑ GB-N29 ข้อความ 409 ซ้ำสองที่ ·
     ☑ GB-N30 carousel `prefers-reduced-motion` + iOS Safari · ☑ GB-N31 e2e `gb-n25` ที่ 768 · ☑ GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · ☑ GB-N33 `CreateTeamButton` login กลับหน้าแรก ·
-    ☑ GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · ☑ GB-N35 test/hygiene backend r75 · ☑ GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ)
+    ☑ GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · ☑ GB-N35 test/hygiene backend r75 · ☑ GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · ☑ GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ)
   - (spec 09) ☑ SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · ☑ SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · ☑ SFUI-N20 `line-link` AlertDialog focus
   - รอ owner ตัดสินถ้อยคำ (ไม่ตั้ง task): หัวข้อ "โค้ดส่วนลดที่ใช้:" เป็น h2 ใต้ h2 "สรุปคำสั่งซื้อ" (ควร h3?) · sr-only description ของ `discount-dialog` พูดถึงรายการแม้ไม่มีโค้ด ·
     หัว "โค้ดส่วนลด" ซ้ำกับ label ช่อง · "มี N โค้ดให้เลือก" นับรวมโค้ดที่ใช้แล้ว (ตามกฎ 217b/d) — qa #1103, #1115 ·

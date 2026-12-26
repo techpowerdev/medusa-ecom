@@ -332,14 +332,22 @@ WHERE entity_type = 'line_email' AND auth_identity_id = :'identity' AND deleted_
   (หน้าอาจกระโดดเล็กน้อยตอนโหลด เพราะ layout configuration โหลดเป็น request แยก)
 
 ## ซ่อนสินค้าจากหน้าร้าน (CORE-N40)
-ร้านมี sales channel เดียว → Medusa 2.23.1 **ไม่กรอง sales channel** ใน `GET /store/products` (middleware `applySalesChannelCrossModuleFilter` ลบ filter
-`sales_channel_id` เมื่อทั้งระบบมี channel ≤ 1) — สินค้าที่ถอดออกจาก sales channel ยังโผล่ในรายการ/ค้นหา/`?id=` ของหน้าร้าน แม้หน้าสินค้า (`/store/products/:id`) จะ 404
+การถอดสินค้าออกจาก sales channel **ไม่ได้**ซ่อนสินค้าจากหน้าร้านของเรา ด้วยสาเหตุสองทาง (CORE-N48 แก้เหตุผลตาม review #1138):
+- **รายการสินค้า** (`GET /store/products`): ร้านมี sales channel เดียว → Medusa 2.23.1 **ไม่กรอง sales channel** (middleware `applySalesChannelCrossModuleFilter`
+  ลบ filter `sales_channel_id` เมื่อทั้งระบบมี channel ≤ 1) — สินค้าจึงยังอยู่ในรายการ/`?id=` แม้หน้าสินค้า (`/store/products/:id`) จะ 404
+- **ค้นหา** (`POST /store/search` — drawer ค้นหา, หน้า `/store`, `/search`): route กรอง `status` + `sales_channel_ids` ของ search index ถูกแล้ว แต่ index **ไม่ sync**
+  เมื่อถอด channel เพราะ `linkProductsToSalesChannelWorkflow` ไม่ส่ง event (TODO ใน `apps/backend/src/search/product.ts`) — `sales_channel_ids` ใน index
+  ค้างค่าเดิมจน reindex ตอนบูตครั้งถัดไป ส่วนการเปลี่ยน status ส่ง `product.updated` → index อัปเดตทันที
 1. ซ่อนสินค้า: admin → Products → เปิดสินค้า → Status เป็น **Draft** (หรือ `POST /admin/products/:id` `{ "status": "draft" }`) — **ห้าม**ใช้การถอดออกจาก sales channel แทน
 2. ตรวจหลังซ่อน (ไม่ต้อง login): `curl -s -H "x-publishable-api-key: <key>" "<backend>/store/products?id=<product_id>"` ต้องได้ `"count":0`
    และ `<backend>/store/products/<product_id>` ได้ 404
-3. เปิดขายอีกครั้ง: Status เป็น **Published**
-4. ถ้าวันหนึ่งร้านมี sales channel ที่สอง รายการจะกรองตาม channel ของ publishable key — สินค้าที่ไม่อยู่ใน channel ใดเลยจะหายจากหน้าร้านทันที
-   ให้ตรวจว่าสินค้าที่ขายอยู่ผูกกับ channel ของ publishable key ครบก่อนสร้าง channel ที่สอง
+3. ตรวจว่าหายจากผลค้นหา (index อัปเดตผ่าน event — ปกติไม่กี่วินาที): ค้นด้วยชื่อสินค้า
+   `curl -s -X POST -H "x-publishable-api-key: <key>" -H "content-type: application/json" "<backend>/store/search"
+   -d '{"queries":[{"entity":"product","filters":{"q":"<ชื่อสินค้า>"},"pagination":{"take":20,"skip":0}}]}'`
+   ต้องไม่มี hit ที่ `id` = `<product_id>` — ยังเจอหลัง ~1 นาที = event ไม่ถึง worker (ดู log ของ worker) → รีสตาร์ต server+worker เพื่อ reindex ตอนบูต
+4. เปิดขายอีกครั้ง: Status เป็น **Published** (ตรวจข้อ 2–3 กลับด้าน: `count` 1 และค้นเจอ)
+5. ถ้าวันหนึ่งร้านมี sales channel ที่สอง รายการจะกรองตาม channel ของ publishable key — สินค้าที่ไม่อยู่ใน channel ใดเลยจะหายจากหน้าร้านทันที
+   ให้ตรวจว่าสินค้าที่ขายอยู่ผูกกับ channel ของ publishable key ครบก่อนสร้าง channel ที่สอง (ผลค้นหายังค้างจน reindex ตามเหตุผลข้างบน)
 
 ## ลำดับ release (backend ก่อน storefront)
 ใช้ทุก release และ**บังคับ**เมื่อ migration หรือ field ของ search index เปลี่ยน (เช่น `PRICE_CURRENCIES`, spec 01 กฎข้อ 15):

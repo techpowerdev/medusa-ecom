@@ -1,0 +1,31 @@
+# FS-N7 — ผลทดสอบ (spec 03 กฎ 60, AC-714–715) — root cause flaky fs-33-pdp-regular-price.spec.ts:152 (a) 375px
+
+## หลักฐาน root cause
+- CI #1101 run 51818381404 shard 4: `expect(getByTestId('mobile-cart-button')).toBeEnabled()` → element(s) not found ทั้งที่ toBeVisible ก่อนหน้าผ่าน (retry #1 ผ่าน)
+- trace: scrollTo(bottom) → แถบล่างขึ้น → ~20ms ต่อมา POST getProductFlash ซ้ำ (product.variants เปลี่ยน = RSC ของ ?v_id= commit) และ screencast ถัดไปหน้ากลับขึ้นบนสุด
+- ในเครื่อง (build production, CPU throttle ×6, --repeat-each 10, ไม่แก้ test): ล้ม 2/10 ด้วยอาการเดียวกัน
+- hook ใน browser: commit ของ navigation (`history.replaceState …?v_id=…`) ตามด้วย `document.documentElement.scrollTop = 0` จาก layout-router ของ Next
+- ลอง `router.replace(url, { scroll: false })` อย่างเดียว: AC-714 ยังล้ม 5/5 และ throttle repro ยังล้ม 2/30 → server-patch retry ของ Next 16.3.8 ใช้ ScrollBehavior.Default
+- แก้ด้วย `window.history.replaceState(null, "", url)` (ไม่มี navigation/RSC)
+
+## Red บน develop 3069c404 (AC-714 — e2e ใหม่)
+    Error: ตำแหน่งเลื่อนไม่ถูกรีเซ็ตเป็นบนสุด
+    Expected: 1794
+    Received: 0
+  3 failed (--repeat-each 3)
+
+## Green
+  ✓ e2e/fs-n7-pdp-vid-no-scroll.spec.ts  5 passed (--repeat-each 5)
+  fs-33-pdp-regular-price.spec.ts:152 (a) 375px, CPU throttle ×6, --repeat-each 30, --workers 2: 29 passed, 1 failed ที่สาเหตุอื่น
+    (สร้างสินค้าไม่ได้เพราะ handle ชนกัน — `Date.now()` เท่ากันใน 2 worker ที่รัน test เดียวกันซ้ำ, ไม่ใช่อาการ mobile-cart-button)
+  unit: core-25-pdp-option-reset, pay-36-product-actions-error, fs-33-pdp-regular-price, fs-37-flash-text-fixes, core-27-add-to-cart-guard, fs-19-mobile-actions — 48 passed
+
+## e2e ที่ assert URL ของ PDP (grep toHaveURL/waitForURL ที่มี products/href)
+  fs-n5-campaign-quota-full.spec.ts:279, :304 เดิม `…/products/<handle>$` → ล้มหลังแก้ (URL มี ?v_id= ทันทีหลัง hydrate; เดิมผ่านเพราะ RSC ของ v_id มาช้า)
+  → แก้เป็น `(\?|$)` แบบ affiliate-tracking · fs-n5 + fs-44: 5 passed
+
+## e2e ทุก spec ที่เปิด PDP (goto /products/, add-product-button, mobile-cart-button, uiAddSizes/addFromPdp/checkoutToPayment) — 81 ไฟล์, --workers 3
+  224 passed · 21 skipped · 10 failed เพราะ env ในเครื่องเท่านั้น (รอ CI):
+    line-6c-liff-state (9) — ไม่มี NEXT_PUBLIC_LINE_LIFF_ID/LINE verify mock ในเครื่อง ("e2e ต้องตั้ง NEXT_PUBLIC_LINE_LIFF_ID (ci.yml)", "แลก id_token ของ verify จำลองได้")
+    payments.spec.ts AC-9 (1) — ไม่มี Stripe key จริง ("payment session pp_stripe_stripe")
+  ไฟล์: affiliate-last-click.spec.ts affiliate-tracking.spec.ts core-102-stale-jwt-401.spec.ts core-104-add-to-cart-return.spec.ts core-114-continue-after-remount.spec.ts core-14b-add-variant.spec.ts core-19a-nav-cart-search.spec.ts core-19f-switch-payment-method.spec.ts core-24-pdp-quantity.spec.ts core-25-pdp-option-reset.spec.ts core-26-cart-dropdown-total.spec.ts core-27-add-to-cart-guard.spec.ts core-29-restore-cart.spec.ts core-38-mobile-layout.spec.ts core-46-e2e-hygiene.unit.spec.ts core-47-cart-375-long-title.spec.ts core-4e-checkout-polish.spec.ts core-4g-checkout-polish.spec.ts core-95-payment-received-notice.spec.ts core-n22-stock-cap.spec.ts core-n32-public-promo-list.spec.ts core-n35-discount-dialog.spec.ts core-store.spec.ts ev-29a-mixed-cart-checkout.spec.ts ev-29b-mixed-cart-edges.spec.ts ev-30-confirm-shipping-address.spec.ts ev-7c-digital-only-checkout.spec.ts ev-7d-digital-only-totals.spec.ts flash-sale-fs13.spec.ts flash-sale-fs15.spec.ts flash-sale-fs16.spec.ts flash-sale-fs19.spec.ts flash-sale-storefront.spec.ts fs-21-customer-limit.spec.ts fs-23-pdp-cart-aware-limit.spec.ts fs-33-pdp-regular-price.spec.ts fs-37-flash-text-fixes.spec.ts fs-n3-related-flash.spec.ts fs-n4-card-sold-out-regular-price.spec.ts fs-n7-pdp-vid-no-scroll.spec.ts gb-n13-static-card-group-price.spec.ts line-6c-liff-state.spec.ts pay-17-stripe-error-thai.spec.ts pay-26-shared-stripe-customer.spec.ts pay-28-cart-edit-paid-guard.spec.ts pay-30-cart-edit-paid-message.spec.ts pay-32-completed-cart-cookie.spec.ts pay-37-session-expired-cart-cookie.spec.ts pay-n11-promptpay-paid-notice.spec.ts payments.spec.ts sfui-11-form-field.spec.ts sfui-11b-field-errors.spec.ts sfui-12b-checkout-forms.spec.ts sfui-16-select.spec.ts sfui-18-thai-address.spec.ts sfui-19-button-size.spec.ts sfui-19d-refinements.spec.ts sfui-2-brand.spec.ts sfui-20-address.spec.ts sfui-21-forms.spec.ts sfui-21d-alert.spec.ts sfui-21e-action-errors.spec.ts sfui-23-followups.spec.ts sfui-24b-manual-findings.spec.ts sfui-26f-checkout-field-errors.spec.ts sfui-26g-discount-field-error.spec.ts sfui-30-address-phone-required.spec.ts sfui-3b-sheet.spec.ts sfui-3c-select.spec.ts sfui-3d-payment.spec.ts sfui-4-store.spec.ts sfui-5b-catalog.spec.ts sfui-5c-checkout-heading.spec.ts sfui-6-parity.spec.ts sfui-8-floating-label.spec.ts sfui-9a-font.spec.ts sfui-9b-font.spec.ts sfui-9c-font.spec.ts sfui-mobile-390.spec.ts store-content.spec.ts thai-ui-checkout.spec.ts thai-ui-pages.spec.ts 
