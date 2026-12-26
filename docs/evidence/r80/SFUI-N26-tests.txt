@@ -1,0 +1,99 @@
+SFUI-N26 — ผลทดสอบในเครื่อง (2026-12-27, worktree feat/SFUI-N26-option-order-hygiene บน origin/develop faa79431)
+spec 09 กฎ 138, AC-752–755 · prod build ในเครื่อง (backend :9263 NODE_ENV=production, storefront next start :8263, DB seed ใหม่)
+
+== RED: unit ใหม่บน helper เดิม (AC-752) ==
+AssertionError: expected [ '9', '1.5', '1.25' ] to deeply equal [ '9', '1.25', '1.5' ]
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+
+== RED: integration seed.spec.ts -t AC-754 บน seed เดิม ==
+    ✕ AC-754 ranks the size values of the sample products in size order (1497 ms)
+Tests:       1 failed, 16 skipped, 17 total
+(ส่ง ranks ใน createProductsWorkflow ตรงๆ ก็ยังได้ null ทุกค่า — Medusa 2.23.1 normalizeCreateProductInput ทิ้ง ranks)
+
+== RED: e2e sfui-n26-seed-option-order (AC-755) เมื่อล้าง rank ใน DB (รอ cache 60 วิ) ==
+(390 ผ่านเพราะลำดับที่ API คืนเมื่อไม่มี rank ไม่การันตี/ยังติด cache — 1280 ได้ L, M, S ตามที่ qa #1170 เห็น; หลังทดสอบคืน rank ใน DB แล้ว)
+  ✓  1 [chromium] › e2e/sfui-n26-seed-option-order.spec.ts:18:7 › AC-755 สินค้าตัวอย่างจาก seed → ปุ่มขนาดเรียงตามไซซ์ (390) (4.4s)
+  ✘  2 [chromium] › e2e/sfui-n26-seed-option-order.spec.ts:18:7 › AC-755 สินค้าตัวอย่างจาก seed → ปุ่มขนาดเรียงตามไซซ์ (1280) (10.5s)
+    Error: expect(locator).toHaveText(expected) failed
+    - Expected  - 2
+    + Received  + 2
+  1 failed
+  1 passed (15.6s)
+    - Expected  - 2
+    + Received  + 2
+
+      Array [
+    -   "S",
+    -   "M",
+        "L",
+    +   "M",
+    +   "S",
+
+== GREEN: integration seed.spec.ts ทั้งไฟล์ ==
+    ✓ creates region Thailand in THB, tax-inclusive, with store policy metadata (640 ms)
+    ✓ sets store default currency to THB (tax-inclusive) (863 ms)
+    ✓ creates tax region th with VAT 7% (335 ms)
+    ✓ creates shipping options Standard (flat THB) and Digital delivery (free) (443 ms)
+    ✓ creates return option Standard return (is_return, flat THB, manual, at the seeded location) (931 ms)
+    ✓ adds Standard return to a store seeded before CORE-16, once (899 ms)
+    ✓ enables fulfillment provider digital at the seeded stock location (EV-3) (977 ms)
+    ✓ upgrades an already-seeded store: Digital delivery moves from manual to digital (EV-3) (2969 ms)
+    ✓ AC-14 upgrades Digital delivery renamed in admin, found by type.code, without creating a new option (385 ms)
+    ✓ exposes sample products in THB (tax-inclusive) to the storefront publishable key (251 ms)
+    ✓ AC-46b leaves exactly one active publishable key, titled Storefront and linked to the store sales channel (280 ms)
+    ✓ stocks every sample variant at the seeded location (290 ms)
+    ✓ AC-29 names every sample product in Thai and keeps the handles (308 ms)
+    ✓ AC-68 names every option of the sample products in Thai (361 ms)
+    ✓ AC-754 ranks the size values of the sample products in size order (328 ms)
+    ✓ AC-30 is idempotent: running seed again does not change resource counts (352 ms)
+    ✓ AC-106 seeds one Thai-named `featured` collection with sample products, idempotent and keeps admin edits (368 ms)
+Tests:       17 passed, 17 total
+seed-partial.spec.ts:
+Tests:       3 passed, 3 total
+store-locales.spec.ts:
+Tests:       4 passed, 4 total
+
+== GREEN: ranks หลัง pnpm --filter backend seed บน DB ของ worktree ==
+   handle   | value | rank 
+------------+-------+------
+ sweatshirt | M     |    0
+ sweatshirt | L     |    1
+ t-shirt    | S     |    0
+ t-shirt    | M     |    1
+ t-shirt    | L     |    2
+(5 rows)
+
+== GREEN: e2e ที่เกี่ยว (ev-7e, ev-n4, sfui-n23, sfui-n24, sfui-n26) ==
+  ✓   3 [chromium] › e2e/sfui-n24-thai-option-id.spec.ts:80:7 › AC-750 ค่าไทยยาวเท่ากัน: กดฟ้า → ราคาและ v_id ของฟ้า แล้วกดแดงกลับได้แดง (390) (3.2s)
+  ✓   1 [chromium] › e2e/sfui-n23-option-value-order.spec.ts:83:7 › AC-746 ค่า option ไม่มี rank → ปุ่มเรียง 500, 1000, 2000 (390) (1.5s)
+  ✓   6 [chromium] › e2e/sfui-n23-option-value-order.spec.ts:92:7 › AC-747 ตั้ง ranks ผ่าน admin → ปุ่มเรียงตาม rank แล้วค่าที่ไม่มี rank ต่อท้าย (390) (2.4s)
+  ✓   2 [chromium] › e2e/ev-n4-partner-block-variant.spec.ts:109:7 › AC-738 เปลี่ยนตัวเลือกบน PDP e-voucher → v_id และ partner block เปลี่ยนตาม variant (390) (3.9s)
+  ✓   7 [chromium] › e2e/sfui-n23-option-value-order.spec.ts:83:7 › AC-746 ค่า option ไม่มี rank → ปุ่มเรียง 500, 1000, 2000 (1280) (1.5s)
+  ✓   5 [chromium] › e2e/sfui-n24-thai-option-id.spec.ts:80:7 › AC-750 ค่าไทยยาวเท่ากัน: กดฟ้า → ราคาและ v_id ของฟ้า แล้วกดแดงกลับได้แดง (1280) (1.7s)
+  ✓   9 [chromium] › e2e/sfui-n23-option-value-order.spec.ts:92:7 › AC-747 ตั้ง ranks ผ่าน admin → ปุ่มเรียงตาม rank แล้วค่าที่ไม่มี rank ต่อท้าย (1280) (1.1s)
+  ✓   8 [chromium] › e2e/ev-n4-partner-block-variant.spec.ts:109:7 › AC-738 เปลี่ยนตัวเลือกบน PDP e-voucher → v_id และ partner block เปลี่ยนตาม variant (1280) (1.8s)
+  ✓   4 [chromium] › e2e/ev-7e-vouchers-partner.spec.ts:30:5 › AC-43: vouchers แบ่งหน้า 20 + support_contact, ลิงก์ javascript: ไม่ถูก render, PDP บล็อกเดียวระหว่างโหลด (16.0s)
+  ✓  10 [chromium] › e2e/sfui-n26-seed-option-order.spec.ts:18:7 › AC-755 สินค้าตัวอย่างจาก seed → ปุ่มขนาดเรียงตามไซซ์ (390) (5.6s)
+  ✓  11 [chromium] › e2e/sfui-n26-seed-option-order.spec.ts:18:7 › AC-755 สินค้าตัวอย่างจาก seed → ปุ่มขนาดเรียงตามไซซ์ (1280) (4.1s)
+  11 passed (22.1s)
+
+== e2e ที่ใช้ปุ่ม option ของสินค้า seed (4 workers) ==
+  ✘   1 [chromium] › e2e/core-19a-nav-cart-search.spec.ts:69:7 › AC-62: ลบ line ใน cart dropdown → ตัวนับใน nav เป็น 1 โดยไม่ reload (/th) (21.2s)
+  ✘   9 [chromium] › e2e/core-32-shipping-profile-filter.spec.ts:60:5 › AC-125 หน้ากลุ่ม: หลังกด group-shipping-load ไม่มี option ของ Digital delivery (16.6s)
+  ✘  32 [chromium] › e2e/group-buy-join.spec.ts:244:7 › join จากหน้ากลุ่ม (AC-28, AC-47) › กลุ่มหมดเวลาระหว่างอยู่บนหน้า → join ตอบ 400 และ group-join-error ยังแสดงหลังปุ่มหาย (8.0s)
+    Error: expect(locator).toBeVisible() failed
+    Error: expect(locator).toBeVisible() failed
+  3 failed
+  30 passed (1.7m)
+-- 3 ไฟล์ที่ล้มรันซ้ำด้วย --workers=1 (ล้มเพราะโหลดเครื่อง: group-shipping-option ไม่ขึ้น / ตัวนับ cart — ไม่เกี่ยวกับลำดับปุ่ม) --
+  19 passed (1.7m)
+
+== unit storefront ==
+ Test Files  276 passed (276)
+      Tests  3785 passed (3785)
+== unit backend ==
+Test Suites: 173 passed, 173 total
+Tests:       3484 passed, 3484 total
+== lint / typecheck: exit 0 (lint 0 errors; warning เดิม ไม่มีในไฟล์ที่แตะ) ==
+== e2e:unit (project unit) == 443 passed (6.9s)

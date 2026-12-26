@@ -19,6 +19,7 @@ import {
   createStockLocationsWorkflow,
   createTaxRegionsWorkflow,
   updateApiKeysWorkflow,
+  updateProductOptionsWorkflow,
   updateShippingOptionsWorkflow,
   createUserAccountWorkflow,
   linkSalesChannelsToApiKeyWorkflow,
@@ -413,6 +414,33 @@ async function ensureProducts(
       })),
     },
   })
+  await rankSampleOptionValues(container, missing)
+}
+
+/**
+ * SFUI-N26 (spec 09 กฎ 138c): ตั้ง `rank` ของค่า option ตามลำดับใน `values` (ไซซ์เล็ก → ใหญ่) ให้สินค้าตัวอย่างที่เพิ่งสร้าง — หน้าร้านเรียงค่าตาม rank
+ * (กฎ 136b) ไม่มี rank ค่าข้อความคงลำดับที่ API คืน (qa #1170 เห็น L, M, S) · Medusa 2.23.1 ทิ้ง `ranks` ของ option ที่สร้างพร้อมสินค้า
+ * (`normalizeCreateProductInput`) จึงตั้งด้วย `updateProductOptionsWorkflow` แบบเดียวกับ `POST /admin/product-options/:id` ของ admin
+ * สินค้าที่มีอยู่แล้วไม่แตะ (กฎข้อ 17 ของ spec 01 — ลำดับที่ admin ตั้งไว้คงเดิม)
+ */
+async function rankSampleOptionValues(container: Container, products: typeof SAMPLE_PRODUCTS) {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data } = await query.graph({
+    entity: "product",
+    fields: ["handle", "options.id", "options.title"],
+    filters: { handle: products.map((p) => p.handle) },
+  })
+  for (const product of data) {
+    const sample = products.find((p) => p.handle === product.handle)!
+    const option = product.options?.find((o) => o?.title === sample.option.title)
+    if (!option) continue
+    await updateProductOptionsWorkflow(container).run({
+      input: {
+        selector: { id: option.id },
+        update: { ranks: Object.fromEntries(sample.option.values.map((value, rank) => [value, rank])) },
+      },
+    })
+  }
 }
 
 /**
