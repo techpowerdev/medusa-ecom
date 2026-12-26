@@ -597,9 +597,14 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
   - (spec 09) SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · ☑ SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · ☑ SFUI-N20 `line-link` AlertDialog focus
 =======
     GB-N30 carousel `prefers-reduced-motion` + iOS Safari · GB-N31 e2e `gb-n25` ที่ 768 · GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · GB-N33 `CreateTeamButton` login กลับหน้าแรก ·
+<<<<<<< HEAD
     GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · GB-N35 test/hygiene backend r75 · GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ) · ☑ GB-N39 `/g/` ของแคมเปญที่สิ้นสุด = สินค้า + "สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า (Depends GB-N27–N29)
   - (spec 09) SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · SFUI-N20 `line-link` AlertDialog focus
 >>>>>>> origin/feat/GB-N39-ended-campaign-group-page
+=======
+    GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · GB-N35 test/hygiene backend r75 · GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ)
+  - (spec 09) ☑ SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · SFUI-N20 `line-link` AlertDialog focus
+>>>>>>> origin/feat/SFUI-N18-button-loading-transition
   - รอ owner ตัดสินถ้อยคำ (ไม่ตั้ง task): หัวข้อ "โค้ดส่วนลดที่ใช้:" เป็น h2 ใต้ h2 "สรุปคำสั่งซื้อ" (ควร h3?) · sr-only description ของ `discount-dialog` พูดถึงรายการแม้ไม่มีโค้ด ·
     หัว "โค้ดส่วนลด" ซ้ำกับ label ช่อง · "มี N โค้ดให้เลือก" นับรวมโค้ดที่ใช้แล้ว (ตามกฎ 217b/d) — qa #1103, #1115 ·
     hint `inactive` "แสดงเมื่อเปิดใช้งาน" แสดงแม้สวิตช์ storefront_public ปิด — ควรเพิ่มเงื่อนไขสวิตช์ไหม (review #1107 nit 1; กฎ 212c ตอนนี้เขียนตามโค้ด)
