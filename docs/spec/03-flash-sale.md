@@ -1597,13 +1597,13 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
 - ☑ **Q-R76B-6** (owner 2026-12-26 ตอบ ข) (FS-N6) หน้า "ดูทั้งหมด" แก้ด้วย — ย้ายบรรทัด "เหลือ N ชิ้น" ลงมาเหนือรายการสินค้าแล้วอ่านจาก response เดียวกับการ์ด (ไม่เพิ่ม request) → กฎ 58g, AC-664 ·
   ทางเลือกที่ไม่เลือก: (ก) แก้เฉพาะหน้าแรก
 
-## Follow-up หลัง r76 — spec 03 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ review/qa r74/r76b ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+## Follow-up หลัง r76 — spec 03 (r77 — ปิดแล้ว 2026-12-26)
+ที่มา: notes ของ review/qa r74/r76b ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · Status: done (☑ FS-N8 #1153, FS-N7 #1154 ผ่าน train #1159 — ปิด r77 2026-12-26) · กฎ 59–60 · AC-712–715
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| FS-N7 | flaky `e2e/fs-33-pdp-regular-price.spec.ts:152` (a) ที่ 375px — ตะกร้ามีครบสิทธิ์แล้ว (CI #1101 retry ผ่าน; PR ไม่แตะไฟล์นี้) — root cause = `router.replace` ของ `v_id` พาหน้ากลับขึ้นบน (กฎ 60, AC-714–715) | CI #1101 2026-12-26 | — | ☑ |
-| FS-N8 | PDP `flash-remaining` (`flash-sale/index.tsx`) สร้างข้อความ "เหลือ N ชิ้น" เองด้วยเงื่อนไขต่างจาก `flashRemainingText` → ใช้ helper เดียว + unit FS-N6 เช็กซ้ำหลัง poll ว่าตัวนับไม่เพิ่ม (กฎ 59, AC-712–713) | review #1117, qa #1117 | — | ☑ |
+| FS-N7 | flaky `e2e/fs-33-pdp-regular-price.spec.ts:152` (a) ที่ 375px — ตะกร้ามีครบสิทธิ์แล้ว (CI #1101 retry ผ่าน; PR ไม่แตะไฟล์นี้) — root cause = `router.replace` ของ `v_id` พาหน้ากลับขึ้นบน (กฎ 60, AC-714–715) | CI #1101 2026-12-26 | — | ☑ #1154 (train #1159) |
+| FS-N8 | PDP `flash-remaining` (`flash-sale/index.tsx`) สร้างข้อความ "เหลือ N ชิ้น" เองด้วยเงื่อนไขต่างจาก `flashRemainingText` → ใช้ helper เดียว + unit FS-N6 เช็กซ้ำหลัง poll ว่าตัวนับไม่เพิ่ม (กฎ 59, AC-712–713) | review #1117, qa #1117 | — | ☑ #1153 (train #1159) |
 
 หมายเหตุ: qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ตรวจแล้วถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 (ไม่ใช่บั๊ก — review #1127)
 
@@ -1632,6 +1632,13 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
   หลัง visible) → หลังแก้ 30 รอบไม่ล้มด้วยอาการนี้; unit `core-25-pdp-option-reset.test.ts` ตรวจว่า URL เปลี่ยนด้วย History API (`router.replace` ไม่ถูกเรียก) และยังจำลอง URL ค้างได้;
   e2e ทุก spec ที่เปิด PDP ผ่าน (รายการใน `docs/evidence/r77/FS-N7-tests.txt`); `fs-n5-campaign-quota-full` สองจุดที่ assert URL ของ PDP แบบลงท้ายด้วย handle (`$`)
   เดิมผ่านเพราะ v_id มาช้า → ตรวจ path ของสินค้านั้นตามด้วย query ใดก็ได้ (`(\?|$)` แบบ `affiliate-tracking`) — ยังพิสูจน์ว่าคลิกการ์ดแล้วไป PDP ของสินค้านั้น
+
+## Follow-up หลัง r77 — spec 03 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| FS-N9 | `useCardFlashReady()` (`products/components/flash-sale/index.tsx`, กฎ 55d) ไม่มีผู้ใช้ใน `src` แล้ว (GB-N40 ย้าย `LiveCardGroup` ไปใช้ `useCardFlashState`) → ลบ export + unit `fs-n3-card-flash-ready.test.tsx` (3) อ่าน `ready` ผ่าน `useCardFlashState()` + แก้ถ้อยคำกฎ 55d (spec 03) และกฎ 66 (spec 04) ที่อ้างชื่อนี้ | review #1160, #1161 | — | ☐ |
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน

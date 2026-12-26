@@ -2424,15 +2424,15 @@ Out of scope: focus หลังลบสำเร็จ (Q-R69-2 = ก — back
 ### Open questions (r73 — spec 09)
 none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy/error/focus เดิมที่การ์ด) planner เลือกเพื่อคงกฎ 118b/124b/127 ตรงตัว; ทางแบบ LINE (dialog ค้างระหว่างลบ + error ใน dialog) ต้องเปลี่ยนกฎ 124b
 
-## Follow-up หลัง r76 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ review/qa r74–r76 ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+## Follow-up หลัง r76 — spec 09 (r77 — ปิดแล้ว 2026-12-26)
+ที่มา: notes ของ review/qa r74–r76 ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · Status: done (☑ SFUI-N18..N21 #1136–#1161 ผ่าน train #1145 → #1152, #1152, #1162 — ปิด r77 2026-12-26) · กฎ 132–135 · AC-687–688, 695–697, 730–734
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 (กฎ 134, AC-695–697) | review #1122 | — | ☑ |
-| SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` (กฎ 132, AC-687) | qa #1117 | — | ☑ |
-| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) (กฎ 133, AC-688) | review #1106 | — | ☑ |
-| SFUI-N21 | hygiene หน้าร้านหลัง r77: focus หลังยกเลิกเชื่อม LINE สำเร็จ (customer + affiliate), ปุ่มที่ import `ui/button` ตรง → wrapper (กฎ 134), comment/กฎ 134a เรื่อง `cn`, e2e `sfui-n18` `unrouteAll` ใน `finally`, comment `sfui-26g`, e2e `sfui-n19` ไม่พึ่งลำดับ `slice(0,6)`, flaky `pay-27` (j) (root cause Stripe 429 `lock_timeout`), e2e เปลี่ยน option แล้ว gallery เปลี่ยน (กฎ 135, AC-730–734) | review/qa #1136–#1140, #1143, #1152, #1154 | SFUI-N18, SFUI-N19, SFUI-N20 | ☑ |
+| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 (กฎ 134, AC-695–697) | review #1122 | — | ☑ #1143 (train #1152) |
+| SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` (กฎ 132, AC-687) | qa #1117 | — | ☑ #1136 (train #1145 → #1152) |
+| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) (กฎ 133, AC-688) | review #1106 | — | ☑ #1137 (train #1145 → #1152) |
+| SFUI-N21 | hygiene หน้าร้านหลัง r77: focus หลังยกเลิกเชื่อม LINE สำเร็จ (customer + affiliate), ปุ่มที่ import `ui/button` ตรง → wrapper (กฎ 134), comment/กฎ 134a เรื่อง `cn`, e2e `sfui-n18` `unrouteAll` ใน `finally`, comment `sfui-26g`, e2e `sfui-n19` ไม่พึ่งลำดับ `slice(0,6)`, flaky `pay-27` (j) (root cause Stripe 429 `lock_timeout`), e2e เปลี่ยน option แล้ว gallery เปลี่ยน (กฎ 135, AC-730–734) | review/qa #1136–#1140, #1143, #1152, #1154 | SFUI-N18, SFUI-N19, SFUI-N20 | ☑ #1161 (train #1162) |
 
 ### Business rules (follow-up หลัง r76 — spec 09)
 132. (SFUI-N19 — qa #1117) ชื่อคำเดียวยาวใน footer (ชื่อ collection/หมวดหมู่ที่ admin ตั้ง เช่นตัวเลขติดกันจากข้อมูล e2e) ต้องตัดบรรทัดในคอลัมน์ของตัวเอง:
@@ -2501,6 +2501,13 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
   429 ทุกครั้ง → ล้มหลัง 5 ครั้งด้วย error เดิม (ไม่มี key); POST 429 → 1 ครั้ง; GET 404 → 1 ครั้ง (สองเคสแรกล้มบน develop) · guard SEC-1 เดิมผ่าน · pay-27 รัน CI (ต้องใช้ Stripe key)
 - ☑ AC-734 (SFUI-N21, กฎ 135h) e2e ใหม่ `e2e/sfui-n21-pdp-variant-gallery.spec.ts` ที่ 390 และ 1280: สินค้า 2 สี 3 รูป (variant images) → เลือกแดง → `v_id` ของแดง และ gallery = รูปที่ 1;
   เปลี่ยนเป็นน้ำเงิน → รูปที่ 2–3; กลับเป็นแดง → รูปที่ 1
+
+## Follow-up หลัง r77 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| SFUI-N22 | ทดสอบ `line-link-success` หลังยกเลิกเชื่อม LINE (กฎ 135a — `Alert` ของ shadcn มี `role="alert"` + ถูก focus) กับ screen reader จริง (VoiceOver macOS/iOS + NVDA) ทั้ง customer และ affiliate: อ่านซ้ำ 2 รอบหรือไม่ → ถ้าซ้ำ เสนอทาง (เช่นถอด `role="alert"` เมื่อ focus เอง) ให้ owner ตัดสินก่อนแก้ | review #1161 | — | ☐ |
 
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),

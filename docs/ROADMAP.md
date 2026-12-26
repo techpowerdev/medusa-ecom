@@ -1,6 +1,8 @@
 # ROADMAP — milestone, ลำดับ PR, สถานะ
 
-อัปเดตล่าสุด: 2026-12-26 (ปิด follow-up r74 + r75 + r76 + r76b บน develop `36cf4536`: 29 task ☑ #1086–#1126 (train #1098, #1104, #1108, #1114, #1118, #1123) + เอกสาร #1085, #1088, #1091, #1097, #1113 + PR ปิดรอบ;
+อัปเดตล่าสุด: 2026-12-26 (ปิด follow-up หลัง r76 (r77) บน develop `eaf7201d`: 28 task ☑ #1128–#1161 + CORE-N45 ✕ (ผ่าน stack #1138, train #1152 (รวม #1142/#1145/#1146), #1157, #1159, #1162) + PR ปิดรอบ;
+spec 01 กฎ 227a/AC-719 เติม `customer_id`; follow-up หลัง r77 ตั้งเป็นแถว FS-N9, GB-N41, SFUI-N22, EV-N4 + งาน owner iOS Safari — ยังไม่ release) ·
+2026-12-26 (ปิด follow-up r74 + r75 + r76 + r76b บน develop `36cf4536`: 29 task ☑ #1086–#1126 (train #1098, #1104, #1108, #1114, #1118, #1123) + เอกสาร #1085, #1088, #1091, #1097, #1113 + PR ปิดรอบ;
 CORE-N39 ☐ ยังไม่เริ่ม; ถ้อยคำ AC-612/626/643(7)/653(✕), กฎ 57c, 77c, 78b, 210a1, 212c, 217a + Non-functional r76 ตรงโค้ด; follow-up หลัง r76 ตั้งเป็นแถว CORE-N40..N47, GB-N27..N37, FS-N7..N8, SFUI-N18..N20 — ยังไม่ release) ·
 2026-12-25 (r74 Q-R74-5 = แบบ Shopee: เพิ่ม FS-N5 การ์ดแคมเปญ/หน้า "ดูทั้งหมด" ชิ้นสิทธิ์หมดจางทั้งการ์ด (ยังคลิกได้) + "สิทธิ์หมดแล้ว" ไม่มีป้ายกลุ่ม (AC-604–605);
 แก้ตาม review #1088 — AC-591 ห้ามสตริง `flash-card-sold-out`) ·
@@ -58,12 +60,13 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
 - **ยังไม่ release (→ release ถัดไป v0.9.0 = รอบ 60–62)**: รอบ 60 LINE Login (18 task ☑ #805–#822 + เอกสาร #804, #823) + รอบ 61 (7 task ☑ #825–#831 + เอกสาร #824, #833) +
   รอบ 62 (4 task ☑ #836–#839 + เอกสาร #835 + PR ปิดรอบ) — owner 2026-12-13 Q-R60-C2: **ยังไม่ release รอ smoke test กับ LINE จริง (LINE-11 `production.md`)** ·
   owner **ยังไม่ go-live** · follow-up บน develop หลังรอบ 62 (AF-N4..N7, GB-N8, GB-N9 #960, r65 9 task #975–#986, r66 7 task #994–#1003,
-  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058, r72 1 task #1064, r73 15 task #1068–#1084, r74–r76b 29 task #1086–#1126) เข้า release ถัดไปด้วย ·
+  r67 10 task #1009–#1021, r68 6 task #1027–#1034, r69 4 task #1039–#1043, r70 3 task #1047, #1049–#1050, r71 4 task #1055–#1058, r72 1 task #1064, r73 15 task #1068–#1084, r74–r76b 29 task #1086–#1126, r77 28 task #1128–#1161) เข้า release ถัดไปด้วย ·
   **หมายเหตุ release ถัดไป (r70 PAY-N7b)**: GB หมดเวลาชำระ — session ที่ไม่รู้สถานะ PI เปลี่ยนจาก expire ทันทีเป็น retry → give_up หลัง 15 นาที (ops อาจเห็น alert `GROUP_BUY_PAYMENT_CHECK_GAVE_UP`)
-- **รอบปัจจุบัน**: ไม่มีรอบเปิด (CORE-N39 + follow-up หลัง r76 รอ owner สั่ง) · follow-up r74/r75/r76/r76b ปิด 2026-12-26 (29 task ☑ #1086–#1126 ผ่าน train #1098/#1104/#1108/#1114/#1118/#1123 บางส่วน; migration script ใหม่ 1 ตัว GB-N18 + migration model GB-N21; dependency ใหม่ `embla-carousel-react`; ยังไม่ release) · follow-up r73 ปิด 2026-12-25 (15 task ☑ #1068–#1084 ผ่าน train #1077 บางส่วน; migration script 4 ตัว; ยังไม่ release) · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
+  **หมายเหตุ release ถัดไป (r77)** — รายละเอียดในหัวข้อ "follow-up หลัง r76 (r77)" bullet "release note"
+- **รอบปัจจุบัน**: ไม่มีรอบเปิด (follow-up หลัง r77 รอ owner สั่ง) · follow-up หลัง r76 (r77) ปิด 2026-12-26 (28 task ☑ #1128–#1161 ผ่าน stack #1138 + train #1152/#1157/#1159/#1162; CORE-N45 ✕; ไม่มี migration/dependency ใหม่ (shadcn `progress` เพิ่มผ่าน CLI); ยังไม่ release) · follow-up r74/r75/r76/r76b ปิด 2026-12-26 (29 task ☑ #1086–#1126 ผ่าน train #1098/#1104/#1108/#1114/#1118/#1123 บางส่วน; migration script ใหม่ 1 ตัว GB-N18 + migration model GB-N21; dependency ใหม่ `embla-carousel-react`; ยังไม่ release) · follow-up r73 ปิด 2026-12-25 (15 task ☑ #1068–#1084 ผ่าน train #1077 บางส่วน; migration script 4 ตัว; ยังไม่ release) · follow-up r72 ปิด 2026-12-24 (1 task ☑ #1064; ยังไม่ release) · follow-up r71 ปิด 2026-12-24 (4 task ☑ #1055–#1058 ผ่าน train #1060; CORE-N16 ✕ #1059; ยังไม่ release) · follow-up r70 ปิด 2026-12-24 (3 task ☑ #1047, #1049–#1050 ผ่าน train #1051; ยังไม่ release) · follow-up r69 ปิด 2026-12-24 (4 task ☑ #1039–#1043 ผ่าน train #1041; ยังไม่ release) · follow-up r68 ปิด 2026-12-23 (6 task ☑ #1027–#1034 ผ่าน train #1031/#1032/#1035; ยังไม่ release) · follow-up r67 ปิด 2026-12-23 (10 task ☑ #1009–#1021 ผ่าน train #1018/#1023; CORE-N11, SFUI-N8 ✕; ยังไม่ release) · follow-up r66 ปิด 2026-12-23 (7 task ☑ #994–#1003; ยังไม่ release) · follow-up r65 ปิด 2026-12-23 (9 task ☑ #975–#986; ยังไม่ release) · รอบ 62 ปิด 2026-12-15 ที่ develop `c73f5fd2` (history หัวข้อ "รอบ 62") · รอบ 61 ปิด 2026-12-14 ·
   รอบ 43 "หลัง go-live" (เหลือ 8 task) และ backlog ด้านล่างรอ owner สั่ง
-- **ค้างจาก r76b**: CORE-N39 (ทาง ข dry run `computeActions` — ต้องตัดสินก่อนว่า dry run ทุกครั้งหรือเฉพาะเมื่อมีแฟลช active) · follow-up หลัง r76 (หัวข้อ "follow-up r76b" bullet "backlog หลัง r76")
-- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
+- **ค้างจาก r77**: follow-up หลัง r77 (หัวข้อ "follow-up หลัง r76 (r77)" bullet "backlog หลัง r77") · ถ้อยคำที่รอ owner ตัดสินจาก r76b (หัวข้อ "follow-up r76b" bullet สุดท้าย)
+- **รอ owner**: ตั้งค่า LINE console + smoke test LINE จริง + smoke test จ่ายเงิน + ปัด carousel หน้าแรกบน iOS Safari จริง (หัวข้อ "รอบ 60–62 — งาน owner") แล้วตัดสิน release · backlog "ปิดรอบ 62"/"ปิดรอบ 61"/"ปิดรอบ 60"/"ปิดรอบ 59"/"ปิดรอบ 58"/"ปิดรอบ 57"/"ปิดรอบ 56" ·
   เรื่องก่อน go-live (Stripe live, ค่าส่ง, staging)
 - **ขั้นต่อไป**: smoke test LINE จริง (owner) → release v0.9.0 (รอบ 60–62) · deploy production (จาก < v0.5.0 ต้องทำตาม runbook "อัปเกรด/ย้อนกลับ Medusa" —
   BullMQ 6 หยุดทุก instance + snapshot, downgrade ไม่ได้) → go-live (checklist ข้อ 1–17) → **v1.0.0**
@@ -120,6 +123,9 @@ SFUI-N1 #984, CORE-N4 #986 (train #988) + เอกสาร #970 + PR ปิด
     **ก่อน**กลุ่มครบเป้า → ② ทำให้กลุ่มสำเร็จ → ③ ลูกค้าเปิดหน้า pay เลือกพร้อมเพย์ให้ QR ขึ้นแล้ว**ไม่จ่าย** → ④ รอ ≥ 1 ชั่วโมง + ไม่เกิน 1 นาที (job `group-buy-deadline` รันทุกนาที) →
     ⑤ ตรวจ: สมาชิก "ยกเลิก", อีเมลแจ้งหมดเวลา, PI ของ QR นั้นใน dashboard = `Canceled`, หน้า pay ไม่ให้จ่ายต่อ
   - ผล: บันทึกใน incident/โน้ตของ owner (ไม่ต้องเป็น PR); ถ้าข้อใดไม่ตรง แจ้ง session หลักเพื่อเปิด task ก่อน release
+- **smoke test ปัด carousel หน้าแรกบน iOS Safari จริง** (r77 GB-N30 — spec 04 กฎ 86d; e2e ในเครื่องไม่มี webkit ของ Playwright): iPhone จริงเปิดหน้าแรก `/th` ส่วน `home-campaigns`
+  → ปัดซ้าย/ขวาแล้วหยุดที่การ์ด, ปัดแนวตั้งบนการ์ดยังเลื่อนหน้าได้ (ไม่ติด carousel); เปิด "ลดภาพเคลื่อนไหว" (Settings → Accessibility → Motion) แล้วปัดใหม่ → ปล่อยนิ้วแล้วหยุดที่การ์ดทันทีไม่มี animation (กฎ 86b)
+  · ไม่ตรง → แจ้ง session หลักเปิด task
 - backlog ที่ owner ตัดสินแล้ว (2026-12-12): ปุ่มชวนเพิ่มเพื่อน OA ซ้ำ (`liff.requestFriendship`) · webhook `follow`/`unfollow` · แจ้งเตือนทาง LINE
   (voucher, ผลซื้อกลุ่ม, แจ้งชำระเงิน) · ตั้งรหัสผ่านให้บัญชี LINE อย่างเดียว (Q-R60-7)
 
@@ -564,7 +570,7 @@ Depends ทุกตัว = PR เอกสาร r76 · branch `feat/<TASK>-<s
   PR ปิดรอบแก้ถ้อยคำกฎ 210a1 ทาง ① (take 200 + `created_at DESC` + warn — ทางที่ CORE-N29 ใช้), Non-functional (log ใหม่ตัวเดียว), AC-643 (7) → เคส (2)(3)(4)(6), กฎ 212c (hint `inactive` ไม่ขึ้นกับสวิตช์)
   · ยอมรับ: race เปิดธง ∥ แก้ code เป็น affiliate (ผลกระทบต่ำ — route สาธารณะกรองซ้ำ 210c; review #1102) · Medusa คิด % หลังหัก fixed (10% + ฿50 = ฿104 — พฤติกรรม Medusa)
 
-## follow-up r76b (develop — owner 2026-12-26: รายการโค้ดไม่แสดงในหน้าตลอด → dialog + หัวการ์ดแฟลช "เหลือ N ชิ้น" ค้างจาก cache; ปิด 2026-12-26 ครบ 5 task — CORE-N39 ☐ ยังไม่เริ่ม)
+## follow-up r76b (develop — owner 2026-12-26: รายการโค้ดไม่แสดงในหน้าตลอด → dialog + หัวการ์ดแฟลช "เหลือ N ชิ้น" ค้างจาก cache; ปิด 2026-12-26 ครบ 5 task — CORE-N39 ☑ ใน r77)
 
 ที่มา: ตรวจบน develop `2bf9fcd0` · spec 01 หัวข้อ "Follow-up r76b" กฎ 217–219 + spec 03 หัวข้อ "Follow-up r76b — FS-N6" กฎ 58 · AC-655–664 · ไม่มี ADR ใหม่ ·
 Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตัว = PR เอกสาร r76b · evidence `docs/evidence/r76/<TASK>/`
@@ -576,7 +582,7 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
 | FS-N6 | 03 | "เหลือ N ชิ้น" บนหัวการ์ดหน้าแรก + หน้า "ดูทั้งหมด" จาก response สดเดิมของชิ้นสินค้า (กฎ 58) | AC-662–664 | — | 110+340 | ✓ ก่อน/หลัง | ☑ #1117 (train #1118) |
 | CORE-N37 | 01 | hotfix: e2e AC-267 (D1) flaky ที่ 375 — วัดหลัง transition ของปุ่มใช้โค้ดจบ (develop แดงหลัง #1118) | AC-267 | — | 5 | — | ☑ #1122 |
 | CORE-N38 | 01 | bug (D-1 qa #1120/#1124): โค้ด `draft`/`inactive`/campaign ไม่อยู่ในช่วง ทำให้แฟลชหลุด → นับเฉพาะโค้ดที่ active (กฎ 220, ภาคผนวก ADR-009 2026-12-26) | AC-665 | — | 15+210 | — | ☑ #1126 |
-| CORE-N39 | 01 | (ทาง ข) โค้ด active ที่ไม่ผ่าน rule/limit/งบ ไม่ทำให้แฟลชหลุด — dry run `computeActions` ใน hook (กฎ 221 แทน 220d) | AC-666–667 | CORE-N38 | 30+230 | — | ☑ |
+| CORE-N39 | 01 | (ทาง ข) โค้ด active ที่ไม่ผ่าน rule/limit/งบ ไม่ทำให้แฟลชหลุด — dry run `computeActions` ใน hook (กฎ 221 แทน 220d) | AC-666–667 | CORE-N38 | 30+230 | — | ☑ #1128 (stack #1138 — r77) |
 
 - **ลำดับ**: CORE-N33 → CORE-N35 → CORE-N36 → CORE-N34 (stack — แตะ `discount-code/index.tsx` ทุกตัว) · FS-N6 ขนานได้ · release: CORE-N32–N36 ออกพร้อมกัน
 - CORE-N35 แก้ e2e/unit เดิมราว 20 ไฟล์ผ่าน helper ใหม่ `e2e/support/discount.ts` (รายการใน AC-658) — รัน e2e ทุก spec ที่อ้าง `/cart`, `/checkout`, `discount-*` ก่อน push
@@ -586,17 +592,77 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
   · Q-CORE-N38 "ก แล้วค่อย ข" — CORE-N38 นับเฉพาะโค้ดที่ active (ทาง ก) แล้ว CORE-N39 dry run (ทาง ข) ภายหลัง
 - **ผลจริง**: เอกสาร #1113 → train #1118 (CORE-N35 #1115, FS-N6 #1117) → hotfix CORE-N37 #1122 (develop แดงหลัง #1118) → train #1123 (CORE-N36 #1120 + GB-N24/GB-N26) → CORE-N34 #1124 → CORE-N38 #1126 ·
   ปิด 2026-12-26 ที่ develop `36cf4536` · AC-653 ✕ (แทนด้วย AC-661) · PR ปิดรอบแก้ถ้อยคำกฎ 217a (`sfui-19` ต้องคาด `data-slot="dialog-trigger"`) · ลำดับ ฟอร์ม → conflict → รายการ (217c) ตรงโค้ดหลัง CORE-N36 แล้ว
-- **backlog หลัง r76** (ตั้งเป็นแถว ☐ ในตาราง "Follow-up หลัง r76" ของ spec 01/03/04/09 — owner สั่งเมื่อพร้อม):
+- **backlog หลัง r76** (ทำครบใน r77 — เลข PR ในหัวข้อ "follow-up หลัง r76 (r77)"; ตาราง "Follow-up หลัง r76" ของ spec 01/03/04/09):
   - (spec 01) CORE-N40 `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel ☑ (ยอมรับพฤติกรรม Medusa + runbook, AC-669) · ☑ CORE-N41 โค้ด rule region/country/sales channel/currency แสดงทุกคน · ☑ CORE-N42 test `expireSession` ลบ cookie โค้ดค้าง ·
-    ☑ CORE-N43 test gap backend r76 · ☑ CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · ☑ CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39) ☑ (กฎ 222)
+    ☑ CORE-N43 test gap backend r76 · ☑ CORE-N44 hint `expired` ไม่ดู `starts_at` · ✕ CORE-N45 e2e `core-n32` รอ cache นาน · ☑ CORE-N46 focus หลังยืนยันแฟลชใน dialog · ☑ CORE-N48 hygiene หลัง r77 (CORE-N45 ✕) · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39) ☑ (กฎ 222)
   - (spec 03) ☑ FS-N7 flaky `fs-33-pdp-regular-price:152` · ☑ FS-N8 PDP `flash-remaining` ใช้ helper เดียว · (qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 — ไม่ใช่บั๊ก ไม่ตั้ง task)
   - (spec 04) ☑ GB-N27 `/g/` ไม่รู้ status แคมเปญ (ended ก่อน `ends_at` → ลิงก์ 404 + ฟอร์ม join ยังขึ้น) · ☑ GB-N28 ซ่อน `group-share-link` เมื่อเข้าร่วมไม่ได้ · ☑ GB-N29 ข้อความ 409 ซ้ำสองที่ ·
     ☑ GB-N30 carousel `prefers-reduced-motion` + iOS Safari · ☑ GB-N31 e2e `gb-n25` ที่ 768 · ☑ GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · ☑ GB-N33 `CreateTeamButton` login กลับหน้าแรก ·
-    ☑ GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · ☑ GB-N35 test/hygiene backend r75 · ☑ GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · ☑ GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ)
-  - (spec 09) ☑ SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · ☑ SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · ☑ SFUI-N20 `line-link` AlertDialog focus
+    ☑ GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · ☑ GB-N35 test/hygiene backend r75 · ☑ GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · ☑ GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ) · ☑ GB-N39 `/g/` แคมเปญไม่ live แสดงแค่สิ้นสุดแล้ว · ☑ GB-N40 hygiene กลุ่มหลัง r77
+  - (spec 09) ☑ SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · ☑ SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · ☑ SFUI-N20 `line-link` AlertDialog focus · ☑ SFUI-N21 hygiene หน้าร้านหลัง r77
   - รอ owner ตัดสินถ้อยคำ (ไม่ตั้ง task): หัวข้อ "โค้ดส่วนลดที่ใช้:" เป็น h2 ใต้ h2 "สรุปคำสั่งซื้อ" (ควร h3?) · sr-only description ของ `discount-dialog` พูดถึงรายการแม้ไม่มีโค้ด ·
     หัว "โค้ดส่วนลด" ซ้ำกับ label ช่อง · "มี N โค้ดให้เลือก" นับรวมโค้ดที่ใช้แล้ว (ตามกฎ 217b/d) — qa #1103, #1115 ·
     hint `inactive` "แสดงเมื่อเปิดใช้งาน" แสดงแม้สวิตช์ storefront_public ปิด — ควรเพิ่มเงื่อนไขสวิตช์ไหม (review #1107 nit 1; กฎ 212c ตอนนี้เขียนตามโค้ด)
+
+## follow-up หลัง r76 (r77) (develop — owner 2026-12-26 "ไล่ทำ follow-up ให้หมดเลย ไล่ตามความสำคัญ"; ปิด 2026-12-26 ครบ 28 task + CORE-N45 ✕)
+
+ที่มา: ตาราง "Follow-up หลัง r76" ของ spec 01/03/04/09 (ตั้งใน #1127) + hygiene ที่สะสมระหว่างรอบ (CORE-N48, GB-N40, SFUI-N21) · กฎ spec 01 221–227, spec 03 59–60, spec 04 81–93, spec 09 132–135 ·
+AC-666–734 ☑ ทั้งหมด ยกเว้นเลขที่จองแล้วไม่ใช้ AC-670–671, AC-704–705 · ADR-009 ภาคผนวก CORE-N39, ADR-056 ภาคผนวก CORE-N41 · evidence `docs/evidence/r76/`, `docs/evidence/r77/`, `docs/evidence/group-buying/GB-N35|GB-N36-tests.txt`
+
+| Task | spec | งาน (สั้น) | AC | สถานะ |
+|---|---|---|---|---|
+| CORE-N39 | 01 | โค้ด active ที่ไม่ผ่าน rule/currency/limit/งบ ไม่ทำให้แฟลชหลุด — dry run `computeActions` (กฎ 221) | AC-666–667 | ☑ #1128 (stack #1138) |
+| CORE-N47 | 01 | เช็กลิสต์ bump ข้อ 21 + `now` แยกกันของ context exclusivity (กฎ 222) | AC-668 | ☑ #1129 (stack #1138) |
+| CORE-N40 | 01 | `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel = พฤติกรรม Medusa → runbook ซ่อนด้วย draft | AC-669 | ☑ #1138 |
+| CORE-N44 | 01 | hint "ยังไม่เริ่ม" ของ widget รายการโค้ดของร้าน (กฎ 224) | AC-680 | ☑ #1130 (train #1146 → #1152) |
+| CORE-N43 | 01 | test gap backend r76 — link กลุ่มซื้อ, `pagination.order`, render widget จริง | AC-681–683 | ☑ #1131 (train #1146 → #1152) |
+| CORE-N41 | 01 | โค้ดที่ผูก region/ประเทศ/ช่องทางการขาย/สกุลเงินไม่เป็นโค้ดสาธารณะ (กฎ 223) | AC-684–686 | ☑ #1141 (train #1146 → #1152) |
+| CORE-N46 | 01 | ล็อกปลายทาง focus หลังยืนยันโค้ดแทนราคาแฟลช = `add-discount-button` (กฎ 225) | AC-689–690 | ☑ #1139 (train #1145 → #1152) |
+| CORE-N42 | 01 | unit `expireSession` ลบ cookie โค้ดที่รอใช้จริง (กฎ 226) | AC-718 | ☑ #1156 (train #1159) |
+| CORE-N48 | 01 | hygiene backend/admin/เอกสาร: สกุลเงิน `===`, allow-list rule, guard `rules/batch`, unit widget, runbook ค้นหา, `fillDatePicker` th (กฎ 227) | AC-719–724 | ☑ #1158 (train #1159) |
+| CORE-N45 | 01 | e2e `core-n32` รอ cache นาน | — | ✕ ใน #1158 (session หลักตัดสิน (ง) — เวลารอจริง ≤ ~65 วิ) |
+| FS-N8 | 03 | PDP "เหลือ N ชิ้น" ใช้ `flashRemainingText` + ตัวนับนิ่งหลัง poll (กฎ 59) | AC-712–713 | ☑ #1153 (train #1159) |
+| FS-N7 | 03 | PDP ใส่ `?v_id=` ด้วย History API — root cause flaky fs-33 375px (กฎ 60) | AC-714–715 | ☑ #1154 (train #1159) |
+| GB-N27 | 04 | `/g/` รู้ว่าแคมเปญจบจาก `campaign.live` (กฎ 81) | AC-672–674 | ☑ #1132 (train #1142 → #1152) |
+| GB-N28 | 04 | ซ่อนลิงก์แชร์เมื่อกลุ่มเข้าร่วมไม่ได้ (กฎ 82) | AC-675–676 | ☑ #1133 (train #1142 → #1152) |
+| GB-N29 | 04 | ข้อความเข้าร่วมไม่ได้ไม่ซ้ำกับ error ของ join (กฎ 83) | AC-677–678 | ☑ #1134 (train #1142 → #1152) |
+| GB-N34 | 04 | หน้ารายการกลุ่มไม่อ่าน membership ตอนไม่ login (กฎ 84) | AC-679 | ☑ #1135 (train #1142 → #1152) |
+| GB-N33 | 04 | สร้างทีมโดยไม่ login แล้วกลับหน้าที่กด (กฎ 85) | AC-691–692 | ☑ #1140 (train #1145 → #1152) |
+| GB-N39 | 04 | `/g/` แคมเปญไม่ live แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า (กฎ 89) | AC-693–694 | ☑ #1144 (train #1152) |
+| GB-N30 | 04 | carousel หน้าแรกเคารพ `prefers-reduced-motion` (กฎ 86; iOS Safari จริง = งาน owner) | AC-698–699 | ☑ #1147 (train #1157) |
+| GB-N31 | 04 | e2e แถวปัดหน้าแรกที่ 768 (กฎ 87) | AC-700 | ☑ #1148 (train #1157) |
+| GB-N32 | 04 | แถบความคืบหน้าใช้ `Progress` ของ shadcn (กฎ 88) | AC-701–703 | ☑ #1149 (train #1157) |
+| GB-N35 | 04 | test gap backend r75 + สถานะ membership แหล่งเดียว (กฎ 90) | AC-706–708 | ☑ #1150 (train #1157) |
+| GB-N36 | 04 | ฟอร์มสร้างแคมเปญล้าง error ทั้งชุด + ถ้อยคำ "เกิน" (กฎ 91) | AC-709–711 | ☑ #1151 (train #1157) |
+| GB-N37 | 04 | hygiene storefront r74/r75 (กฎ 92) | AC-716–717 | ☑ #1155 (train #1159) |
+| GB-N40 | 04 | hygiene กลุ่มหลัง r77 — `/g/` ที่จบไม่อ่านลูกค้า, Progress reduced-motion, test ที่จับบั๊กจริง (กฎ 93) | AC-725–729 | ☑ #1160 (train #1162) |
+| SFUI-N19 | 09 | footer ตัดบรรทัดชื่อ collection ยาว (กฎ 132) | AC-687 | ☑ #1136 (train #1145 → #1152) |
+| SFUI-N20 | 09 | focus เข้า AlertDialog ยกเลิกเชื่อม LINE + คืนปุ่มเปิด (กฎ 133) | AC-688 | ☑ #1137 (train #1145 → #1152) |
+| SFUI-N18 | 09 | ปุ่ม `isLoading` ไม่กว้างขึ้นแบบ animate (wrapper — กฎ 134) | AC-695–697 | ☑ #1143 (train #1152) |
+| SFUI-N21 | 09 | hygiene หน้าร้านหลัง r77 — focus หลังยกเลิกเชื่อม LINE, ปุ่มใช้ wrapper, root cause flaky pay-27 (j), e2e gallery ตาม variant (กฎ 135) | AC-730–734 | ☑ #1161 (train #1162) |
+
+- **ผลจริง**: stack CORE-N39 #1128 → CORE-N47 #1129 → CORE-N40 #1138 (merge #1138 = ทั้งชุด, `878cc136`) →
+  train รวม #1152 (`b1125fb3`) = train หน้ากลุ่ม #1142 (GB-N27/N28/N29/N34) + train หน้าร้าน #1145 (SFUI-N19, SFUI-N20, CORE-N46, GB-N33) + train แอดมิน #1146 (CORE-N44, CORE-N43, CORE-N41) + GB-N39 #1144 + SFUI-N18 #1143 →
+  train #1157 (`60e9f26a` — GB-N30 #1147 → GB-N31 #1148, GB-N32 #1149, GB-N35 #1150, GB-N36 #1151) →
+  train #1159 (`6f7547be` — stack FS-N8 #1153 → FS-N7 #1154 → GB-N37 #1155 → CORE-N42 #1156 + CORE-N48 #1158; CI รอบแรกล้ม `gb-n27:86` เพราะ `toHaveURL` ลงท้าย `$` หลัง FS-N7 ใส่ `?v_id` → แก้ใน train) →
+  train #1162 (`eaf7201d` — GB-N40 #1160 → SFUI-N21 #1161) · ปิด 2026-12-26 · flaky ระหว่างรอบ: `pay-27-promptpay-amount-changed.spec.ts:400` (j) ใน CI #1152 → root cause Stripe 429 `lock_timeout` แก้ใน SFUI-N21 (กฎ 135g)
+- **คำตัดสิน owner รอบนี้**: Q-CORE-N38 "ก แล้วค่อย ข" (CORE-N38 นับโค้ด active → CORE-N39 dry run) · Q-CORE-N40 ยอมรับพฤติกรรม Medusa + runbook (ไม่มีกฎ/ADR ใหม่) ·
+  Q-CORE-N41 ข ไม่ให้โค้ดที่ผูก context ของตะกร้าเป็นโค้ดสาธารณะ (พิมพ์เอง/ลิงก์ `/promo/<code>` ยังใช้ได้) · Q-GB-N39 `/g/` แคมเปญไม่ live แสดงแค่สินค้า + "สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า (sold_out ที่ยัง live คงเดิม)
+  · **session หลักตัดสิน**: CORE-N39 dry run **ทุกครั้งที่มีโค้ด manual active** ไม่ดูว่ามีแฟลชหรือไม่ (กฎ 221b — ADR-009 เรื่องที่ 2 ข้อ 2) · CORE-N45 ✕ (ง) ยอมรับเวลารอ cache ≤ ~65 วิ ·
+  ถ้อยคำ `context_specific` อธิบายตัว allow-list (review #1158)
+- **release note** (สะสมเข้า release ถัดไป):
+  - (a) CORE-N41/CORE-N48: โค้ดที่เปิด "แสดงในรายการโค้ดของร้าน" (`metadata.storefront_public`) อยู่แล้วและมี rule นอก allow-list (เงื่อนไขอื่นนอกจากสินค้า/ยอดสั่งซื้อ/วิธีจัดส่ง เช่น
+    region, ประเทศ, ที่อยู่, sales channel) หรือสกุลเงินที่ไม่ตรงกับ region (รวมสกุลเงินตัวพิมพ์ใหญ่ เช่น `"THB"`) จะ**หายจากรายการโค้ดสาธารณะ**, สวิตช์ใน admin ขึ้น hint `context_specific`
+    และแก้ผ่าน `POST /admin/promotions/:id` (รวม `rules/batch` ที่เพิ่ม rule แบบนั้น) ไม่ได้ (400) จนกว่าจะปิดธง — ลูกค้ายังพิมพ์โค้ดเองหรือใช้ลิงก์ `/promo/<code>` ได้ตามเดิม
+  - (b) CORE-N40: ซ่อนสินค้าจากหน้าร้านด้วย status **Draft** ไม่ใช่ถอดออกจาก sales channel (ร้านมี sales channel เดียว — Medusa ไม่กรองรายการ) — runbook `docs/ops/production.md` หัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)"
+  - (c) GB-N39: หน้า `/g/<token>` ของแคมเปญที่ไม่ live (admin ปิดหรือหมดเวลา) แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า (ไม่มีนับถอยหลัง/ความคืบหน้า/ฟอร์มเข้าร่วม/ลิงก์แชร์)
+- ไม่มี migration/migration script ใหม่ · dependency ใหม่: ไม่มี (GB-N32 เพิ่ม `src/components/ui/progress.tsx` ผ่าน shadcn CLI ใช้ `radix-ui` เดิม)
+- **backlog หลัง r77** (ตั้งเป็นแถว ☐ ในหัวข้อ "Follow-up หลัง r77" ของ spec — owner สั่งเมื่อพร้อม):
+  - (spec 03) FS-N9 ลบ `useCardFlashReady()` ที่ไม่มีผู้ใช้แล้ว (review #1160/#1161)
+  - (spec 04) GB-N41 ป้าย "ซื้อกลุ่มแบบทีม/กลุ่มเปิด" บน `/g/` ไม่มี testid → ใส่ testid + test ว่าหน้าสิ้นสุดไม่มีป้าย (review #1144)
+  - (spec 09) SFUI-N22 ทดสอบ `line-link-success` (`role="alert"` + focus) กับ VoiceOver/NVDA จริง — อาจอ่านซ้ำ (review #1161)
+  - (spec 02) EV-N4 e2e เปลี่ยน option แล้ว partner block ของ e-voucher เปลี่ยนตาม (review #1154)
+  - งาน owner (ไม่ใช่ task builder): smoke test ปัด carousel หน้าแรกบน iOS Safari จริง (spec 04 กฎ 86d) — หัวข้อ "รอบ 60–62 — งาน owner"
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

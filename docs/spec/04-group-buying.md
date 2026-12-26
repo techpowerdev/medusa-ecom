@@ -1946,24 +1946,25 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 - planner ตัดสินแทน (แจ้ง owner): `sold_out` เป็น boolean ไม่ส่งยอด (กฎ 73) · "ร้านปิดก่อน" ใช้ field `failed_at` (กฎ 74) · การ์ดคงนับถอยหลังของแคมเปญ ส่วนนับถอยหลังของแต่ละกลุ่มอยู่หน้ารายการ ·
   error `GB_MAX_TOTAL_ORDERS_REACHED` คงข้อความเดิม "แคมเปญนี้ครบจำนวนออเดอร์แล้ว" · แก้คอนฟิกไม่มีฟอร์ม admin (API 400 อย่างเดียว)
 
-## Follow-up หลัง r76 — spec 04 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ review/qa r74/r75 ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม · ไม่ใช้เลข GB-N38 (ชนกับ code ทดสอบ `GB-N38` ใน `core-n38-inactive-code-keeps-flash.spec.ts`)
+## Follow-up หลัง r76 — spec 04 (r77 — ปิดแล้ว 2026-12-26)
+ที่มา: notes ของ review/qa r74/r75 ตอนปิดรอบ 2026-12-26 (develop `36cf4536`) · Status: done (☑ GB-N27..N37, N39, N40 #1132–#1160 ผ่าน train #1142 → #1152, #1145 → #1152, #1157, #1159, #1162 — ปิด r77 2026-12-26) ·
+กฎ 81–93 · AC-672–679, 691–694, 698–703, 706–711, 716–717, 725–729 (☑ ทั้งหมด) · AC-704–705 จองไว้ให้ GB-N39 แต่ไม่ได้ใช้ (ไม่มี AC เลขนี้) · ไม่ใช้เลข GB-N38 (ชนกับ code ทดสอบ `GB-N38` ใน `core-n38-inactive-code-keeps-flash.spec.ts`)
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ (กฎ 81, AC-672–674) |
-| GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☑ (กฎ 82, AC-675–676) |
-| GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☑ (กฎ 83, AC-677–678) |
-| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☑ (กฎ 86, AC-698–699; iOS Safari จริงรอ owner) |
-| GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☑ (กฎ 87, AC-700) |
-| GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☑ (กฎ 88, AC-701–703) |
-| GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม (กฎ 85, AC-691–692) | builder #1116 | — | ☑ |
-| GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☑ (กฎ 84, AC-679) |
-| GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☑ (กฎ 90, AC-706–708) |
-| GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☑ (กฎ 91, AC-709–711) |
-| GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` (กฎ 92, AC-716–717) | review #1100, #1105, #1089, #1116 | — | ☑ |
-| GB-N39 | หน้า `/g/` ของแคมเปญที่ไม่ live (admin ปิด/หมดเวลา) ยังแสดงนับถอยหลัง/ความคืบหน้าของกลุ่ม → แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า; sold_out ที่ยัง live คงเดิม (owner Q-GB-N39 2026-12-26 · ข้ามเลข GB-N38 — ดูหมายเหตุด้านบน) | review #1132–#1134 | GB-N27, GB-N28, GB-N29 | ☑ (กฎ 89, AC-693–694) |
-| GB-N40 | hygiene กลุ่มหลัง r77: e2e `gb-n27` ยอม `?v_id=` ท้าย URL หน้าสินค้า, JSDoc `GROUP_CAMPAIGN_ENDED_LABEL`, หมายเหตุกฎ 81(b)/82(b) → 89, `/g/` หน้าสิ้นสุดไม่อ่านลูกค้า/membership, Progress เคารพ `prefers-reduced-motion`, unit GB-N34 reset ตัวนับ, unit AC-677 render หน้าจริง, unit `membership-status` ตรวจ import ด้วย AST, `LiveCardGroup` ใช้ `useCardFlashState` | review/qa #1144, #1135, #1132–#1134, #1149, #1150, #1155 | GB-N39 | ☑ (กฎ 93, AC-725–729) |
+| GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ #1132 (train #1142 → #1152) (กฎ 81, AC-672–674) |
+| GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☑ #1133 (train #1142 → #1152) (กฎ 82, AC-675–676) |
+| GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☑ #1134 (train #1142 → #1152) (กฎ 83, AC-677–678) |
+| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☑ #1147 (train #1157) (กฎ 86, AC-698–699; iOS Safari จริงรอ owner) |
+| GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☑ #1148 (train #1157) (กฎ 87, AC-700) |
+| GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☑ #1149 (train #1157) (กฎ 88, AC-701–703) |
+| GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม (กฎ 85, AC-691–692) | builder #1116 | — | ☑ #1140 (train #1145 → #1152) |
+| GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☑ #1135 (train #1142 → #1152) (กฎ 84, AC-679) |
+| GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☑ #1150 (train #1157) (กฎ 90, AC-706–708) |
+| GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☑ #1151 (train #1157) (กฎ 91, AC-709–711) |
+| GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` (กฎ 92, AC-716–717) | review #1100, #1105, #1089, #1116 | — | ☑ #1155 (train #1159) |
+| GB-N39 | หน้า `/g/` ของแคมเปญที่ไม่ live (admin ปิด/หมดเวลา) ยังแสดงนับถอยหลัง/ความคืบหน้าของกลุ่ม → แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า; sold_out ที่ยัง live คงเดิม (owner Q-GB-N39 2026-12-26 · ข้ามเลข GB-N38 — ดูหมายเหตุด้านบน) | review #1132–#1134 | GB-N27, GB-N28, GB-N29 | ☑ #1144 (train #1152) (กฎ 89, AC-693–694) |
+| GB-N40 | hygiene กลุ่มหลัง r77: e2e `gb-n27` ยอม `?v_id=` ท้าย URL หน้าสินค้า, JSDoc `GROUP_CAMPAIGN_ENDED_LABEL`, หมายเหตุกฎ 81(b)/82(b) → 89, `/g/` หน้าสิ้นสุดไม่อ่านลูกค้า/membership, Progress เคารพ `prefers-reduced-motion`, unit GB-N34 reset ตัวนับ, unit AC-677 render หน้าจริง, unit `membership-status` ตรวจ import ด้วย AST, `LiveCardGroup` ใช้ `useCardFlashState` | review/qa #1144, #1135, #1132–#1134, #1149, #1150, #1155 | GB-N39 | ☑ #1160 (train #1162) (กฎ 93, AC-725–729) |
 
 #### GB-N27 — `/g/` รู้ว่าแคมเปญจบแล้ว (กฎ 81, AC-672–674)
 81. (GB-N27 — **แก้กฎ 80b–c**) `GET /store/group-buy/groups/:token` (GB-11) เพิ่ม `campaign.live: boolean` = `isCampaignLive` ตัวเดียวกับ `campaigns/active` (กฎ 28c: status `active`
@@ -2141,6 +2142,13 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
   → `group-join-error` 1, ไม่มี `group-join-unavailable`, ข้อความกลุ่มเต็มครั้งเดียว — mutation: ให้หน้าแสดง `unavailableNotice` เองเสมอ → test ล้ม (บน `GroupJoin` เดี่ยวไม่ล้ม); ส่วน mount ใหม่ไม่มี error คงเดิม
 - ☑ AC-729 (กฎ 93h–i) unit `membership-status.unit.spec.ts`: 4 ไฟล์ import ผ่าน AST; test ใหม่ของตัวตรวจ — import หลายบรรทัด/quote เดี่ยว/alias ผ่าน; `import type`/`{ type … }`/import จากไฟล์อื่น/ชื่ออื่น/บรรทัด comment ไม่ผ่าน
   (regex เดิมให้ผลผิดกับ quote เดี่ยว + alias และบรรทัด comment) · `LiveCardGroup` ใช้ `useCardFlashState` — unit `gb-n13-live-card-group-price`/`fs-n3-card-flash-ready` ผ่านไม่แก้
+
+## Follow-up หลัง r77 — spec 04 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม · งาน owner: ปัด carousel `home-campaigns` บน iOS Safari จริง (กฎ 86d — GB-N30) อยู่ใน ROADMAP ไม่ใช่ task
+
+| ID | Task | ที่มา | Depends | สถานะ |
+|----|------|------|---------|------|
+| GB-N41 | ป้าย "ซื้อกลุ่มแบบทีม"/"ซื้อกลุ่มแบบกลุ่มเปิด" บนหน้า `/g/` (`group-page/index.tsx` ใน `<header>`) ไม่มี testid → ใส่ testid (เช่น `group-kind`) + unit/e2e ว่าหน้าแคมเปญสิ้นสุด (กฎ 89) ไม่มีป้ายนี้ และหน้าปกติมี | review #1144 | — | ☐ |
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)
