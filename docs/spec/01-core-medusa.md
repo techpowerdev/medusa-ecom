@@ -4781,6 +4781,7 @@ none ใหม่ — ใช้ `promotion.metadata.storefront_public` (ADR-056)
          `customer_specific`: "โค้ดที่จำกัดลูกค้า/กลุ่มลูกค้าแสดงต่อสาธารณะไม่ได้ / Codes limited to customers or customer groups cannot be shown publicly",
          `affiliate`: "โค้ดนี้ตรงกับรหัส affiliate แสดงต่อสาธารณะไม่ได้ / This code matches an affiliate code and cannot be shown publicly" (ทุกเหตุผลมีข้อความ — unit ตรวจครบ key)
      (c) rule ที่เพิ่มภายหลังผ่าน `/admin/promotions/:id/rules/batch` **ไม่ถูก guard นี้** — route อ่านกรองทิ้งเอง (กฎข้อ 210c) และ widget แสดงเหตุผล (กฎข้อ 212c)
+         (**แทนด้วยกฎ 227c** — CORE-N48 เพิ่ม guard ของ `rules/batch`)
      (d) metadata key อื่นคงเดิม (Promotion module merge metadata — builder ยืนยันด้วย integration ว่า key อื่นไม่หาย)
 212. (CORE-N31 — Q-R76-5) widget admin `src/admin/widgets/promotion-storefront-public.tsx` zone `promotion.details.side` (`id` string literal `promotion-storefront-public`):
      (a) `Container` + `Heading` "Storefront code list" + `Switch` ของ `@medusajs/ui` testid `promotion-storefront-public-switch` สถานะ = `data.metadata?.storefront_public === true`;
@@ -5155,7 +5156,8 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 | CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) (กฎ 226, AC-718) | review #1124 | — | ☑ |
 | CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☑ |
 | CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ |
-| CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
+| CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ✕ (ปิดโดยไม่แก้ — session หลักตัดสิน (ง) ยอมรับ 2026-12-26: เวลารอจริง ≤ ~65 วิ ตาม cache 60 วิ ของ ADR-017; ทางอื่นต้องเพิ่ม route revalidate + secret/env ใน `ci.yml` ไม่คุ้ม — หมายเหตุ CORE-N48, AC-719–721 เดิมที่จองไว้ย้ายให้ CORE-N48) |
+| CORE-N48 | hygiene หลัง r77 — backend/admin/เอกสาร: สกุลเงินเทียบแบบ `===` ตาม Medusa + allow-list rule ที่ไม่ผูก context + guard `rules/batch` (review #1141), unit widget CORE-N31 `staleTime`/`useSingleFlight` (review #1131), runbook ซ่อนสินค้า เหตุผลผลค้นหา + ขั้นตรวจ (review #1138), `fillDatePicker` รองรับ `lng=th` (qa #1151), ปิด CORE-N45 (กฎ 227, AC-719–724) | review #1131, #1138, #1141; qa #1151 | — | ☑ |
 | CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus (กฎ 225, AC-689–690) | review #1106 | — | ☑ |
 | CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☑ (กฎ 222, AC-668) |
 
@@ -5243,16 +5245,16 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 ### CORE-N41: โค้ดที่ผูกกับ context ของตะกร้าไม่เป็นโค้ดสาธารณะ (กฎ 223, AC-684–686; Q-CORE-N41 = ข owner 2026-12-26, ADR-056 ภาคผนวก)
 223. (CORE-N41: **ภาคผนวกของกฎ 209, 210a, 211b, 212c**) owner สั่งว่า "ไม่ให้โค้ดแบบนี้เป็นโค้ดสาธารณะ" ส่วนการพิมพ์โค้ดเองและลิงก์ `/promo/<code>` ใช้ได้เหมือนเดิม:
      (a) helper กฎ 209 เพิ่ม (e2) ต่อจาก (e) `customer_specific` เป็นเหตุผล `context_specific` เมื่อ rule ระดับ promotion มี `attribute` อยู่ใน `CONTEXT_RULE_ATTRIBUTES`
-         = `region.id`, `shipping_address.country_code`, `sales_channel_id`, `currency_code` (ชื่อตาม `rule-attributes-map.js` ของ Medusa 2.23.1);
-     (b) หรือ `application_method.currency_code` มีค่าแต่ไม่ตรงกับ `currency_code` ของ region ใดในร้าน (ไม่สนตัวพิมพ์) ใช้กับ**ทุกชนิด**ส่วนลด เพราะ `computeActions` เทียบ currency ทุกชนิดเมื่อมีค่า
+         = `region.id`, `shipping_address.country_code`, `sales_channel_id`, `currency_code` (ชื่อตาม `rule-attributes-map.js` ของ Medusa 2.23.1) (**แทนด้วย allow-list ของกฎ 227a** — CORE-N48);
+     (b) หรือ `application_method.currency_code` มีค่าแต่ไม่ตรงกับ `currency_code` ของ region ใดในร้าน (~~ไม่สนตัวพิมพ์~~ เทียบตรงตัวตามกฎ 227b — CORE-N48) ใช้กับ**ทุกชนิด**ส่วนลด เพราะ `computeActions` เทียบ currency ทุกชนิดเมื่อมีค่า
          helper มีพารามิเตอร์ที่ 3 คือ `regionCurrencies: string[] | null` โดย `null` หมายถึงยังไม่รู้และข้ามข้อ (b);
      (c) route กฎ 210 รอบแรกเรียก helper ด้วย `null` แล้ว query affiliate กับ region (`entity: "region"`, field `currency_code`) **ขนานกัน** โดย query region เฉพาะเมื่อ code ที่เหลือมี `currency_code`
          เพดานจึงเป็น ≤ 3 query.graph ต่อ request (แก้ "≤ 2" ของกฎ 210a และ Non-functional r76) ส่วน guard กฎ 211 ใช้ค่าผล `application_method.currency_code` (body ก่อน ค่าเดิมรอง)
          และ query region เฉพาะเมื่อมีค่า (≤ 3 query เพิ่มต่อ request) แล้วตอบ 400 `NOT_ALLOWED` ข้อความ `STOREFRONT_PUBLIC_MESSAGES.context_specific`
-         "โค้ดที่จำกัดภูมิภาค/ประเทศ/ช่องทางการขาย/สกุลเงิน แสดงต่อสาธารณะไม่ได้ / Codes limited to a region, country, sales channel or currency cannot be shown publicly";
+         (ถ้อยคำแก้โดยกฎ 227a — CORE-N48) "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly";
      (d) widget กฎ 212c: ถ้า `data.rules` มี attribute ใน (a) จะได้ hint `context_specific` ที่ปิดการเปิดสวิตช์ (ลำดับต่อจาก `group_buy` และอยู่ก่อน `fixed_shipping`; fields เริ่มต้นของ
          `GET /admin/promotions/:id` มี `rules.attribute` อยู่แล้ว จึงไม่มี request เพิ่ม) ข้อความ i18n `storefrontPublic.hint.context_specific`
-         `en` "Codes limited to a region, country, sales channel or currency cannot be shown in the code list." · `th` "โค้ดที่จำกัดภูมิภาค ประเทศ ช่องทางการขาย หรือสกุลเงิน แสดงในรายการโค้ดไม่ได้";
+         (ถ้อยคำแก้โดยกฎ 227a — CORE-N48) `en` "Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown in the code list." · `th` "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงในรายการโค้ดไม่ได้";
          ส่วนข้อ (b) ต้องรู้ region จึงตรวจที่ backend แล้วแสดงเป็น toast (แบบ `customer_specific`) — admin เก็บสำเนา `CONTEXT_RULE_ATTRIBUTES` ไว้ และ unit ตรวจว่าตรงกับของ backend
 - ☑ AC-684 (CORE-N41, กฎ 223) unit:
   - `src/lib/__tests__/public-promotion.unit.spec.ts`: rule 4 attribute ได้ `context_specific`; fixed USD ในร้าน THB ได้ `context_specific`; `THB` ตัวใหญ่ได้ `null`; region ว่างได้ `context_specific`; `null` ข้ามการเทียบ; percentage USD ได้ `context_specific`; ลำดับ customer → context → affiliate
@@ -5271,3 +5273,58 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 
 - ☑ AC-718 (CORE-N42, กฎ 226) unit ใหม่ `apps/storefront/src/core-n42-expire-session-promo.test.ts`: cookie request มี `_medusa_jwt` + `_pending_promo` → `expireSession()` → `_pending_promo` ถูกตั้ง
   `maxAge ≤ 0` + `path "/"`, `getPendingPromoCookie()` = `undefined` และ JWT ถูกลบ; ผ่านบน develop (พฤติกรรมถูกอยู่แล้ว) และ**ล้มเมื่อลบบรรทัด `removePendingPromoCookie()` ออกจาก `expireSession`** (ตรวจแล้ว)
+
+### CORE-N48 — hygiene หลัง r77: backend/admin/เอกสาร (กฎ 227, AC-719–724)
+227. (CORE-N48 — nit ของ review #1131, #1138, #1141 และ qa #1151; **แก้กฎ 223a–b และแทนกฎ 211c**)
+     (a) **allow-list แทนรายชื่อ 4 attribute** (แทนกฎ 223a): rule ระดับ promotion ที่ไม่ผูก context = ของในตะกร้าที่ผู้ซื้อทำให้ผ่านเองได้ —
+         prefix `items.`, `shipping_methods.` และยอด `item_total`, `item_subtotal`, `original_item_total`, `original_item_subtotal`, `shipping_subtotal`, `subtotal`, `total`
+         (field ของ `cartFieldsForRefreshSteps` ใน `@medusajs/core-flows` 2.23.1 ที่ส่งเป็น context ของ `computeActions`) ผ่าน helper `isContextRuleAttribute`
+         (`src/lib/public-promotion.ts`); attribute อื่นทั้งหมด (`region.id`, `region_id`, `shipping_address.*`, `sales_channel_id`, `currency_code`, `email`, `locale`, `metadata.*`,
+         ชื่อที่ไม่รู้จัก, ไม่มีค่า) = `context_specific` · `customer.*` ยังตรวจก่อนเป็น `customer_specific` (กฎ 209e) · **เหตุผลที่เลือก allow-list**: route ของ Medusa
+         รับ `attribute` อิสระ (`AdminCreatePromotionRule.attribute` = `z.string()`; `validateRuleAttribute` ใช้แค่ route ตัวเลือกของ dashboard) — ปฏิเสธเมื่อไม่รู้ปลอดภัยกว่า
+         (ผลเสียสุดคือโค้ดไม่ขึ้นรายการ แต่ยังพิมพ์เอง/ลิงก์ `/promo/<code>` ได้ตามกฎ 223) ไม่ต้องไล่รายชื่อทุก bump · widget กฎ 223d ใช้สำเนา allow-list
+         (`CART_CONTENT_RULE_PREFIXES`/`CART_CONTENT_RULE_ATTRIBUTES` ใน `src/admin/lib/promotion-storefront-public.ts`) แล้ว hint `context_specific` ทุก rule นอก allow-list ที่ไม่ใช่ `customer.*`
+         **ถ้อยคำอธิบายตัว allow-list** (review #1158 — session หลักตัดสิน): `STOREFRONT_PUBLIC_MESSAGES.context_specific` = "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly"
+         และ i18n `storefrontPublic.hint.context_specific` `th` "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงในรายการโค้ดไม่ได้" · `en` "Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown in the code list."
+         · `customer_id` (ไม่มีจุด) นับเป็น `customer_specific` แบบ `customer.*` (helper `isCustomerRuleAttribute` — nit review #1158)
+     (b) **สกุลเงินเทียบตรงตัว** (แก้กฎ 223b "ไม่สนตัวพิมพ์"): Medusa 2.23.1 `isCurrencyCodeValid` (`promotion-module.js`) เทียบ `applicationContext.currency_code ===
+         applicationMethod.currency_code` — promotion ไม่ normalize ตัวพิมพ์ ส่วน region/cart เก็บตัวเล็ก (`normalizeCurrencyCode`) → helper เทียบ
+         `regionCurrencies.includes(currency)` แบบเดียวกัน: `"THB"` ในร้าน `thb` = `context_specific` (ใส่แล้ว Medusa ไม่ให้ส่วนลด จึงไม่แสดง)
+     (c) **guard `rules/batch`** (แทนกฎ 211c): `guardStorefrontPublicRulesBatch` บน `POST /admin/promotions/:id/rules/batch` (route ของ Medusa — middleware ต่อจาก
+         `validateAndTransformBody` ของ core): ทำงานเมื่อ body มี `create` หรือ `update` และ promotion เดิมมี `metadata.storefront_public === true`;
+         rules ค่าผลหลัง batch = rule เดิม − `delete` (ตาม id), `update` ทับ `attribute` ตาม id, + `create` → มี `customer.*` = 400 `NOT_ALLOWED` ข้อความ `customer_specific`,
+         มี attribute นอก allow-list = 400 ข้อความ `context_specific` (ลำดับกฎ 209 e → e2) และ rule ไม่ถูกเขียน · batch ที่มีแค่ `delete` และโค้ดที่ไม่ได้เปิดธง → `next()` ·
+         query.graph เพิ่ม 0 ครั้ง (`promotionLinks` อ่านร่วมกับ guard GB — fields เพิ่ม `rules.id`) · `target-rules`/`buy-rules` ไม่ตรวจ (ไม่ผูก context — route สาธารณะไม่อ่าน)
+     (d) unit widget CORE-N31 (แทน regex test ที่ CORE-N43 ลบ): query `["storefront-url"]` มี `staleTime: Infinity` และ `queryFn` เรียก `GET /admin/storefront-url`;
+         widget เรียก `useSingleFlight` — `locked` ทำให้ Switch disabled และ `onCheckedChange` สองครั้งใน tick เดียวยิง update ครั้งเดียว
+     (e) runbook `docs/ops/production.md` หัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)": แยกเหตุผลของ**รายการ** (`applySalesChannelCrossModuleFilter`) กับ**ค้นหา**
+         (`POST /store/search` กรอง `status` + `sales_channel_ids` ถูกแล้ว แต่ index ไม่ sync เมื่อถอด channel เพราะ `linkProductsToSalesChannelWorkflow` ไม่ส่ง event —
+         TODO ใน `apps/backend/src/search/product.ts`; เปลี่ยน status ส่ง `product.updated` จึงอัปเดตทันที) + ขั้นตรวจว่าสินค้าหายจากผลค้นหาหลังตั้ง draft (body `queries` แบบ storefront)
+     (f) e2e helper `fillDatePicker`/`expectDatePicker` (`e2e/support/admin.ts`) รับพารามิเตอร์ `lng` (ค่าเริ่ม `en` — ผู้เรียกเดิมไม่เปลี่ยน) และ `datePickerSegments(value, lng)` (pure):
+         `en` = เดือน/วัน/ปี ชั่วโมง 12 ชม./นาที/AM-PM (พิมพ์ต่อกันตามเดิม) · `th` = วัน/เดือน/ปี พ.ศ. (ปฏิทิน buddhist ของ locale `th` ที่ dashboard ส่งให้ react-aria)/ชั่วโมง 24 ชม./นาที —
+         คลิกแล้วพิมพ์ทีละ segment (ปี พ.ศ. รับได้ 5 หลักจึงไม่เลื่อนช่องเองหลัง 4 หลัก) แล้วตรวจค่าที่แสดง
+- **หมายเหตุ CORE-N45** (ปิดโดยไม่แก้ — session หลักตัดสิน (ง) ยอมรับ 2026-12-26): `core-n32-*` รอ cache หมดแล้ว reload — เวลารอจริง ≤ ~65 วิ ตาม cache 60 วิ ของ ADR-017
+  (ไม่ใช่ 150 วิ ซึ่งเป็นเพดาน timeout); ทางที่ลดเวลาได้ต้องเพิ่ม route revalidate ของ storefront + secret/env ใน `ci.yml` ซึ่งไม่คุ้มกับเวลาที่ได้คืน → ไม่มีกฎ/AC (AC-719–721 ที่เคยจองให้ใช้กับ CORE-N48)
+- **release note**: โค้ดที่เปิดธงอยู่แล้วและมี rule นอก allow-list (เช่น `region_id`, `shipping_address.province`) หรือสกุลเงินตัวพิมพ์ใหญ่ จะหายจากรายการโค้ดสาธารณะ
+  และแก้ผ่าน `POST /admin/promotions/:id` ไม่ได้ (400) จนกว่าจะปิดธง (แบบเดียวกับ CORE-N41); ใน admin สวิตช์ของโค้ดที่มี rule นอก allow-list ขึ้น hint `context_specific` ด้วย
+
+- ☑ AC-719 (CORE-N48, กฎ 227a–b) unit `src/lib/__tests__/public-promotion.unit.spec.ts`: allow-list ตรงตามกฎ; rule `region.id`, `region_id`, `region.currency_code`, `shipping_address.country_code`,
+  `shipping_address.province`, `shipping_address.postal_code`, `sales_channel_id`, `currency_code`, `email`, `locale`, `metadata.source`, ชื่อที่ไม่รู้จัก, `""` และ `null` → `context_specific`;
+  `items.product.id`, `items.product.categories.id`, `items.variant_id`, `shipping_methods.shipping_option.shipping_option_type_id`, `item_total`, `subtotal` → `null`;
+  fixed `"THB"` ในร้าน `["thb"]` → `context_specific` (เดิม `null`) และ `"thb"` → `null`; `customer_id` → `customer_specific` · admin lib unit: ข้อความ hint en/th ตรงตัวตามกฎ 227a, hint `context_specific` ของ `region_id`/`shipping_address.province`/`email`,
+  สำเนา allow-list ตรงกับ backend และ hint ตรงกับ `isContextRuleAttribute` (ยกเว้น `customer.*`) — ล้มบน develop `b1125fb3`
+- ☑ AC-720 (CORE-N48, กฎ 227c) unit `storefront-public.unit.spec.ts` (`guardStorefrontPublicRulesBatch`): เปิดธง + create `region.id`/`shipping_address.province` → 400 `context_specific`,
+  create `customer.groups.id`/`customer_id` → 400 `customer_specific`, update rule เป็น `email` → 400 (query แค่ promotion); ข้อความ `context_specific` ตรงตัวตามกฎ 227a; create `items.*` → `next()`; delete ล้วน → `next()` ไม่ query;
+  update rule context เป็น `item_total` / create พร้อม delete rule context → `next()`; ไม่เปิดธง → `next()`; ลงทะเบียนบน `POST /admin/promotions/:id/rules/batch` ·
+  integration `core-n30-storefront-public-guard.spec.ts` (12): โค้ดเปิดธง `rules/batch` create `shipping_address.province`/`region_id` → 400 `context_specific`, `customer.groups.id` → 400
+  `customer_specific` และ rules ยังว่าง; `item_total` → 200 และ rules = `["item_total"]`; โค้ดไม่เปิดธง + `region.id` → 200 (ไม่ลงทะเบียน guard → (12) ล้ม 200 ≠ 400)
+- ☑ AC-721 (CORE-N48, กฎ 227d) unit `src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts`: useQuery 1 ตัว key `["storefront-url"]` `staleTime` `Infinity` และ `queryFn` →
+  `sdk.client.fetch("/admin/storefront-url")`; useSingleFlight ถูกเรียก + `locked` → Switch `disabled`; `onCheckedChange(true)` สองครั้งใน tick เดียว → `update` 1 ครั้ง, จบแล้วกดใหม่ได้ ·
+  เปลี่ยน `staleTime` เป็น 0 / ถอด `runOnce` / ถอด `locked` จาก `disabled` แล้ว test ล้มทั้ง 3
+- ☑ AC-722 (CORE-N48, กฎ 227e) unit `src/__tests__/ops-runbook.unit.spec.ts` describe "CORE-N48": หัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)" อ้าง `linkProductsToSalesChannelWorkflow` และ
+  `src/search/product.ts`, ไม่มีถ้อยคำเดิม "ยังโผล่ในรายการ/ค้นหา", มีขั้น `POST …/store/search` body `"entity":"product"`; TODO ที่อ้างยังอยู่ใน `src/search/product.ts`;
+  unit `backup-runbook`/`line-env-docs`/`prod-guards`/`ci-workflow` ผ่าน
+- ☑ AC-723 (CORE-N48, กฎ 227f) e2e unit `e2e/core-n48-date-picker-segments.unit.spec.ts`: `datePickerSegments` en/th (รวมเที่ยงคืน/เที่ยง, พ.ศ. +543) และลำดับ segment ตรงกับ Intl ของ `th`
+  (buddhist, h23) / `en-US`; e2e `e2e/group-buy-admin-form.spec.ts` describe "CORE-N48: fillDatePicker lng=th" (`ADMIN_UI_OPTIONS_TH`): กรอก starts_at 09:05/ends_at 23:30 (วันสัมพัทธ์)
+  → segment ของ ends_at = วัน/เดือน/ปี พ.ศ./23/30 และ POST มี UTC ของเวลาไทยที่กรอก (ใช้ helper แบบ en ในโหมดไทยแล้วล้ม: คาด "AM" ได้ "05"); spec ที่ใช้ helper ทั้ง 8 ไฟล์ผ่าน
+- ☑ AC-724 (CORE-N48, หมายเหตุ CORE-N45) เอกสาร: แถว CORE-N45 เป็น ✕ พร้อมเหตุผล (ง) และหมายเหตุใต้กฎ 227; ROADMAP แถว CORE-N45/CORE-N48 ตรงกัน

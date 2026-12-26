@@ -208,6 +208,35 @@ medusaIntegrationTestRunner({
       expectRejected(created, "context_specific")
     })
 
+    // CORE-N48 (กฎข้อ 227a, c, AC-720): rules/batch ของโค้ดที่เปิดธงอยู่ผ่าน guard; attribute นอก allow-list (เช่น shipping_address.province) ก็ปฏิเสธ
+    it("(12) rules/batch ของโค้ดที่เปิดธง: create region_id/customer.* → 400 และ rule ไม่ถูกเพิ่ม; item_total → 200; ไม่มีธง → 200", async () => {
+      const id = await createPromotion("BATN48", FLAG_ON)
+      const batch = (promotionId: string, body: Record<string, unknown>) =>
+        settle(api.post(`/admin/promotions/${promotionId}/rules/batch`, body, headers))
+      const rulesOf = async (promotionId: string) =>
+        (await settle(api.get(`/admin/promotions/${promotionId}?fields=rules.attribute`, headers))).data.promotion.rules.map(
+          (r: { attribute: string }) => r.attribute
+        )
+
+      expectRejected(
+        await batch(id, { create: [{ attribute: "shipping_address.province", operator: "eq", values: ["bkk"] }] }),
+        "context_specific"
+      )
+      expectRejected(await batch(id, { create: [{ attribute: "region_id", operator: "in", values: ["reg_x"] }] }), "context_specific")
+      expectRejected(
+        await batch(id, { create: [{ attribute: "customer.groups.id", operator: "in", values: ["cusgroup_x"] }] }),
+        "customer_specific"
+      )
+      expect(await rulesOf(id)).toEqual([])
+
+      const ok = await batch(id, { create: [{ attribute: "item_total", operator: "gte", values: ["500"] }] })
+      expect(ok.status).toEqual(200)
+      expect(await rulesOf(id)).toEqual(["item_total"])
+
+      const off = await createPromotion("OFFN48")
+      expect((await batch(off, { create: [{ attribute: "region.id", operator: "in", values: ["reg_x"] }] })).status).toEqual(200)
+    })
+
     it("(9) โค้ดที่เปิดธงแล้ว แก้ code เป็นค่าที่ตรง affiliate → 400 และ code เดิมไม่เปลี่ยน", async () => {
       await createAffiliate("affn30b")
       const id = await createPromotion("PUB2N30", { metadata: { storefront_public: true } })

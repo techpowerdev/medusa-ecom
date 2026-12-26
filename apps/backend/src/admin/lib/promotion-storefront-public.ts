@@ -7,14 +7,18 @@ import { t } from "../i18n/t"
 export const PROMO_LINK_CODE = /^[A-Za-z0-9_-]{1,64}$/
 
 /**
- * rule ระดับ promotion ที่ผูกกับ context ของตะกร้า (spec 01 กฎข้อ 223a) — สำเนาของ `CONTEXT_RULE_ATTRIBUTES` ใน `src/lib/public-promotion.ts`
- * (เหตุผลเดียวกับ PROMO_LINK_CODE) — unit ตรวจว่าตรงกัน
+ * allow-list ของ rule ที่ไม่ผูก context ของตะกร้า (spec 01 กฎข้อ 227a) — สำเนาของ `CART_CONTENT_RULE_PREFIXES`/`CART_CONTENT_RULE_ATTRIBUTES`
+ * ใน `src/lib/public-promotion.ts` (เหตุผลเดียวกับ PROMO_LINK_CODE) — unit ตรวจว่าตรงกัน
  */
-export const CONTEXT_RULE_ATTRIBUTES = [
-  "region.id",
-  "shipping_address.country_code",
-  "sales_channel_id",
-  "currency_code",
+export const CART_CONTENT_RULE_PREFIXES = ["items.", "shipping_methods."] as const
+export const CART_CONTENT_RULE_ATTRIBUTES = [
+  "item_total",
+  "item_subtotal",
+  "original_item_total",
+  "original_item_subtotal",
+  "shipping_subtotal",
+  "subtotal",
+  "total",
 ] as const
 
 /** เหตุผลของ hint (กฎข้อ 212c, 223d, 224): หกตัวแรกปิดสวิตช์ ตามลำดับของกฎ 209; `inactive`/`not_started`/`expired` บอกอย่างเดียว */
@@ -43,7 +47,13 @@ type PromotionLike = {
 }
 
 const GROUP_BUY_CODE = /^GBT?-/i
-const CONTEXT_RULES = new Set<string>(CONTEXT_RULE_ATTRIBUTES)
+const CART_CONTENT_RULES = new Set<string>(CART_CONTENT_RULE_ATTRIBUTES)
+// กฎข้อ 227a: นอก allow-list = ผูก context; `customer.*`/`customer_id` ไม่มี hint ฝั่ง admin (backend ตอบ customer_specific — กฎ 211b → toast)
+const isContextRule = (attribute: string) =>
+  !attribute.startsWith("customer.") &&
+  attribute !== "customer_id" &&
+  !CART_CONTENT_RULES.has(attribute) &&
+  !CART_CONTENT_RULE_PREFIXES.some((prefix) => attribute.startsWith(prefix))
 
 /** กฎข้อ 212a: สถานะสวิตช์ = boolean `true` เท่านั้น (แบบกฎ 209a) */
 export const isStorefrontPublic = (promotion: PromotionLike | undefined) =>
@@ -67,7 +77,7 @@ export const storefrontPublicHint = (
         ? "buyget"
         : GROUP_BUY_CODE.test(code)
           ? "group_buy"
-          : (promotion.rules ?? []).some((r) => CONTEXT_RULES.has(r.attribute ?? ""))
+          : (promotion.rules ?? []).some((r) => isContextRule(r.attribute ?? ""))
             ? "context_specific"
             : method?.type === "fixed" && method.target_type === "shipping_methods"
             ? "fixed_shipping"

@@ -2,7 +2,11 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import middlewares from "../../../middlewares"
 import { guardTemplateStatus } from "../group-buy-lock"
 import { rejectFixedShippingDiscount } from "../fixed-tax-inclusive"
-import { STOREFRONT_PUBLIC_MESSAGES, guardStorefrontPublic } from "../storefront-public"
+import {
+  STOREFRONT_PUBLIC_MESSAGES,
+  guardStorefrontPublic,
+  guardStorefrontPublicRulesBatch,
+} from "../storefront-public"
 
 // CORE-N30 (spec 01 กฎข้อ 211, AC-643 (10), ADR-056): guard ด้วย mock query — พฤติกรรมจริงพิสูจน์ใน core-n30-storefront-public-guard.spec.ts
 const REASONS = [
@@ -61,6 +65,13 @@ describe("STOREFRONT_PUBLIC_MESSAGES (AC-643 (10))", () => {
       expect(message).toMatch(/[A-Za-z]/)
     }
   })
+})
+
+// CORE-N48 (review #1158): ถ้อยคำ context_specific อธิบายตัว allow-list (กฎ 227a)
+it("ข้อความ context_specific อธิบายเงื่อนไขนอกเหนือจากสินค้า/ยอดสั่งซื้อ/วิธีจัดส่ง", () => {
+  expect(STOREFRONT_PUBLIC_MESSAGES.context_specific).toBe(
+    "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly"
+  )
 })
 
 describe("guardStorefrontPublic", () => {
@@ -217,5 +228,87 @@ describe("ลำดับ middleware (กฎข้อ 211 — หลัง guard
     if (matcher.endsWith(":id")) {
       expect(list.indexOf(guardTemplateStatus)).toBeLessThan(list.indexOf(guardStorefrontPublic))
     }
+  })
+})
+
+// CORE-N48 (spec 01 กฎข้อ 227c, AC-720): rules/batch ของโค้ดที่เปิดธงอยู่ — ค่าผลของ rules หลัง batch ต้องผ่านข้อ (e)/(e2) ของกฎ 209
+describe("guardStorefrontPublicRulesBatch", () => {
+  const FLAGGED = {
+    ...EXISTING,
+    metadata: { storefront_public: true },
+    rules: [
+      { id: "rule_items", attribute: "items.product.id" },
+      { id: "rule_region", attribute: "region.id" },
+    ],
+  }
+
+  it.each([
+    ["create region.id", { create: [{ attribute: "region.id", operator: "in", values: ["reg_1"] }] }, "context_specific"],
+    ["create shipping_address.province", { create: [{ attribute: "shipping_address.province", operator: "eq", values: "x" }] }, "context_specific"],
+    ["create customer.groups.id", { create: [{ attribute: "customer.groups.id", operator: "in", values: ["cg"] }] }, "customer_specific"],
+    ["create customer_id", { create: [{ attribute: "customer_id", operator: "eq", values: "cus_1" }] }, "customer_specific"],
+    ["update items → email", { update: [{ id: "rule_items", attribute: "email", values: ["a@b.c"] }] }, "context_specific"],
+  ])("เปิดธงอยู่ + %s → 400 ข้อความของเหตุผล ไม่ query affiliate/region", async (_name, body, reason) => {
+    const { req, next, graph } = setup(body, { existing: { ...FLAGGED, rules: [{ id: "rule_items", attribute: "items.product.id" }] } })
+    await expect(guardStorefrontPublicRulesBatch(req, {} as any, next)).rejects.toMatchObject({
+      type: "not_allowed",
+      message: STOREFRONT_PUBLIC_MESSAGES[reason as keyof typeof STOREFRONT_PUBLIC_MESSAGES],
+    })
+    expect(next).not.toHaveBeenCalled()
+    expect(entities(graph)).toEqual(["promotion"])
+  })
+
+  it("เปิดธงอยู่ + create items.* (ของในตะกร้า) → next()", async () => {
+    const { req, next } = setup(
+      { create: [{ attribute: "items.product.id", operator: "in", values: ["prod_1"] }] },
+      { existing: { ...FLAGGED, rules: [] } }
+    )
+    await guardStorefrontPublicRulesBatch(req, {} as any, next)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it("delete ล้วน → next() เสมอ (ลบ rule ไม่ทำให้ไม่ผ่านเพิ่ม) แม้ rule ที่เหลือยังผูก context", async () => {
+    const { req, next, graph } = setup({ delete: ["rule_items"] }, { existing: FLAGGED })
+    await guardStorefrontPublicRulesBatch(req, {} as any, next)
+    expect(next).toHaveBeenCalledTimes(1)
+    expect(graph).not.toHaveBeenCalled()
+  })
+
+  it("update rule context เดิมเป็นของในตะกร้า + create items → next() (ค่าผลหลัง batch)", async () => {
+    const { req, next } = setup(
+      {
+        update: [{ id: "rule_region", attribute: "item_total", values: ["1000"] }],
+        create: [{ attribute: "items.product.id", operator: "in", values: ["prod_1"] }],
+      },
+      { existing: FLAGGED }
+    )
+    await guardStorefrontPublicRulesBatch(req, {} as any, next)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it("create พร้อม delete rule context เดิมใน batch เดียว → next()", async () => {
+    const { req, next } = setup(
+      { create: [{ attribute: "item_total", operator: "gte", values: "500" }], delete: ["rule_region"] },
+      { existing: FLAGGED }
+    )
+    await guardStorefrontPublicRulesBatch(req, {} as any, next)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it("ไม่ได้เปิดธง → next() แม้ create region.id (route สาธารณะไม่เกี่ยว)", async () => {
+    const { req, next } = setup(
+      { create: [{ attribute: "region.id", operator: "in", values: ["reg_1"] }] },
+      { existing: { ...EXISTING, rules: [] } }
+    )
+    await guardStorefrontPublicRulesBatch(req, {} as any, next)
+    expect(next).toHaveBeenCalledTimes(1)
+  })
+
+  it("ลงทะเบียนบน POST /admin/promotions/:id/rules/batch (route ของ Medusa — middleware ต่อจาก validateAndTransformBody ของ core)", () => {
+    const routes = (middlewares.routes ?? []) as { matcher: unknown; methods?: string[]; middlewares?: unknown[] }[]
+    const own = routes.filter(
+      (r) => r.matcher === "/admin/promotions/:id/rules/batch" && r.methods?.includes("POST")
+    )
+    expect(own.flatMap((r) => r.middlewares ?? [])).toEqual([guardStorefrontPublicRulesBatch])
   })
 })

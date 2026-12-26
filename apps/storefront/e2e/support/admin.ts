@@ -112,39 +112,52 @@ export async function loginAdmin(page: Page) {
   await expect(page.locator('input[name="email"]')).toHaveCount(0)
 }
 
+const LOCAL_DATETIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
+
+/**
+ * CORE-N48 (spec 01 กฎข้อ 227f — qa #1151): ค่าของแต่ละ segment ของ `DatePicker` (`granularity="minute"`) ตามลำดับที่แสดงในภาษา admin
+ * (dashboard ส่ง `lng` เป็น locale ให้ react-aria ผ่าน I18nProvider) — `value` เป็นเวลาตามเครื่องรูป `YYYY-MM-DDTHH:mm`
+ * en = เดือน/วัน/ปี ชั่วโมง 12 ชม./นาที/AM-PM · th = วัน/เดือน/ปี พ.ศ. (ปฏิทิน buddhist ของ locale `th`)/ชั่วโมง 24 ชม./นาที
+ */
+export function datePickerSegments(value: string, lng: Lng = "en") {
+  const match = value.match(LOCAL_DATETIME)
+  if (!match) throw new Error(`datePickerSegments: ต้องเป็น YYYY-MM-DDTHH:mm ได้ ${value}`)
+  const [, year, month, day, hour, minute] = match
+  const hour24 = Number(hour)
+  return lng === "th"
+    ? [day, month, String(Number(year) + 543), hour, minute]
+    : [month, day, year, String(hour24 % 12 || 12).padStart(2, "0"), minute, hour24 < 12 ? "AM" : "PM"]
+}
+
 /**
  * ADM-7 (spec 08): กรอก `DatePicker` (`granularity="minute"`) ของ `@medusajs/ui` ด้วยคีย์บอร์ด — `wrapper` คือ element ที่ห่อ
  * DatePicker (เช่น `getByTestId("gb-field-starts_at")`) และ `value` เป็นเวลาตามเครื่อง (`timezoneId` ของ test) รูป `YYYY-MM-DDTHH:mm`
- * คลิก segment แรกแล้วพิมพ์ตามลำดับ segment ของ en-US: เดือน/วัน/ปี ชั่วโมง (12 ชม.):นาที AM/PM — segment เต็มแล้วเลื่อนไปช่องถัดไปเอง
+ * en: คลิก segment แรกแล้วพิมพ์ตามลำดับ segment: เดือน/วัน/ปี ชั่วโมง (12 ชม.):นาที AM/PM — segment เต็มแล้วเลื่อนไปช่องถัดไปเอง
+ * th (CORE-N48 — `lng` ของ `ADMIN_UI_OPTIONS_TH`): คลิกแล้วพิมพ์ทีละ segment เพราะปี พ.ศ. รับได้ถึง 5 หลักจึงไม่เลื่อนช่องเองหลังพิมพ์ 4 หลัก
  */
-export async function fillDatePicker(wrapper: Locator, value: string) {
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)
-  if (!match) throw new Error(`fillDatePicker: ต้องเป็น YYYY-MM-DDTHH:mm ได้ ${value}`)
-  const [, year, month, day, hour, minute] = match
-  const hour24 = Number(hour)
-  const hour12 = String(hour24 % 12 || 12).padStart(2, "0")
+export async function fillDatePicker(wrapper: Locator, value: string, lng: Lng = "en") {
+  const parts = datePickerSegments(value, lng)
   const segments = wrapper.getByRole("spinbutton")
+  if (lng === "th") {
+    for (const [i, part] of parts.entries()) {
+      await segments.nth(i).click()
+      await wrapper.page().keyboard.type(part)
+    }
+    await expectDatePicker(wrapper, value, lng)
+    return
+  }
   await segments.first().click()
-  await wrapper.page().keyboard.type(`${month}${day}${year}${hour12}${minute}${hour24 < 12 ? "A" : "P"}`)
+  await wrapper.page().keyboard.type(parts.join("").replace(/M$/, ""))
   // segment สุดท้าย (AM/PM) แสดงค่าแล้ว = DatePicker ได้ค่าครบทุกช่อง
-  await expect(segments.last()).toHaveText(hour24 < 12 ? "AM" : "PM")
+  await expect(segments.last()).toHaveText(parts[5])
 }
 
-/** ADM-9: ค่าที่ `DatePicker` แสดงตรงกับ `YYYY-MM-DDTHH:mm` (เวลาเครื่อง) — segment en-US: เดือน/วัน/ปี ชั่วโมง 12 ชม.:นาที AM/PM */
-export async function expectDatePicker(wrapper: Locator, value: string) {
-  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/)
-  if (!match) throw new Error(`expectDatePicker: ต้องเป็น YYYY-MM-DDTHH:mm ได้ ${value}`)
-  const [, year, month, day, hour, minute] = match
-  const hour24 = Number(hour)
-  const number = (n: number) => new RegExp(`^0?${n}$`)
-  await expect(wrapper.getByRole("spinbutton")).toHaveText([
-    number(Number(month)),
-    number(Number(day)),
-    year,
-    number(hour24 % 12 || 12),
-    minute,
-    hour24 < 12 ? "AM" : "PM",
-  ])
+/** ADM-9: ค่าที่ `DatePicker` แสดงตรงกับ `YYYY-MM-DDTHH:mm` (เวลาเครื่อง) ตามลำดับ segment ของภาษา (`datePickerSegments` — CORE-N48) */
+export async function expectDatePicker(wrapper: Locator, value: string, lng: Lng = "en") {
+  // segment 0, 1, 3 (วัน/เดือน/ชั่วโมง ทั้งสองภาษา) แสดงได้ทั้งมี/ไม่มี 0 นำหน้า — ปี/นาที/AM-PM ตรงตัว
+  await expect(wrapper.getByRole("spinbutton")).toHaveText(
+    datePickerSegments(value, lng).map((part, i) => ([0, 1, 3].includes(i) ? new RegExp(`^0?${Number(part)}$`) : part))
+  )
 }
 
 /**

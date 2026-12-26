@@ -450,3 +450,25 @@ describe("OPS-47 runbook migration rule exclusivity", () => {
     expect(existsSync(path.join(repoRoot, "apps/backend/src/migration-scripts/exclusivity-rule-eq-false.ts"))).toBe(true)
   })
 })
+
+// CORE-N48 (spec 01 กฎข้อ 227e, AC-722 — review #1138): เหตุผลที่สินค้าที่ถอดจาก sales channel ยังค้นเจอ = search index ไม่ sync
+// (`linkProductsToSalesChannelWorkflow` ไม่ส่ง event — TODO ใน `src/search/product.ts`) ไม่ใช่ middleware ของ /store/products
+describe("CORE-N48 runbook ซ่อนสินค้าจากหน้าร้าน (CORE-N40)", () => {
+  const body = section(readFileSync(path.join(repoRoot, "docs/ops/production.md"), "utf8"), "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)") ?? ""
+
+  it("ระบุสาเหตุของผลค้นหาแยกจากรายการสินค้า: index ไม่ sync เพราะ linkProductsToSalesChannelWorkflow ไม่ส่ง event", () => {
+    expect(body).toContain("linkProductsToSalesChannelWorkflow")
+    expect(body).toContain("src/search/product.ts")
+    expect(body).not.toMatch(/ยังโผล่ในรายการ\/ค้นหา/)
+  })
+
+  it("มีขั้นตรวจว่าสินค้าหายจากผลค้นหาหลังตั้ง draft ด้วย POST /store/search", () => {
+    expect(body).toMatch(/POST[^\n]*\/store\/search/)
+    expect(body).toContain('"entity":"product"')
+  })
+
+  it("TODO ที่ runbook อ้างยังอยู่ใน src/search/product.ts (ถ้าแก้แล้วให้ปรับ runbook)", () => {
+    const source = readFileSync(path.join(repoRoot, "apps/backend/src/search/product.ts"), "utf8")
+    expect(source).toContain("TODO: linkProductsToSalesChannelWorkflow emits nothing.")
+  })
+})

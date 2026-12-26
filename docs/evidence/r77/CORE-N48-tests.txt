@@ -1,0 +1,76 @@
+CORE-N48 — hygiene หลัง r77: backend/admin/เอกสาร (spec 01 กฎ 227, AC-719–724)
+branch feat/CORE-N48-r77-backend-hygiene จาก origin/develop b1125fb3 · รันในเครื่อง 2026-12-26 (Node 22, Postgres container medusa-ecom-postgres-1)
+
+== Red (ก่อนแก้โค้ด) ==
+- unit (5 ไฟล์): 37 failed, 174 passed — public-promotion (allow-list/THB 23 ข้อ), admin lib (4), guardStorefrontPublicRulesBatch (9), ops-runbook CORE-N48 (2)
+- widget AC-721: test ใหม่ผ่านบน develop (กันถอยหลัง) — mutation check: staleTime 0 / ถอด runOnce / ถอด locked จาก disabled → 3 failed
+- integration core-n30 (12) ไม่ลงทะเบียน guard: ✕ Expected 400, Received 200
+- e2e unit core-n48-date-picker-segments: 2 failed (ยังไม่มี datePickerSegments)
+- e2e CORE-N48 th ด้วย helper แบบ en: ✘ Expected "AM" Received "05"
+
+== Green ==
+unit ที่เกี่ยวข้อง (TEST_TYPE=unit jest --verbose, กรองเฉพาะบรรทัดของ CORE-N48):
+PASS src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts
+    ✓ query เดียว key ["storefront-url"] staleTime Infinity (อ่านครั้งเดียวต่อ session) → GET /admin/storefront-url (1 ms)
+  กันกดซ้ำ (CLAUDE.md) — useSingleFlight
+    ✓ widget เรียก useSingleFlight; locked = true → Switch disabled แม้ไม่มีข้อห้ามและ mutation ไม่ pending (1 ms)
+    ✓ onCheckedChange สองครั้งใน tick เดียว → update ครั้งเดียว; จบแล้วกดใหม่ได้ (2 ms)
+PASS src/api/admin/promotions/__tests__/storefront-public.unit.spec.ts
+    ✓ fixed USD ร้านมีแค่ THB → 400 context_specific; query promotion + affiliate + region
+    ✓ fixed THB → next()
+  guardStorefrontPublicRulesBatch
+    ✓ เปิดธงอยู่ + create items.* (ของในตะกร้า) → next()
+    ✓ update rule context เดิมเป็นของในตะกร้า + create items → next() (ค่าผลหลัง batch)
+PASS src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts
+    ✓ allow-list ของ admin ตรงกับของ backend (กฎ 227a) และ hint ตรงกับ isContextRuleAttribute ของ backend
+PASS src/lib/__tests__/public-promotion.unit.spec.ts
+    ✓ allow-list = ยอด/สินค้า/วิธีจัดส่งในตะกร้า (field ของ cartFieldsForRefreshSteps ใน Medusa 2.23.1)
+    ✓ (e2) rule "region.id" → context_specific (นอก allow-list)
+    ✓ (e2) rule "region_id" → context_specific (นอก allow-list)
+    ✓ (e2) rule "region.currency_code" → context_specific (นอก allow-list)
+    ✓ (e2) rule "shipping_address.country_code" → context_specific (นอก allow-list)
+    ✓ (e2) rule "shipping_address.province" → context_specific (นอก allow-list) (1 ms)
+    ✓ (e2) rule "shipping_address.postal_code" → context_specific (นอก allow-list)
+    ✓ (e2) rule "sales_channel_id" → context_specific (นอก allow-list)
+    ✓ (e2) rule "currency_code" → context_specific (นอก allow-list)
+    ✓ (e2) rule "email" → context_specific (นอก allow-list)
+    ✓ (e2) rule "locale" → context_specific (นอก allow-list)
+    ✓ (e2) rule "metadata.source" → context_specific (นอก allow-list)
+    ✓ (e2) rule "unknown_attribute" → context_specific (นอก allow-list)
+    ✓ (e2) rule "" → context_specific (นอก allow-list)
+    ✓ rule items.product.id (ของในตะกร้า) → แสดงได้
+    ✓ rule items.product.categories.id (ของในตะกร้า) → แสดงได้
+    ✓ rule items.variant_id (ของในตะกร้า) → แสดงได้
+    ✓ rule shipping_methods.shipping_option.shipping_option_type_id (ของในตะกร้า) → แสดงได้
+    ✓ rule item_total (ของในตะกร้า) → แสดงได้
+    ✓ rule subtotal (ของในตะกร้า) → แสดงได้
+    ✓ (e2) fixed USD ในร้าน THB
+    ✓ (e2) fixed THB ตัวพิมพ์ใหญ่ (Medusa เทียบ ===)
+    ✓ (e2) fixed THB ร้านไม่มี region
+PASS src/__tests__/ops-runbook.unit.spec.ts
+    ✓ runbook มี STRIPE_REFUND_FAILED และ checklist ให้ทดสอบด้วยบัตร 4000 0000 0000 5126
+  CORE-N48 runbook ซ่อนสินค้าจากหน้าร้าน (CORE-N40)
+    ✓ ระบุสาเหตุของผลค้นหาแยกจากรายการสินค้า: index ไม่ sync เพราะ linkProductsToSalesChannelWorkflow ไม่ส่ง event
+    ✓ มีขั้นตรวจว่าสินค้าหายจากผลค้นหาหลังตั้ง draft ด้วย POST /store/search
+    ✓ TODO ที่ runbook อ้างยังอยู่ใน src/search/product.ts (ถ้าแก้แล้วให้ปรับ runbook)
+Tests:       227 passed, 227 total
+
+backend test:unit ทั้งชุด: Test Suites 172 passed · Tests 3466 passed
+storefront test:e2e:unit: 438 passed (รวม e2e/core-n48-date-picker-segments.unit.spec.ts 4 passed)
+
+integration (ทีละไฟล์, --listTests = 1):
+- integration-tests/http/core-n30-storefront-public-guard.spec.ts: 7 passed (รวม (12) rules/batch ของโค้ดที่เปิดธง)
+- integration-tests/http/core-n29-public-promotion-codes.spec.ts: 7 passed
+
+e2e (backend dev :9261 DB medusa_fug3a, ไม่ต้องใช้ storefront):
+- e2e/group-buy-admin-form.spec.ts, affiliate-admin-programs, admin-create-double-submit, admin-program-form-errors, af-31-program-products,
+  admin-program-form-edit, affiliate-admin-forms, affiliate-admin-payout-create (ทุก spec ที่ใช้ fillDatePicker/expectDatePicker): 50 passed (2.2m)
+  รวม "CORE-N48: fillDatePicker lng=th" ✓
+- e2e/core-n31-promotion-storefront-public.spec.ts (widget): 1 passed
+
+pnpm lint: 0 errors (warning เดิมของ repo) · pnpm typecheck: ผ่าน
+
+== แก้ตาม review #1158 (ถ้อยคำ context_specific + nit customer_id) ==
+Red: 5 failed (customer_id helper/guard, hint en/th ตรงตัว, ข้อความ backend ตรงตัว, admin เทียบ backend)
+Green: unit 5 ไฟล์ที่เกี่ยวข้อง + src/admin/__tests__ + promotion-codes 768 passed · backend test:unit 3469 passed · storefront e2e:unit 438 passed
+pnpm lint 0 errors · pnpm typecheck ผ่าน

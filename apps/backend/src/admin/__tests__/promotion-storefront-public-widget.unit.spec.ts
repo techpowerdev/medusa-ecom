@@ -12,8 +12,12 @@ import { TooltipProvider } from "@medusajs/ui"
 import resources from "../i18n"
 
 const update = jest.fn()
+const clientFetch = jest.fn()
 jest.mock("../lib/client", () => ({
-  sdk: { admin: { promotion: { update: (...a: unknown[]) => update(...a) } }, client: { fetch: jest.fn() } },
+  sdk: {
+    admin: { promotion: { update: (...a: unknown[]) => update(...a) } },
+    client: { fetch: (...a: unknown[]) => clientFetch(...a) },
+  },
 }))
 jest.mock("@medusajs/dashboard/hooks", () => ({
   promotionsQueryKeys: {
@@ -26,29 +30,45 @@ jest.mock("@medusajs/dashboard/components", () => ({ ActionMenu: () => null }))
 jest.mock("@medusajs/admin-sdk", () => ({ defineWidgetConfig: <T>(config: T) => config }))
 // useSingleFlight อ่าน lock ผ่าน useSyncExternalStore ที่ไม่มี getServerSnapshot (react-dom/server render ไม่ได้) — ใช้ lock จริง
 // (`createSingleFlight` — unit ของตัวเองที่ `src/admin/lib/__tests__/single-flight.unit.spec.ts`) แต่อ่านค่าตรงแทน subscribe
+// CORE-N48 (AC-721): นับการเรียก + บังคับค่า `locked` ได้ เพื่อพิสูจน์ว่า widget ใช้ useSingleFlight จริง (ไม่ใช่แค่ isPending)
+let singleFlightCalls = 0
+let forceLocked = false
 jest.mock("../lib/single-flight", () => {
   const actual = jest.requireActual("../lib/single-flight")
   const { useState } = jest.requireActual("react")
   return {
     ...actual,
     useSingleFlight: () => {
+      singleFlightCalls++
       const [run] = useState(actual.createSingleFlight)
-      return [run, run.isLocked()]
+      return [run, forceLocked || run.isLocked()]
     },
   }
 })
+// CORE-N48 (AC-721): เก็บ props ของ Switch จริงไว้เรียก onCheckedChange ตรง (react-dom/server ไม่มี event)
+let switchProps: { onCheckedChange?: (value: boolean) => void } | undefined
 const toastSuccess = jest.fn()
 const toastError = jest.fn()
-jest.mock("@medusajs/ui", () => ({
-  ...jest.requireActual("@medusajs/ui"),
-  toast: { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a) },
-}))
+jest.mock("@medusajs/ui", () => {
+  const actual = jest.requireActual("@medusajs/ui")
+  const { createElement: h } = jest.requireActual("react")
+  return {
+    ...actual,
+    Switch: (props: { onCheckedChange?: (value: boolean) => void }) => {
+      switchProps = props
+      return h(actual.Switch, props)
+    },
+    toast: { success: (...a: unknown[]) => toastSuccess(...a), error: (...a: unknown[]) => toastError(...a) },
+  }
+})
 type MutationOptions = {
   mutationFn: (value: boolean) => Promise<unknown>
   onSuccess: () => Promise<void>
   onError: (error: Error) => void
 }
 let mutation: MutationOptions | undefined
+type QueryOptions = { queryKey: unknown[]; queryFn: () => Promise<unknown>; staleTime?: number }
+let queryOptions: QueryOptions[] = []
 jest.mock("@tanstack/react-query", () => {
   const actual = jest.requireActual("@tanstack/react-query")
   return {
@@ -56,6 +76,10 @@ jest.mock("@tanstack/react-query", () => {
     useMutation: (options: MutationOptions) => {
       mutation = options
       return actual.useMutation(options)
+    },
+    useQuery: (options: QueryOptions) => {
+      queryOptions.push(options)
+      return actual.useQuery(options)
     },
   }
 })
@@ -99,6 +123,11 @@ const textOf = (html: string, testid: string) =>
 
 beforeEach(() => {
   mutation = undefined
+  queryOptions = []
+  singleFlightCalls = 0
+  forceLocked = false
+  switchProps = undefined
+  clientFetch.mockReset()
   update.mockReset()
   toastSuccess.mockReset()
   toastError.mockReset()
@@ -205,5 +234,45 @@ describe("การบันทึก (กฎ 212b) — ค่าที่ widge
     )
     mutation!.onError(new Error(""))
     expect(toastError).toHaveBeenLastCalledWith(en("storefrontPublic.saveFailed"))
+  })
+})
+
+// CORE-N48 (spec 01 กฎข้อ 227d, AC-721): คุมสิ่งที่ regex test เดิมเคยจับ (ลบไปใน CORE-N43) — staleTime ของ storefront-url + useSingleFlight
+describe("query storefront-url (กฎ 212d)", () => {
+  it("query เดียว key [\"storefront-url\"] staleTime Infinity (อ่านครั้งเดียวต่อ session) → GET /admin/storefront-url", async () => {
+    render()
+    expect(queryOptions).toHaveLength(1)
+    const [options] = queryOptions
+    expect(options.queryKey).toEqual(["storefront-url"])
+    expect(options.staleTime).toBe(Infinity)
+    clientFetch.mockResolvedValueOnce({ storefront_url: null })
+    await options.queryFn()
+    expect(clientFetch).toHaveBeenCalledWith("/admin/storefront-url")
+  })
+})
+
+describe("กันกดซ้ำ (CLAUDE.md) — useSingleFlight", () => {
+  it("widget เรียก useSingleFlight; locked = true → Switch disabled แม้ไม่มีข้อห้ามและ mutation ไม่ pending", () => {
+    forceLocked = true
+    const { html } = render()
+    expect(singleFlightCalls).toBeGreaterThan(0)
+    expect(tag(html, "promotion-storefront-public-switch")).toMatch(/\sdisabled=""/)
+  })
+
+  it("onCheckedChange สองครั้งใน tick เดียว → update ครั้งเดียว; จบแล้วกดใหม่ได้", async () => {
+    render()
+    let resolve!: (value: unknown) => void
+    update.mockImplementationOnce(() => new Promise((r) => (resolve = r)))
+    switchProps!.onCheckedChange!(true)
+    switchProps!.onCheckedChange!(true)
+    await new Promise((r) => setImmediate(r))
+    expect(update).toHaveBeenCalledTimes(1)
+    resolve({})
+    await new Promise((r) => setImmediate(r))
+    update.mockResolvedValueOnce({})
+    switchProps!.onCheckedChange!(false)
+    await new Promise((r) => setImmediate(r))
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(update).toHaveBeenLastCalledWith("promo_1", { metadata: { storefront_public: false } })
   })
 })
