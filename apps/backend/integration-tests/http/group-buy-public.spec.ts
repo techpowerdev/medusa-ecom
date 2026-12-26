@@ -35,6 +35,8 @@ const CAMPAIGN_KEYS = [
   // GB-N20 (กฎข้อ 73): boolean เท่านั้น — ไม่มี max_total_orders/ยอด
   "sold_out",
 ].sort()
+// GB-N27 (กฎข้อ 81): view ของ groups/:token เพิ่ม live (boolean ตามกฎข้อ 28c) — campaigns/active คง allow-list เดิม (live เสมอ)
+const GROUP_VIEW_CAMPAIGN_KEYS = [...CAMPAIGN_KEYS, "live"].sort()
 const GROUP_KEYS = [
   "id",
   "name",
@@ -287,7 +289,7 @@ medusaIntegrationTestRunner({
       const { kind, ...group } = res.data.group
       expect(kind).toEqual("team")
       expect(Object.keys(group).sort()).toEqual(GROUP_KEYS)
-      expect(Object.keys(res.data.campaign).sort()).toEqual(CAMPAIGN_KEYS)
+      expect(Object.keys(res.data.campaign).sort()).toEqual(GROUP_VIEW_CAMPAIGN_KEYS)
       const db = (await groupBuy().listGroupBuyGroups({ id: t1.id }))[0]
       expect(group).toEqual(
         expect.objectContaining({
@@ -327,6 +329,27 @@ medusaIntegrationTestRunner({
 
       const join = await settle(api.post(`/store/group-buy/groups/${t1.join_token}/join`, { cart_id: "cart_x" }, anon))
       expect(join.status).toEqual(401)
+    })
+
+    // GB-N27 (spec 04 กฎข้อ 81, AC-672): live = เงื่อนไขเดียวกับ campaigns/active (กฎข้อ 28c) — admin ตั้ง ended ก่อน ends_at → false
+    it("AC-672: groups/:token → campaign.live true while live; false after admin ends the campaign before ends_at (group still open, absent from campaigns/active)", async () => {
+      const c = await createCampaign("GB-N27 live")
+      const pool = await createGroup(c.id, "pool")
+      const view = () => settle(api.get(`/store/group-buy/groups/${pool.join_token}`, anon))
+
+      const before = await view()
+      expect(before.status).toEqual(200)
+      expect(before.data.campaign.live).toBe(true)
+
+      await setGroupBuyCampaignStatusWorkflow(getContainer()).run({ input: { id: c.id, status: "ended" } })
+      const after = await view()
+      expect(after.status).toEqual(200)
+      expect(after.data.campaign.live).toBe(false)
+      expect(after.data.group.status).toEqual("open")
+      expect(Date.parse(after.data.campaign.ends_at)).toBeGreaterThan(Date.now())
+      expect(JSON.stringify(after.data)).not.toMatch(/"status":"(ended|active|draft)"/)
+      const active = await settle(api.get("/store/group-buy/campaigns/active", anon))
+      expect(active.data.campaigns.map((x: { id: string }) => x.id)).not.toContain(c.id)
     })
 
     // GB-N20 (spec 04 กฎข้อ 73, AC-614–615): sold_out = เพดาน max_total_orders เต็ม (นับเหมือน validateJoinStep)
@@ -432,7 +455,7 @@ medusaIntegrationTestRunner({
         expect(res.status).toEqual(200)
         expect(res.data.campaign.sold_out).toBe(true)
         expect(res.data.group.status).toEqual("open")
-        expect(Object.keys(res.data.campaign).sort()).toEqual(CAMPAIGN_KEYS)
+        expect(Object.keys(res.data.campaign).sort()).toEqual(GROUP_VIEW_CAMPAIGN_KEYS)
         expect(count.length).toBeLessThanOrEqual(1)
 
         const uncapped = await createCampaign("uncapped")
