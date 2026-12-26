@@ -566,12 +566,15 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
 | CORE-N36 | 01 | ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | AC-659–660 | CORE-N35 | 60+170 | ✓ 390 | ☑ |
 | FS-N6 | 03 | "เหลือ N ชิ้น" บนหัวการ์ดหน้าแรก + หน้า "ดูทั้งหมด" จาก response สดเดิมของชิ้นสินค้า (กฎ 58) | AC-662–664 | — | 110+340 | ✓ ก่อน/หลัง | ☑ |
 | CORE-N37 | 01 | hotfix: e2e AC-267 (D1) flaky ที่ 375 — วัดหลัง transition ของปุ่มใช้โค้ดจบ (develop แดงหลัง #1118) | AC-267 | — | 5 | — | ☑ |
+| CORE-N38 | 01 | bug (D-1 qa #1120/#1124): โค้ด `draft`/`inactive`/campaign ไม่อยู่ในช่วง ทำให้แฟลชหลุด → นับเฉพาะโค้ดที่ active (กฎ 220, ภาคผนวก ADR-009 2026-12-26) | AC-665 | — | 15+210 | — | ☑ |
+| CORE-N39 | 01 | (ทาง ข) โค้ด active ที่ไม่ผ่าน rule/limit/งบ ไม่ทำให้แฟลชหลุด — dry run `computeActions` ใน hook (กฎ 220d) | — | CORE-N38 | — | — | ☐ ยังไม่เริ่ม |
 
 - **ลำดับ**: CORE-N33 → CORE-N35 → CORE-N36 → CORE-N34 (stack — แตะ `discount-code/index.tsx` ทุกตัว) · FS-N6 ขนานได้ · release: CORE-N32–N36 ออกพร้อมกัน
 - CORE-N35 แก้ e2e/unit เดิมราว 20 ไฟล์ผ่าน helper ใหม่ `e2e/support/discount.ts` (รายการใน AC-658) — รัน e2e ทุก spec ที่อ้าง `/cart`, `/checkout`, `discount-*` ก่อน push
 - ไฟล์ร่วม: FS-N6 × r75 GB-N24/GB-N25 (`home/components/campaigns/*`) ตัวหลัง sync เก็บทั้งสองฝั่ง · × feature: ไม่แตะ · ไม่มี migration/dependency ใหม่
 - **คำตัดสิน owner 2026-12-26** (spec 01/03 "Open questions (r76b)"): Q-R76B-1 ก ปิด dialog เมื่อใส่สำเร็จ · Q-R76B-2 ก ยืนยันแฟลชในกล่องเดียว (ไม่ซ้อน) ·
   Q-R76B-3 ก Dialog เดียวทุกจอ · Q-R76B-4 ก "เพิ่มโค้ดส่วนลด" + "มี N โค้ดให้เลือก" · Q-R76B-5 ก notice ลิงก์โค้ดในสรุปเหนือปุ่ม · Q-R76B-6 ข แก้หน้า "ดูทั้งหมด" ด้วย
+  · Q-CORE-N38 "ก แล้วค่อย ข" — CORE-N38 นับเฉพาะโค้ดที่ active (ทาง ก) แล้ว CORE-N39 dry run (ทาง ข) ภายหลัง
 
 ## Backlog follow-up หลัง v0.4.0 (ยังไม่มี task/AC — owner สั่งเมื่อพร้อม)
 

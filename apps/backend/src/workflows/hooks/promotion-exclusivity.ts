@@ -1,6 +1,6 @@
 import { computeAdjustmentsForPreviewWorkflow, updateCartPromotionsWorkflow } from "@medusajs/medusa/core-flows"
 import { StepResponse } from "@medusajs/framework/workflows-sdk"
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import {
   PROMOTION_NOT_COMBINABLE,
@@ -15,6 +15,7 @@ import {
 } from "../../lib/promotion-exclusivity"
 import { GB_CART_NOT_COMPLETABLE } from "../../modules/group_buy/errors"
 import type { CartAllocationRow } from "../../modules/flash_sale/service"
+import type { PromotionServiceWithActive } from "../flash-sale/get-active-flash-sales"
 import { type FlashCartLike, flashEligibleItemsContext, restoreFlashAllocations } from "./flash-sale-allocation"
 
 // PROMO-1 (spec 03 กฎข้อ 6, spec 04 กฎข้อ 7, ADR-009)
@@ -54,10 +55,17 @@ const listPromotions = async (
   return data as PromotionLike[]
 }
 
-const manualCodes = async (container: MedusaContainer, codes: string[]) =>
-  (await listPromotions(container, codes, ["code", "is_automatic"]))
-    .filter((p) => p.is_automatic !== true)
-    .map((p) => p.code as string)
+// CORE-N38 (ภาคผนวก ADR-009 2026-12-26, Q-CORE-N38 = ก): นับเฉพาะโค้ดที่ Medusa จะใช้ได้ — นิยาม active เดียวกับ
+// computeActions (`listActivePromotions`: status active + ช่วง starts_at/ends_at ของ campaign) ไม่งั้นโค้ด draft/inactive/
+// หมดเวลาทำให้ context เป็น "true" แฟลชหลุดทั้งที่ Medusa ไม่ใส่โค้ดนั้น
+const manualCodes = async (container: MedusaContainer, codes: string[]) => {
+  if (!codes.length) {
+    return []
+  }
+  const promotionModule = container.resolve<PromotionServiceWithActive>(Modules.PROMOTION)
+  const active = await promotionModule.listActivePromotions({ code: codes, is_automatic: false }, { select: ["code"] })
+  return active.map((p) => p.code as string)
+}
 
 const notCombinable = () =>
   new MedusaError(
@@ -68,7 +76,7 @@ const notCombinable = () =>
 
 type PromotionContextCompensation = { cart_id: string; previous: CartAllocationRow[] }
 
-// ชุด code ผลลัพธ์มี code (is_automatic=false) → "true" ให้ Medusa ข้าม exclusive automatic promotion เอง
+// ชุด code ผลลัพธ์มี code (is_automatic=false) ที่ active → "true" ให้ Medusa ข้าม exclusive automatic promotion เอง
 // FS-31 (spec 03 กฎข้อ 35): หลังตัดสิน exclusivity → มุมมองหน่วยที่มีสิทธิ์ flash (`items`) + บันทึก allocation
 // compensation: step หลัง hook ล้ม → คืนชุด allocation เดิมของ cart
 updateCartPromotionsWorkflow.hooks.setPromotionContext(

@@ -4952,7 +4952,7 @@ closure: CORE-N29/N30/N31 → `backend-tests` (+ admin e2e ของ N31); CORE-
 
 ## Follow-up r76b — ย้ายรายการโค้ดสาธารณะเข้า dialog "โค้ดส่วนลด" (owner 2026-12-26)
 Status: approved (owner 2026-12-26 — Q-R76B-1..5 = ก) · ตรวจบน develop `85cff42b` (หลัง CORE-N32 #1104 และ CORE-N33 train #1108) · ต่อจากกฎข้อ 216 · กฎ 217–219 ·
-AC-655–661 · task CORE-N35, CORE-N36 · ไม่มี ADR ใหม่ (เป็นการจัดวาง UI ภายใน ADR-030 — Dialog ของ shadcn ที่มีอยู่แล้ว)
+AC-655–661 · task CORE-N35, CORE-N36 · (เพิ่ม 2026-12-26: กฎ 220, AC-665, CORE-N38/N39 — ภาคผนวก ADR-009) · ไม่มี ADR ใหม่ (เป็นการจัดวาง UI ภายใน ADR-030 — Dialog ของ shadcn ที่มีอยู่แล้ว)
 Goal (owner's words — ผ่าน session หลัก 2026-12-26): "แก้ที่ UI ให้เป็น dialog หรือ popup หรือที่เหมาะสม กดแล้วเด้งขึ้นมา ให้กรอกโค้ดที่รู้ หรือเลือกจากในรายการที่แสดงในนั้นแทน
 ไม่ต้องแสดงรายการโค้ดทั้งหมดในหน้าตลอด" — เดิม CORE-N32 แสดงการ์ดทุกใบใต้ช่องกรอกโค้ด หัวข้อ "โค้ดส่วนลดที่ใช้ได้" ซึ่งคล้าย "โค้ดส่วนลดที่ใช้:" จนสับสน
 Out of scope: เปลี่ยน backend/route `GET /store/promotion-codes` · ข้อความเงื่อนไขของการ์ด (กฎ 213 คงเดิม) · การลบโค้ด (คงในสรุปคำสั่งซื้อ) · i18n storefront (ADR-014)
@@ -5038,6 +5038,16 @@ none (storefront เท่านั้น — `DiscountCode` + test)
      (d) conflict `"group_buy"` → ข้อความกฎ 215b + `pending-promo-dismiss` ใน notice (ไม่มีปุ่มใช้โค้ด); `pending-promo-dismiss` ทุกกรณีเหมือนกฎ 216b
      (e) ไม่มี notice ซ้ำสองที่ในหน้าเดียว: เมื่อ (b) ใช้ได้ `PendingPromoNotice` ของ (a) ไม่ render
 
+220. (CORE-N38 — D-1 จาก qa #1120/#1124; ภาคผนวก ADR-009 2026-12-26, Q-CORE-N38 = ก) โค้ดที่ Medusa ไม่ใช้ต้องไม่ทำให้แฟลชหลุด:
+     (a) hook `setPromotionContext` ของ `updateCartPromotionsWorkflow` (`workflows/hooks/promotion-exclusivity.ts`) นับ "code" เพื่อตั้ง `exclusivity.code_applied`
+         เฉพาะ promotion `is_automatic=false` ที่ **active ตามนิยามเดียวกับ `computeActions`** (`listActivePromotions` ของ Promotion module: `status = active`
+         และอยู่ในช่วง `starts_at`/`ends_at` ของ campaign ถ้ามี) — โค้ด `draft`/`inactive`/campaign ยังไม่เริ่ม/หมดเวลา → ไม่นับ → แฟลชคงอยู่ และ Medusa ไม่ใส่โค้ดนั้นเอง
+         (ตอบ 200 โค้ดไม่อยู่ใน `cart.promotions` → storefront แสดง `PROMOTION_NOT_APPLICABLE` ตามกฎข้อ 72 เดิม)
+     (b) hook `validate` (`GB-*` ห้ามซ้อนกับ code อื่น — spec 04 กฎข้อ 7) ใช้นิยามเดียวกัน: `GB-*` + โค้ดที่ไม่ active ไม่นับเป็นการซ้อน (200, `GB-*` คงอยู่);
+         `GB-*` + โค้ดที่ active ยัง 409 `PROMOTION_NOT_COMBINABLE`
+     (c) โค้ดที่ active ยังชนะแฟลช (ADR-009 ข้อ 4) · draft order/order edit ไม่เปลี่ยน (hook ของ `computeAdjustmentsForPreviewWorkflow` ไม่ใช้นิยามนี้)
+     (d) โค้ดที่ active แต่ไม่ผ่าน rule/currency/limit/งบ campaign ยังทำให้แฟลชหลุดใน call นั้น (Medusa ไม่ใส่โค้ด และแฟลชกลับมาตอน refresh ครั้งถัดไป) — ครอบใน CORE-N39 (ทาง ข)
+
 ### Acceptance criteria (r76b — spec 01)
 - ☑ AC-655 (CORE-N35, กฎ 217a–d, j) unit Vitest ใหม่ `src/core-n35-discount-dialog.test.tsx` (render `DiscountCode` ของจริง ไม่ mock `Dialog`/`Button` — บทเรียน PAY-16; render แบบ `src/core-n32-public-promo-list.test.ts` — ไม่เพิ่ม dependency test):
   (1) dialog ปิด → ไม่มี `discount-dialog`, `discount-input`, `public-promo-list`, `public-promo-card` ใน DOM; มี `add-discount-button` `aria-expanded="false"` และ `discount-row` ของโค้ดที่ใช้แล้ว;
@@ -5081,6 +5091,11 @@ none (storefront เท่านั้น — `DiscountCode` + test)
   (2) ตะกร้ามีสินค้าแฟลช + ลิงก์ `PUBTEN` → ไม่มี `PUBTEN` ใน `discount-row`; คลิก `pending-promo-apply` → `discount-dialog` เปิดที่ `public-promo-confirm` → ยกเลิก → `discount-dialog` ปิดทั้งกล่อง (ไม่กลับหน้ารายการ), notice ยังอยู่,
   `document.activeElement` = `pending-promo-apply`, ไม่มี request `POST /store/carts/*`; คลิกอีกครั้ง → ESC → ผลเดียวกัน (dialog ปิด, focus `pending-promo-apply`);
   คลิกอีกครั้ง → ยืนยัน → `discount-row` มี `PUBTEN`; reload → ไม่มี `pending-promo-notice` (cookie ถูกลบ); ตลอดขั้นนี้ `[role=alertdialog]` = 0
+- ☑ AC-665 (CORE-N38, กฎ 220) integration ใหม่ `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts` (แฟลชจริง: campaign active + `FlashSaleConfig` + rule exclusivity;
+  ลูกค้า login เป็นเจ้าของ cart): (1) ตะกร้าแฟลชไม่มีโค้ด → `promotions` = [แฟลช]; (2) ใส่โค้ด `draft`, `inactive`, campaign หมดเวลา, campaign ยังไม่เริ่ม (ทีละตัว) → 200, โค้ดไม่อยู่ใน
+  `cart.promotions` ของ response, หลังจากนั้น `promotions`/adjustment = [แฟลช] และ `item_total` เท่าก่อนใส่; (3) โค้ด active → `promotions` = [โค้ด] แฟลชหลุด (ADR-009 เดิม);
+  (4) `GB-*` active → [`GB-*`] แฟลชหลุด; (5) cart มี `GB-*` + โค้ด active → 409 `PROMOTION_NOT_COMBINABLE`; (6) cart มี `GB-*` + โค้ด `draft` → 200 และ [`GB-*`] คงอยู่ —
+  (2) และ (6) ล้มบน develop `6a49c782`; `promotion-exclusivity.spec.ts` (PROMO-1) และ `fs-31`/`fs-36`/`group-buy-promotion-lock`/`ops-47-exclusivity-orders` ผ่านเหมือนเดิม
 
 ### Non-functional (r76b)
 - request ไม่เปลี่ยน: เปิด dialog ไม่ยิง request (ข้อมูลจาก prop เดิม); `applyPromotions` เท่าเดิมต่อการกด · ไม่มี dependency ใหม่ (ไม่ `shadcn add`) · ไม่มี log ใหม่
@@ -5089,6 +5104,7 @@ none (storefront เท่านั้น — `DiscountCode` + test)
 ### Test plan (r76b — spec 01)
 | ระดับ | ไฟล์ | AC |
 |---|---|---|
+| integration (`medusa-test-utils`) | ใหม่ `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts` (CORE-N38) | AC-665 |
 | unit Vitest | ใหม่ `src/core-n35-discount-dialog.test.tsx`, `src/core-n36-flash-confirm-in-dialog.test.tsx` + unit เดิมตาม AC-658 | AC-655, 656, 658, 659 |
 | e2e prod build | ใหม่ `e2e/core-n35-discount-dialog.spec.ts`, ปรับ `e2e/core-n33-*`, `e2e/core-n34-*` + e2e เดิมตาม AC-658 | AC-657, 658, 660, 661 |
 
@@ -5101,6 +5117,8 @@ evidence `docs/evidence/r76/<TASK>/` ≤ 5 รูป/task
 | CORE-N35 | dialog "โค้ดส่วนลด": ปุ่มเปิด + ช่องกรอก + การ์ดโค้ดสาธารณะย้ายเข้า dialog, ปิดเมื่อสำเร็จ, error ตอนปิด (กฎ 217) | `checkout/components/discount-code/index.tsx`, ใหม่ `src/core-n35-discount-dialog.test.tsx`, ใหม่ `e2e/core-n35-discount-dialog.spec.ts`, ใหม่ `e2e/support/discount.ts`, e2e/unit เดิมตาม AC-658 | ~110 + ~380 test | AC-655–658 | PR เอกสาร r76b, **CORE-N33** (ไฟล์ `discount-code` + conflict) | ✓ ก่อน/หลัง 390/1280 |
 | CORE-N36 | ยืนยันแฟลชเป็นหน้าในกล่องเดียวกัน แทน `AlertDialog` ซ้อน (กฎ 218) | `discount-code/index.tsx`, ใหม่ `src/core-n36-flash-confirm-in-dialog.test.tsx`, `e2e/core-n33-public-promo-flash-confirm.spec.ts`, unit ของ CORE-N33 | ~60 + ~170 test | AC-659–660 | **CORE-N35** | ✓ 390 |
 | CORE-N37 | hotfix e2e flaky (develop แดงหลัง #1118): AC-267 (D1) ที่ 375 วัดช่อง/ปุ่มขณะ padding ของ `discount-apply-button` ยัง transition หลังจบ loading (`transition-all` + `has-[>svg]:px-3`) — รอปุ่มพ้น `aria-busy` และ `getAnimations()` ของปุ่มจบก่อนวัด; กฎ D1 (tolerance 1px) คงเดิม ไม่แก้ layout | `e2e/sfui-26g-discount-field-error.spec.ts` | ~5 test | AC-267 (D1 — ไม่เปลี่ยนถ้อยคำ) | — | — |
+| CORE-N38 | bug: โค้ดที่ใช้ไม่ได้ (`draft`/`inactive`/campaign ไม่อยู่ในช่วง) ทำให้แฟลชหลุด — นับเฉพาะโค้ดที่ active ใน context exclusivity และ hook `validate` (กฎ 220a–c) | `src/workflows/hooks/promotion-exclusivity.ts`, ใหม่ `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts`, ADR-009 (ภาคผนวก 2026-12-26) | ~15 + ~210 test | AC-665 | — | — |
+| CORE-N39 | (ทาง ข — ยังไม่เริ่ม) โค้ดที่ active แต่ไม่ผ่าน rule/currency/limit/งบ campaign ต้องไม่ทำให้แฟลชหลุด: dry run `computeActions` ใน hook ด้วย context `"true"` ถ้าไม่มี action ของโค้ด manual ตัวใดให้ใช้ `"false"` (กฎ 220d) — ต้องตัดสินก่อนว่า dry run ทุกครั้งหรือเฉพาะเมื่อมีแฟลช active (ADR-009 ข้อ 2) | `src/workflows/hooks/promotion-exclusivity.ts`, integration | — | — (ตั้งเมื่อเริ่ม) | **CORE-N38** | — |
 
 ลำดับ: CORE-N32 ☑ → CORE-N33 → CORE-N35 → CORE-N36 → **CORE-N34** (CORE-N34 Depends = CORE-N36; ทำตามกฎ 219 + AC-661) · ทั้งสายแตะ `discount-code/index.tsx` จึงต่อกันเป็น stack ห้ามขนาน ·
 release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ลำพังคือรายการเต็มหน้าที่ owner ไม่ต้องการ) · CORE-N31 (admin) ขนานกับสายนี้ได้ · ไม่มี migration · × feature: ไม่แตะ
@@ -5116,6 +5134,8 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
                                          │ [FREESHIP] ส่งฟรี    [ใช้แล้ว]│      └────────────────────────────┘
                                          └───────────────────────────────┘
 ```
+- ☑ **Q-CORE-N38** (owner 2026-12-26 ตอบ "ก แล้วค่อย ข") (CORE-N38) นิยาม "มี code" ของ context exclusivity: (ก) โค้ดที่ active ตาม `listActivePromotions` → กฎ 220 (CORE-N38);
+  (ข) dry run `computeActions` ครอบโค้ด active ที่ไม่ผ่าน rule/limit/งบ → ตั้งเป็น CORE-N39 ทำภายหลัง · ภาคผนวก ADR-009 2026-12-26
 - ☑ **Q-R76B-1** (owner 2026-12-26 ตอบ ก) (CORE-N35) ใส่โค้ดสำเร็จแล้วปิด dialog ทันที (ล้มแล้วค้างเปิดพร้อม error) → กฎ 217f · ทางเลือกที่ไม่เลือก: (ข) คงเปิด + "ใช้โค้ด X แล้ว"
 - ☑ **Q-R76B-2** (owner 2026-12-26 ตอบ ก) (CORE-N36) ยืนยันแฟลชเป็นหน้าในกล่องเดิม ไม่ซ้อนสองชั้น (คลิกนอกไม่ปิด, ESC = กลับรายการ) → กฎ 218 · ไม่เลือก: (ข) `AlertDialog` ซ้อน
 - ☑ **Q-R76B-3** (owner 2026-12-26 ตอบ ก) (CORE-N35) Dialog กลางจอแบบเดียวทุกขนาด (สูง ≤ 85% เลื่อนในกล่อง) → กฎ 217b, i · ไม่เลือก: (ข) `Sheet` ล่างจอบนมือถือ, (ค) shadcn Drawer (`vaul`)
