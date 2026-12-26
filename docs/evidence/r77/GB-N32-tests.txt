@@ -1,0 +1,26 @@
+GB-N32 — แถบความคืบหน้าของกลุ่มใช้ Progress ของ shadcn (spec 04 กฎ 88, AC-701–703)
+รันในเครื่อง 2026-12-26 (backend :9256 build production, storefront :8256 next build + start)
+
+[shadcn]
+pnpm dlx shadcn@4.23.1 add progress -> สร้าง src/components/ui/progress.tsx (dependency radix-ui/cn มีอยู่แล้ว — package.json/lockfile ไม่เปลี่ยน)
+sha256 e012e1f7e6e66d11229d1233eccf91954edcd9179b418ff1d114dc651b86fd35 (e2e/support/shadcn-ui.json)
+pnpm dlx shadcn@4.23.1 add progress --dry-run --diff -> "No changes."
+
+[red ก่อนแก้]
+- unit src/gb-n32-group-progress.test.tsx: 2 failed — progressbar ไม่มี data-slot="progress" (/g/ และแถวหน้ารายการ)
+- e2e e2e/gb-n32-group-progress.spec.ts บน build ของ develop: ล้มที่ data-slot="progress"
+- baseline: ตัดเฉพาะ assertion data-slot แล้วรันบน build ของ develop -> 2 passed (สูง 8px, สีพื้นเท่า bg-muted, overflow hidden,
+  ส่วนที่เติม rgb(23, 23, 23) เห็น 40%, มุมโค้งเต็ม, ชื่อ/ค่า a11y) = computed style ที่ต้องคง
+
+[green]
+unit
+  src/gb-n32-group-progress.test.tsx                                             2 passed
+  pnpm --filter storefront test:unit                                             266 files / 3697 tests passed
+  pnpm --filter storefront test:e2e:unit                                         434 passed
+e2e (chromium)
+  e2e/gb-n32-group-progress.spec.ts (390 + 1280)                                 2 passed
+  spec ที่อ้างหน้า /g/ หรือ /group-buy/<id> หรือ progressbar 25 ไฟล์ (รวม sfui-5e-features, group-buy-group-page,
+  gb-n23-group-list, gb-n26-group-page-edge, group-buy-join, sfui-19-button-size, sfui-26l-group-join-layout ฯลฯ)
+                                                                                 104 passed, 2 skipped (ต้องใช้ Stripe จริง — ไม่มี key ในเครื่อง)
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน
