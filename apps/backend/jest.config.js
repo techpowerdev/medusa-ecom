@@ -11,9 +11,19 @@ module.exports = {
         },
       },
     ],
+    // CORE-N43 (AC-683): unit ของ widget admin render component จริง (.tsx) — แยก entry เพราะ parser tsx อ่าน `<T>x` ใน .ts ไม่ได้
+    "^.+\\.tsx$": [
+      "@swc/jest",
+      {
+        jsc: {
+          parser: { syntax: "typescript", tsx: true },
+          transform: { react: { runtime: "automatic" } },
+        },
+      },
+    ],
   },
   testEnvironment: "node",
-  moduleFileExtensions: ["js", "ts", "json"],
+  moduleFileExtensions: ["js", "ts", "tsx", "json"],
   modulePathIgnorePatterns: ["dist/", "<rootDir>/.medusa/"],
   // OPS-47 (spec 07 กฎข้อ 27f): @tanstack/react-table 9 (ผ่าน DataTable ของ @medusajs/ui 4.3) และ path-to-regexp 9 (express5-matchers —
   // review #688) เป็น ESM-only → ให้ swc แปลงด้วย (รูปแบบครอบ path `.pnpm/<pkg>@…` ของ pnpm) ส่วน node_modules อื่นยังไม่แปลงเหมือนเดิม

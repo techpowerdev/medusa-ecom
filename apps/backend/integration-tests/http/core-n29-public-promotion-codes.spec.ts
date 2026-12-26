@@ -1,11 +1,14 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import type { IPromotionModuleService, MedusaContainer, RemoteQueryFunction } from "@medusajs/framework/types"
-import { createApiKeysWorkflow, createPromotionsWorkflow } from "@medusajs/medusa/core-flows"
+import { createApiKeysWorkflow, createProductsWorkflow, createPromotionsWorkflow } from "@medusajs/medusa/core-flows"
 import winston from "winston"
 import { AFFILIATE_MODULE } from "../../src/modules/affiliate"
 import type AffiliateModuleService from "../../src/modules/affiliate/service"
 import { PUBLIC_PROMOTION_FILTERS, PUBLIC_PROMOTION_SCAN_LIMIT } from "../../src/lib/public-promotion"
+import { createGroupBuyCampaignWorkflow, type CreateGroupBuyCampaignInput } from "../../src/workflows/group-buy/campaign"
+import { setGroupBuyCampaignStatusWorkflow } from "../../src/workflows/group-buy/campaign-status"
+import { createGroupWorkflow } from "../../src/workflows/group-buy/create-group"
 
 jest.setTimeout(240 * 1000)
 
@@ -97,6 +100,54 @@ async function createGroupBuyCodes(container: MedusaContainer) {
   await createPromotionsWorkflow(container).run({ input: { promotionsData: [...gb, ...gbt] as never } })
 }
 
+// CORE-N43 (AC-681): promotion จริงของซื้อแบบกลุ่ม — ต้นแบบ GBT-* (link group_buy_campaign) + GB-* ของกลุ่ม (link group_buy_group)
+// แล้วแก้ผ่าน Promotion module ตรง (ข้าม guard ของ admin — จำลองข้อมูลที่เปลี่ยนทางอื่น กฎ 211c): code ไม่ขึ้นต้น GB + ธง + active
+// → เหลือ link เป็นเหตุผลเดียวที่ route ต้องตัด (กฎ 209d)
+async function createLinkedGroupBuyPromotions(container: MedusaContainer) {
+  const { result: products } = await createProductsWorkflow(container).run({
+    input: {
+      products: [{ title: "CORE-N43 shirt", options: [{ title: "Size", values: ["S"] }], variants: [{ title: "S", options: { Size: "S" } }] }],
+    },
+  })
+  const { result: gbCampaign } = await createGroupBuyCampaignWorkflow(container).run({
+    input: {
+      name: "CORE-N43",
+      target_type: "orders",
+      target_value: 3,
+      group_mode: "pool",
+      starts_at: new Date(Date.now() - hourMs).toISOString(),
+      ends_at: new Date(Date.now() + 10 * hourMs).toISOString(),
+      application_method: {
+        type: "percentage",
+        target_type: "items",
+        allocation: "each",
+        max_quantity: 10,
+        value: 30,
+        target_rules: [{ attribute: "items.product.id", operator: "in", values: [products[0].id] }],
+      },
+      rules: [{ attribute: "currency_code", operator: "in", values: ["thb"] }],
+    } as CreateGroupBuyCampaignInput,
+  })
+  await setGroupBuyCampaignStatusWorkflow(container).run({ input: { id: gbCampaign.id, status: "active" } })
+  const { result: group } = await createGroupWorkflow(container).run({ input: { campaign_id: gbCampaign.id, kind: "pool" } })
+
+  const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+  const [{ data: campaigns }, { data: groups }] = await Promise.all([
+    query.graph({ entity: "group_buy_campaign", fields: ["promotion.id", "promotion.code"], filters: { id: gbCampaign.id } }),
+    query.graph({ entity: "group_buy_group", fields: ["promotion.id", "promotion.code"], filters: { id: group.id } }),
+  ])
+  const template = campaigns[0].promotion as { id: string; code: string }
+  const groupPromotion = groups[0].promotion as { id: string; code: string }
+  expect(template.code).toMatch(/^GBT-/)
+  expect(groupPromotion.code).toMatch(/^GB-/)
+
+  await container.resolve<IPromotionModuleService>(Modules.PROMOTION).updatePromotions([
+    { id: template.id, code: "LINKTPL", status: "active", metadata: FLAG },
+    { id: groupPromotion.id, code: "LINKGRP", metadata: FLAG },
+  ] as never)
+  return { templateId: template.id, groupPromotionId: groupPromotion.id }
+}
+
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     let storeHeaders: { headers: Record<string, string> }
@@ -144,6 +195,32 @@ medusaIntegrationTestRunner({
         expect(post.status).toBe(404)
       })
 
+      // CORE-N43 (AC-681): ช่อง group buy ของกฎ 209d บน DB จริง — GB-* ที่มีธงแต่ไม่มี link และ promotion ที่มี link แต่ code ไม่ขึ้นต้น GB
+      it("GB-*/gbt-* ที่มีธง และ promotion ที่มี link group_buy_group/group_buy_campaign (code อื่น) → ไม่อยู่ในผล", async () => {
+        const container = getContainer()
+        const { templateId, groupPromotionId } = await createLinkedGroupBuyPromotions(container)
+        await container
+          .resolve<IPromotionModuleService>(Modules.PROMOTION)
+          .createPromotions([promo("PUB10"), promo("GB-FLAGGED"), promo("gbt-flagged")])
+
+        // ทุกตัวผ่าน filter ใน DB (มีธง active ไม่ automatic) และ link อ่านได้ผ่าน query.graph — การตัดมาจากกฎ 209d ไม่ใช่ filter
+        const query = container.resolve<RemoteQueryFunction>(ContainerRegistrationKeys.QUERY)
+        const { data } = await query.graph({
+          entity: "promotion",
+          fields: ["id", "code", "group_buy_group.id", "group_buy_campaign.id"],
+          filters: PUBLIC_PROMOTION_FILTERS as never,
+          pagination: { take: 100 },
+        })
+        expect(data.map((p) => p.code).sort()).toEqual(["GB-FLAGGED", "LINKGRP", "LINKTPL", "PUB10", "gbt-flagged"])
+        const byId = new Map(data.map((p) => [p.id, p as { group_buy_group?: { id?: string }; group_buy_campaign?: { id?: string } }]))
+        expect(byId.get(groupPromotionId)?.group_buy_group?.id).toBeTruthy()
+        expect(byId.get(templateId)?.group_buy_campaign?.id).toBeTruthy()
+
+        const res = await settle(api.get("/store/promotion-codes", storeHeaders))
+        expect(res.status).toBe(200)
+        expect(res.data.promotion_codes.map((c: { code: string }) => c.code)).toEqual(["PUB10"])
+      })
+
       it("ไม่มีโค้ดสาธารณะ → 200 รายการว่าง", async () => {
         const res = await settle(api.get("/store/promotion-codes", storeHeaders))
         expect(res).toEqual({ status: 200, data: { promotion_codes: [] } })
@@ -186,6 +263,24 @@ medusaIntegrationTestRunner({
           "PUB10",
           "PUBFIX",
         ])
+      })
+
+      // CORE-N43 (AC-682): pagination.order ของ route มีผลจริงใน DB — เกินเพดานแล้วต้องได้แถวใหม่สุด ไม่ใช่แถวเก่าสุดตามลำดับ insert
+      it("โค้ดมีธงเก่า 200 ตัว + ใหม่ 1 ตัว → ตัวใหม่อยู่ในผล (อ่าน created_at ใหม่ก่อน)", async () => {
+        const container = getContainer()
+        const old = Array.from({ length: PUBLIC_PROMOTION_SCAN_LIMIT }, (_, i) => promo(`OLD${String(i).padStart(3, "0")}`))
+        await createPromotionsWorkflow(container).run({ input: { promotionsData: old as never } })
+        // created_at ต่างจากชุดแรกแน่นอน (คนละ transaction และเวลา DB ละเอียดระดับ µs)
+        await new Promise((r) => setTimeout(r, 50))
+        await container.resolve<IPromotionModuleService>(Modules.PROMOTION).createPromotions([
+          // ends_at ใกล้สุด → ถ้าถูกอ่านต้องอยู่อันดับแรกของผล (กฎ 210d)
+          promo("ZNEWEST", { campaign: campaign("newest", { ends_at: new Date(Date.now() + 2 * hourMs) }) }),
+        ])
+
+        const res = await settle(api.get("/store/promotion-codes", storeHeaders))
+        expect(res.status).toBe(200)
+        expect(res.data.promotion_codes).toHaveLength(20)
+        expect(res.data.promotion_codes[0].code).toBe("ZNEWEST")
       })
 
       it("โค้ดมีธง 201 ตัว → อ่านไม่เกิน 200 แถว, logger.warn 1 ครั้ง (ไม่มี code ใน log), ส่ง 20 ตัว", async () => {

@@ -1,0 +1,89 @@
+# CORE-N43 — ผลทดสอบ (spec 01 AC-681–683; test gap backend r76) — Medusa 2.23.1
+
+## integration: TEST_TYPE=integration:http jest integration-tests/http/core-n29-public-promotion-codes.spec.ts
+PASS integration-tests/http/core-n29-public-promotion-codes.spec.ts (22.478 s)
+    AC-641 — เฉพาะโค้ดที่มีธงและใช้ได้ตอนนี้
+      ✓ ไม่ login → 200 มีเฉพาะ PUB10, PUBFIX, PERCUST ในรูปสาธารณะ; POST → 404 (521 ms)
+      ✓ GB-*/gbt-* ที่มีธง และ promotion ที่มี link group_buy_group/group_buy_campaign (code อื่น) → ไม่อยู่ในผล (521 ms)
+      ✓ ไม่มีโค้ดสาธารณะ → 200 รายการว่าง (160 ms)
+    AC-642 (2) — filter ตัดใน DB ไม่โตตามจำนวน GB-*
+      ✓ ทาง ①: PUBLIC_PROMOTION_FILTERS ได้เฉพาะ promotion ที่มีธง active ไม่ automatic (334 ms)
+      ✓ โค้ดมีธงเก่า 200 ตัว + ใหม่ 1 ตัว → ตัวใหม่อยู่ในผล (อ่าน created_at ใหม่ก่อน) (429 ms)
+      ✓ โค้ดมีธง 201 ตัว → อ่านไม่เกิน 200 แถว, logger.warn 1 ครั้ง (ไม่มี code ใน log), ส่ง 20 ตัว (326 ms)
+Tests:       6 passed, 6 total
+
+## ความไวของ test (mutation ชั่วคราวในเครื่อง แล้วคืนค่า — ไม่ commit)
+- route.ts order: { created_at: "ASC" } → AC-682 ✕ (Expected "ZNEWEST" Received "OLD000")
+- public-promotion.ts ตัดเช็ก link เหลือแค่ prefix GB → AC-681 ✕ (LINKGRP/LINKTPL หลุดเข้าผล)
+- widget: invalidate lists() → detail(id), testid hint เปลี่ยน → AC-683 ✕ 4 test
+
+## unit: TEST_TYPE=unit jest --verbose src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts
+PASS src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts
+  config (กฎ 212)
+    ✓ id literal + zone promotion.details.side (5 ms)
+  render (กฎ 212a, c, d)
+    ✓ promotion ปกติ ไม่มีธง → Switch role=switch ปิด เปิดได้, หัวข้อ en, ไม่มี hint (149 ms)
+    ✓ metadata.storefront_public = true → aria-checked true; "true" string → ปิด (กฎ 212a) (26 ms)
+    ✓ ข้อห้าม (automatic) + ปิดอยู่ → Switch disabled + hint ข้อความ en (12 ms)
+    ✓ ข้อห้ามแต่เปิดอยู่ → Switch ยังกดปิดได้ (กฎ 211a) (17 ms)
+    ✓ status draft → hint inactive แต่ Switch เปิดได้ (14 ms)
+    ✓ campaign ยังไม่ถึง starts_at → hint not_started (กฎ 224) แต่ Switch เปิดได้ (8 ms)
+    ✓ ลิงก์แชร์: storefront_url → URL เต็ม + ปุ่ม Copy; null → path; ยังโหลด → ไม่แสดง (20 ms)
+    ✓ code ผิดรูปแบบ → ไม่มีลิงก์แชร์ (ไม่ขึ้นกับสวิตช์ — กฎ 212d) (1 ms)
+  การบันทึก (กฎ 212b) — ค่าที่ widget ส่งให้ useMutation
+    ✓ mutationFn → sdk.admin.promotion.update(id, { metadata: { storefront_public } }) (3 ms)
+    ✓ onSuccess → invalidate promotionsQueryKeys.detail(id) + lists() แล้ว toast.success (2 ms)
+    ✓ onError → toast.error ข้อความจาก backend; ไม่มีข้อความ → saveFailed (1 ms)
+PASS src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts
+  isStorefrontPublic (กฎ 212a)
+    ✓ true เฉพาะ boolean true (2 ms)
+  storefrontPublicHint (กฎ 212c)
+    ✓ promotion ปกติที่ active → null (สวิตช์เปิดได้ ไม่มี hint)
+    ✓ automatic → สวิตช์ disabled (1 ms)
+    ✓ buyget → สวิตช์ disabled
+    ✓ group_buy → สวิตช์ disabled
+    ✓ group_buy → สวิตช์ disabled (1 ms)
+    ✓ fixed_shipping → สวิตช์ disabled
+    ✓ code_format → สวิตช์ disabled
+    ✓ code_format → สวิตช์ disabled
+    ✓ เหตุผลแรกตามลำดับของกฎ 209 (automatic มาก่อน code ผิดรูปแบบ)
+    ✓ status ≠ active → hint แสดงเมื่อเปิดใช้งาน (สวิตช์ยังเปิดได้)
+    ✓ campaign หมดเวลา (ends_at ≤ now) → hint หมดเวลา (สวิตช์ยังเปิดได้) (1 ms)
+    ✓ campaign ยังไม่เริ่ม (starts_at > now) → hint ยังไม่เริ่ม (สวิตช์ยังเปิดได้)
+    ✓ ลำดับ hint สถานะ: inactive → not_started → expired
+    ✓ ข้อห้ามมาก่อนสถานะ
+  storefrontPromoLink (กฎ 212d)
+    ✓ PROMO_LINK_CODE ของ admin ตรงกับของ backend (กฎ 209h)
+    ✓ มี storefront_url → URL เต็ม /th/promo/<code>
+    ✓ ไม่มี storefront_url (dev ไม่ตั้ง) → path
+    ✓ code ไม่ผ่าน PROMO_LINK_CODE หรือไม่มี code → null (ไม่ขึ้นกับสวิตช์) (1 ms)
+    ✓ code ใส่ด้วย encodeURIComponent
+  ข้อความของ widget (กฎ 212a, ADR-031)
+    ✓ storefrontPublic.title มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.switchLabel มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.linkLabel มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.copyLink มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.saved มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.saveFailed มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.automatic มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.buyget มีทั้ง en/th และ th มีอักษรไทย (1 ms)
+    ✓ storefrontPublic.hint.group_buy มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.fixed_shipping มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.code_format มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.inactive มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.not_started มีทั้ง en/th และ th มีอักษรไทย
+    ✓ storefrontPublic.hint.expired มีทั้ง en/th และ th มีอักษรไทย
+    ✓ hint not_started (กฎข้อ 224): en/th ตรงตัว
+    ✓ en ของหัวข้อ = Storefront code list และ th = แสดงในรายการโค้ดของร้าน
+    ✓ hint แปลตอนเรียก (2 ms)
+Test Suites: 2 passed, 2 total
+Tests:       49 passed, 49 total
+Snapshots:   0 total
+Time:        2.535 s
+Ran all test suites matching /src\/admin\/__tests__\/promotion-storefront-public-widget.unit.spec.ts|src\/admin\/lib\/__tests__\/promotion-storefront-public.unit.spec.ts/i.
+
+## unit ทั้งชุด backend: pnpm --filter backend test:unit
+Test Suites: 172 passed, 172 total
+Tests:       3402 passed, 3402 total
+
+## pnpm lint (0 error) && pnpm typecheck && pnpm --filter backend build: ผ่าน

@@ -1,8 +1,6 @@
 // CORE-N31 (spec 01 กฎข้อ 212, AC-644): widget สวิตช์ "แสดงในรายการโค้ดของร้าน" + ลิงก์แชร์ของหน้า detail ของ promotion
+// widget render จริงอยู่ที่ `src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts` (CORE-N43 AC-683)
 // jest ตั้ง instance แยก lng=en ไว้ที่ `src/admin/__tests__/i18n-setup.ts` — test ที่เปลี่ยนภาษาคืนเป็น en ใน afterEach
-import { readFileSync } from "fs"
-import { join } from "path"
-
 import { getI18n } from "react-i18next"
 
 import { PROMO_LINK_CODE as BACKEND_PROMO_LINK_CODE } from "../../../lib/public-promotion"
@@ -168,41 +166,5 @@ describe("ข้อความของ widget (กฎ 212a, ADR-031)", () => {
     expect(storefrontPublicHintMessage("inactive")).toBe(at("en", "storefrontPublic.hint.inactive"))
     await getI18n().changeLanguage("th")
     expect(storefrontPublicHintMessage("inactive")).toBe(at("th", "storefrontPublic.hint.inactive"))
-  })
-})
-
-describe("widget (กฎ 212)", () => {
-  const src = readFileSync(join(__dirname, "../../widgets/promotion-storefront-public.tsx"), "utf8")
-
-  it("id literal + zone promotion.details.side", () => {
-    expect(src).toMatch(/id: "promotion-storefront-public"/)
-    expect(src).toMatch(/zone: "promotion\.details\.side"/)
-  })
-
-  it("Switch/Copy/toast ของ @medusajs/ui + testid ตามกฎ", () => {
-    expect(src).toMatch(/import\s*{[^}]*\bSwitch\b[^}]*}\s*from\s*"@medusajs\/ui"/)
-    expect(src).toMatch(/import\s*{[^}]*\bCopy\b[^}]*}\s*from\s*"@medusajs\/ui"/)
-    expect(src).toMatch(/import\s*{[^}]*\btoast\b[^}]*}\s*from\s*"@medusajs\/ui"/)
-    for (const id of ["promotion-storefront-public-switch", "promotion-storefront-public-hint", "promotion-storefront-link"]) {
-      expect(src).toContain(`data-testid="${id}"`)
-    }
-  })
-
-  it("update ผ่าน JS SDK แล้ว invalidate promotionsQueryKeys detail + lists", () => {
-    expect(src).toMatch(/sdk\.admin\.promotion\.update\(/)
-    expect(src).toMatch(/import\s*{[^}]*\bpromotionsQueryKeys\b[^}]*}\s*from\s*"@medusajs\/dashboard\/hooks"/)
-    expect(src).toMatch(/promotionsQueryKeys\.detail\(/)
-    expect(src).toMatch(/promotionsQueryKeys\.lists\(\)/)
-  })
-
-  it("กันกดซ้ำ: useSingleFlight + disabled ระหว่างส่ง", () => {
-    expect(src).toMatch(/useSingleFlight\(\)/)
-    expect(src).toMatch(/disabled=\{/)
-  })
-
-  it("storefront-url ด้วย useQuery key คงที่ staleTime Infinity", () => {
-    expect(src).toMatch(/queryKey: \["storefront-url"\]/)
-    expect(src).toMatch(/staleTime: Infinity/)
-    expect(src).toMatch(/\/admin\/storefront-url/)
   })
 })

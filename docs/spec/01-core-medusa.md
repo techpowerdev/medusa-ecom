@@ -5153,7 +5153,7 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 | CORE-N40 | ตรวจ `GET /store/products?id=` ที่ยังคืนสินค้าที่ถอดออกจาก sales channel แล้ว (ขณะที่ `/store/products/<id>` = 404) — พฤติกรรมของ Medusa หรือ publishable key/ข้อมูล แล้วแก้หรือเขียน ADR | qa #1119 | — | ☐ |
 | CORE-N41 | โค้ดสาธารณะที่มี rule region/country/sales channel/currency ยังแสดงในรายการต่อทุกคน (ใส่แล้ว Medusa ปฏิเสธ — ไม่มีส่วนลดผิด) → กรองหรือบอกเงื่อนไขบนการ์ด | review #1099 | — | ☐ |
 | CORE-N42 | test ว่า `expireSession` (`lib/data/session.ts`) เรียก `removePendingPromoCookie` จริง (`core-102` แค่ mock) | review #1124 | — | ☐ |
-| CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☐ |
+| CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☑ |
 | CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☑ |
 | CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
 | CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus | review #1106 | — | ☐ |
@@ -5166,3 +5166,17 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
      `en` "The campaign hasn't started yet. This code is shown once it starts." · `th` "ยังไม่ถึงเวลาเริ่มแคมเปญ จะแสดงเมื่อเริ่มแล้ว"; widget ไม่เปลี่ยน (แสดง hint ตามผล helper)
 - ☑ AC-680 (CORE-N44, กฎ 224) unit `src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts`: `starts_at` หลัง now 1 วินาที → `{ hint: "not_started", blocked: false }`;
   `starts_at` = now หรือ null → `null`; status `draft` + ยังไม่เริ่ม → `inactive`; ยังไม่เริ่ม + `ends_at` ผ่านแล้ว → `not_started`; key i18n มีทั้ง en/th ตรงตัว (th มีอักษรไทย)
+
+### CORE-N43 — test gap backend r76 (AC-681–683 — test ล้วน ไม่มีกฎใหม่ ไม่เปลี่ยนพฤติกรรม)
+- ☑ AC-681 (CORE-N43, กฎ 209d/210) integration `integration-tests/http/core-n29-public-promotion-codes.spec.ts`: ต้นแบบ `GBT-*` (workflow สร้างแคมเปญ — link `group_buy_campaign`)
+  และ `GB-*` ของกลุ่ม (workflow สร้างกลุ่ม — link `group_buy_group`) ที่แก้ผ่าน Promotion module ตรงเป็น code `LINKTPL`/`LINKGRP` + ธง + active (จำลองข้อมูลที่ไม่ผ่าน guard — กฎ 211c)
+  + `GB-FLAGGED`/`gbt-flagged` มีธงไม่มี link + `PUB10` → `query.graph` ด้วย `PUBLIC_PROMOTION_FILTERS` ได้ทั้ง 5 ตัวพร้อม `group_buy_group.id`/`group_buy_campaign.id` ของตัวที่มี link
+  (การตัดมาจากกฎ 209d ไม่ใช่ filter) และ `GET /store/promotion-codes` ได้ `["PUB10"]` เท่านั้น
+- ☑ AC-682 (CORE-N43, กฎ 210a1) integration ไฟล์เดียวกัน: โค้ดมีธง `PUBLIC_PROMOTION_SCAN_LIMIT` ตัวสร้างก่อน + `ZNEWEST` สร้างทีหลัง (`ends_at` ใกล้สุด) → ผล 20 ตัวและตัวแรก = `ZNEWEST`
+  (พิสูจน์ว่า `pagination.order: { created_at: "DESC" }` มีผลใน DB — เปลี่ยนเป็น `ASC` แล้ว test ล้ม ได้ `OLD000`)
+- ☑ AC-683 (CORE-N43, กฎ 212/224) unit `src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts` แทน describe "widget (กฎ 212)" ที่จับ source ด้วย regex ใน
+  `src/admin/lib/__tests__/promotion-storefront-public.unit.spec.ts` (ลบออก): render widget จริงด้วย `react-dom/server` (Switch/Copy/Container ของ `@medusajs/ui` จริง; ไม่เพิ่ม dependency —
+  `jest.config.js` เพิ่ม transform `.tsx`) → `config` = `{ id: "promotion-storefront-public", zone: "promotion.details.side" }`; Switch `role="switch"` `aria-checked` ตามธง (boolean เท่านั้น);
+  ข้อห้าม + ปิดอยู่ → `disabled` + hint en; ข้อห้ามแต่เปิดอยู่ → กดปิดได้; draft → hint `inactive`; ยังไม่เริ่ม → hint `not_started`; ลิงก์แชร์ URL เต็ม/path/ไม่แสดงระหว่างโหลด/code ผิดรูปแบบไม่แสดง
+  + ปุ่ม Copy `aria-label`; ค่าที่ส่งให้ `useMutation` จริง: `mutationFn` → `sdk.admin.promotion.update(id, { metadata: { storefront_public } })`, `onSuccess` → invalidate
+  `promotionsQueryKeys.detail(id)` + `lists()` แล้ว `toast.success`, `onError` → `toast.error` ข้อความ backend/`saveFailed` (การคลิกจริง + กันกดซ้ำยังตรวจใน e2e admin AC-644)
