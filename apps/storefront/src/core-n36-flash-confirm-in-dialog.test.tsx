@@ -8,6 +8,8 @@ import type { PublicPromotionCode } from "@lib/util/public-promotion"
 // CORE-N36 (spec 01 กฎข้อ 218, AC-659): ตะกร้ามีแฟลช → ยืนยันเป็น "หน้ายืนยัน" ในกล่อง `discount-dialog` เดิม (ไม่ซ้อน AlertDialog)
 // render `DiscountCode` ของจริง (ไม่ mock Dialog/Button — บทเรียน PAY-16) mock แค่ server action
 const applyPromotions = vi.fn()
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
 }))
@@ -76,8 +78,9 @@ const pressEscape = async () => {
   })
 }
 /**
- * คลิก overlay ของ dialog: Radix Dialog เลื่อนการปิดจาก pointerdown นอกกล่องไปที่ click (`deferPointerDownOutside`)
- * และผูก pointerdown ของ document หลัง setTimeout(0) ตอน mount — จึงรอ 1 tick แล้วยิง pointerdown → click
+ * คลิก overlay ของ dialog แบบลำดับ event ของ browser (pointerdown → click): DialogContent ส่ง `deferPointerDownOutside`
+ * ให้ DismissableLayer — @radix-ui/react-dismissable-layer 1.2.1 (ที่ติดตั้ง) รอ click ก่อน dismiss เมื่อ `button === 0`
+ * ไม่ดู `pointerType` (`MouseEvent` ของ jsdom ไม่มี) และผูก pointerdown ของ document หลัง setTimeout(0) ตอน mount — จึงรอ 1 tick ก่อนยิง
  */
 const clickOverlay = async () => {
   await act(async () => {
@@ -189,6 +192,21 @@ describe("CORE-N36: หน้ายืนยันแฟลชในกล่อ
     expect(dialog()).not.toBeNull()
     expect(byTestId("public-promo-confirm")).toBeNull()
     expect(applyPromotions).toHaveBeenCalledTimes(1)
+  })
+
+  it("(218c, review #1120) ยืนยันแล้วล้ม → focus กลับปุ่มการ์ดเดิมหลัง action จบ (ไม่ตกที่ container ของกล่อง)", async () => {
+    let resolve!: (v: unknown) => void
+    applyPromotions.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+    await render({ cart: cart(), publicCodes: [pub("PUB10"), pub("OTHER")], flashUnits: { l1: 1 } })
+    await openDialog()
+    await enterConfirm("OTHER")
+    await click(byTestId("public-promo-confirm-apply"))
+    // ระหว่างส่ง ปุ่มการ์ด disabled (busy) — ยังไม่ย้าย focus
+    await vi.waitFor(() => expect(applyOf("OTHER")!.disabled).toBe(true))
+    await act(async () => resolve({ ok: true, codes: ["SAVE5"] }))
+    await vi.waitFor(() => expect(byTestId("public-promo-error")).not.toBeNull())
+    await vi.waitFor(() => expect(document.activeElement).toBe(applyOf("OTHER")))
+    expect(document.activeElement).not.toBe(dialog())
   })
 
   it("(218d) ไฟล์ DiscountCode ไม่ import alert-dialog", async () => {

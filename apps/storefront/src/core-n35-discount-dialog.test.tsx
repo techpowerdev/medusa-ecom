@@ -10,6 +10,8 @@ import type { PublicPromotionCode } from "@lib/util/public-promotion"
 // CORE-N35 (spec 01 กฎข้อ 217, AC-655–656): ช่องกรอกโค้ด + การ์ดโค้ดสาธารณะอยู่ใน Dialog `discount-dialog`
 // render `DiscountCode` ของจริง (ไม่ mock Dialog/Button — บทเรียน PAY-16) mock แค่ server action
 const applyPromotions = vi.fn()
+// CORE-N34: DiscountCode import server action ของโค้ดที่รอใช้ (ไฟล์ server ใช้ `server-only`) — test นี้ไม่ส่ง `pendingPromo`
+vi.mock("@lib/data/pending-promo", () => ({ applyPendingPromotion: vi.fn(), dismissPendingPromotion: vi.fn() }))
 vi.mock("@lib/data/cart", () => ({
   applyPromotions: (...a: unknown[]) => applyPromotions(...a),
 }))
@@ -84,7 +86,10 @@ const pressEscape = async () => {
     )
   })
 }
-/** คลิก overlay: Radix Dialog ปิดจาก pointerdown นอกกล่องเมื่อได้ click (`deferPointerDownOutside`) — listener ผูกหลัง setTimeout(0) */
+/**
+ * คลิก overlay (pointerdown → click แบบ browser): `deferPointerDownOutside` ของ DialogContent — dismissable-layer 1.2.1 (ที่ติดตั้ง)
+ * รอ click ก่อน dismiss เมื่อ `button === 0` ไม่ดู `pointerType` (`MouseEvent` ของ jsdom ไม่มี); listener ผูกหลัง setTimeout(0)
+ */
 const clickOverlay = async () => {
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0))

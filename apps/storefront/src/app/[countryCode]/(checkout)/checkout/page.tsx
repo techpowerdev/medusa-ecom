@@ -1,5 +1,5 @@
 import { retrieveCart } from "@lib/data/cart"
-import { getAuthHeaders } from "@lib/data/cookies"
+import { getAuthHeaders, getPendingPromoCookie } from "@lib/data/cookies"
 import { retrieveCustomer } from "@lib/data/customer"
 import { redirectIfStaleSession } from "@lib/data/session"
 import { getCartFlashAllocations } from "@lib/data/flash-sales"
@@ -7,10 +7,12 @@ import { findOrderIdByCart } from "@lib/data/orders"
 import { listPublicPromotionCodes } from "@lib/data/promotions"
 import { pendingShippingOptions } from "@lib/data/shipping-pending-options"
 import { flashUnitsByLine, mayHaveFlashAllocation } from "@lib/util/flash-sale"
+import { isPromoLinkCode } from "@lib/util/public-promotion"
 import { CART_ID_RE, CURRENT_PATH_HEADER, loginPathForReturn, safeReturnTo } from "@lib/util/login-return"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
 import CheckoutForm from "@modules/checkout/templates/checkout-form"
 import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
+import { PendingPromoDiscard } from "@modules/cart/components/pending-promo-notice/discard"
 import { Metadata } from "next"
 import { headers } from "next/headers"
 import { notFound, redirect } from "next/navigation"
@@ -67,11 +69,13 @@ export default async function Checkout(props: {
   // EV-29b (spec 02 กฎข้อ 45): option ที่กรองแล้วของแถวค่าจัดส่งใน summary (ขอเฉพาะ cart ไม่ใช่ digital-only ที่มี method;
   // request เดียวกับ `CheckoutForm` (force-cache tag fulfillment) — `CheckoutForm` เป็น sibling จึงส่ง options ของมันมาไม่ได้)
   // CORE-N32 (spec 01 กฎข้อ 214a): โค้ดสาธารณะครั้งเดียวต่อหน้า (cache ADR-017; ล้ม → [])
-  const [customer, allocation, shippingOptions, publicCodes] = await Promise.all([
+  // CORE-N34 (spec 01 กฎข้อ 216c, 219b): cookie โค้ดที่รอใช้ (ตรวจรูปแบบทุกครั้ง) → notice ใน DiscountCode ของสรุป
+  const [customer, allocation, shippingOptions, publicCodes, pendingRaw] = await Promise.all([
     retrieveCustomer(),
     mayHaveFlashAllocation(cart.items ?? [], cart.promotions) ? getCartFlashAllocations(cart.id) : null,
     pendingShippingOptions(cart),
     listPublicPromotionCodes(),
+    getPendingPromoCookie(),
   ])
   const currentStep = typeof step === "string" ? step : undefined
 
@@ -85,8 +89,10 @@ export default async function Checkout(props: {
         cart={cart}
         flashUnits={flashUnitsByLine(allocation)}
         publicCodes={publicCodes}
+        pendingPromo={isPromoLinkCode(pendingRaw) ? pendingRaw : undefined}
         shippingOptions={shippingOptions}
       />
+      {!!pendingRaw && !isPromoLinkCode(pendingRaw) && <PendingPromoDiscard />}
     </div>
   )
 }

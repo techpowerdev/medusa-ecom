@@ -1,4 +1,5 @@
 import "server-only"
+import { PENDING_PROMO_COOKIE } from "@lib/util/public-promotion"
 import { cookies as nextCookies } from "next/headers"
 
 export const getAuthHeaders = async (): Promise<
@@ -192,4 +193,19 @@ export const removeCartId = async () => {
   cookies.set("_medusa_cart_id", "", {
     maxAge: -1,
   })
+}
+
+// CORE-N34 (spec 01 กฎข้อ 216): ค่าดิบของ cookie โค้ดที่รอใช้ — ผู้อ่านตรวจ `isPromoLinkCode` เอง (cookie ถูกแก้ได้)
+// ตั้ง cookie อยู่ใน route `app/[countryCode]/promo/[code]` (NextResponse); ลบเมื่อใช้แล้ว/ใช้ไม่ได้/กดไม่ใช้/logout/JWT หมด — คงไว้ตอน login (กฎข้อ 216e)
+export const getPendingPromoCookie = async (): Promise<string | undefined> => {
+  try {
+    return (await nextCookies()).get(PENDING_PROMO_COOKIE)?.value || undefined
+  } catch {
+    return undefined
+  }
+}
+
+export const removePendingPromoCookie = async () => {
+  const cookies = await nextCookies()
+  cookies.set(PENDING_PROMO_COOKIE, "", { maxAge: -1, path: "/" })
 }
