@@ -236,25 +236,26 @@ describe("GB-N26 หน้ากลุ่ม /g/ กรณีขอบ (AC-626)"
 })
 
 // GB-N27 (spec 04 กฎ 81, AC-673): admin ตั้ง ended ก่อน ends_at — backend ส่ง campaign.live = false (กลุ่มยัง open)
+// GB-N39 (กฎ 89): ข้อความสิ้นสุดย้ายจาก group-join-unavailable[campaign_ended] เป็น group-campaign-ended (หน้าสิ้นสุด — ดู describe GB-N39)
 describe("GB-N27 แคมเปญที่ admin ปิดก่อน ends_at (AC-673)", () => {
-  it("live false + กลุ่ม open ยังไม่หมดเวลา → group-join-unavailable[campaign_ended] ข้อความไทย ไม่มีฟอร์ม join/ลิงก์กลุ่มอื่น", async () => {
+  it("live false + กลุ่ม open ยังไม่หมดเวลา → group-campaign-ended ข้อความไทย ไม่มีฟอร์ม join/ลิงก์กลุ่มอื่น", async () => {
     data.view = view({}, { live: false })
     await show()
-    const box = one("group-join-unavailable")
-    expect(box?.getAttribute("data-reason")).toBe("campaign_ended")
+    const box = one("group-campaign-ended")
     expect(box?.textContent).toBe(GROUP_CAMPAIGN_ENDED_LABEL)
     expect(box?.textContent).toMatch(/[\u0E00-\u0E7F]/)
     expect(one("group-join-button")).toBeNull()
     expect(one("group-join")).toBeNull()
     expect(one("group-other-groups-link")).toBeNull()
-    expect(one("group-progress")).not.toBeNull()
+    expect(one("group-progress")).toBeNull()
   })
 
   it("live false ชนะสถานะอื่น (sold_out/full/mine) และกลุ่มที่ไม่ open → ไม่มีลิงก์กลุ่มอื่น", async () => {
     signedIn([membership("g")])
     data.view = view({ progress_people: 3 }, { live: false, sold_out: true })
     await show()
-    expect(one("group-join-unavailable")?.getAttribute("data-reason")).toBe("campaign_ended")
+    expect(one("group-campaign-ended")).not.toBeNull()
+    expect(one("group-join-unavailable")).toBeNull()
     expect(one("group-join-button")).toBeNull()
 
     data.view = view({ status: "failed", closed_early: true }, { live: false })
@@ -344,5 +345,85 @@ describe("GB-N26 สินค้าไม่ขายใน region / โหล�
     expect(await retrieveGroupProduct("th", null)).toEqual({ product: null })
     data.products = new Error("500")
     expect(await retrieveGroupProduct("th", "prod_1")).toEqual({ error: true })
+  })
+})
+
+// GB-N39 (spec 04 กฎ 89, AC-693): แคมเปญไม่ live แล้ว (admin ปิด/หมดเวลา) → หน้าแสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า
+// sold_out ที่ยัง live คงพฤติกรรมเดิม (นับถอยหลัง + สิทธิ์หมดแล้ว); ยังไม่เริ่มคงกฎ 49
+describe("GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693)", () => {
+  const GONE = [
+    "group-discount",
+    "group-status",
+    "group-progress",
+    "group-member-count",
+    "group-countdown",
+    "group-starts-at",
+    "group-join",
+    "group-join-button",
+    "group-join-unavailable",
+    "group-other-groups-link",
+    "group-share-link",
+    "group-share-copy",
+  ]
+  const expectEnded = () => {
+    const ended = one("group-campaign-ended")
+    expect(ended?.textContent).toBe(GROUP_CAMPAIGN_ENDED_LABEL)
+    expect(ended?.textContent).toMatch(/[\u0E00-\u0E7F]/)
+    expect(one("group-page")).not.toBeNull()
+    for (const testid of GONE) expect(one(testid), testid).toBeNull()
+  }
+
+  it.each([
+    ["admin ปิดก่อน ends_at (live false) กลุ่ม open", () => (data.view = view({}, { live: false }))],
+    ["หมดเวลา (ends_at ≤ now) กลุ่ม open ที่ job ยังไม่ตัดสิน", () => (data.view = view({ ends_at: at(-1) }, { ends_at: at(0) }))],
+    ["หมดเวลา กลุ่ม succeeded", () => (data.view = view({ status: "succeeded" }, { ends_at: at(-1), live: false }))],
+    ["หมดเวลา กลุ่ม failed (ร้านปิดก่อน)", () => (data.view = view({ status: "failed", closed_early: true }, { live: false }))],
+    ["ชนะ sold_out + กลุ่มเต็ม + สมาชิกของกลุ่ม", () => {
+      signedIn([membership("g")])
+      data.view = view({ progress_people: 3 }, { live: false, sold_out: true })
+    }],
+  ] as [string, () => void][])("%s → สินค้า + สิ้นสุดแล้ว + ลิงก์หน้าสินค้า เท่านั้น", async (_case, arrange) => {
+    arrange()
+    await show()
+    expectEnded()
+    expect(one("group-product")?.getAttribute("href")).toBe("/th/products/shirt")
+    const link = one("group-ended-product-link")
+    expect(link?.getAttribute("href")).toBe("/th/products/shirt")
+    expect(link?.textContent).toMatch(/[\u0E00-\u0E7F]/)
+  })
+
+  it("สินค้าไม่ขายใน region / โหลดล้ม → ข้อความของกฎ 80e + สิ้นสุดแล้ว ไม่มีลิงก์หน้าสินค้า", async () => {
+    data.view = view({}, { live: false })
+    data.products = []
+    await show()
+    expectEnded()
+    expect(one("group-product-unavailable")).not.toBeNull()
+    expect(one("group-ended-product-link")).toBeNull()
+
+    data.products = new Error("500")
+    await show()
+    expectEnded()
+    expect(one("group-product-load-error")).not.toBeNull()
+    expect(one("group-ended-product-link")).toBeNull()
+  })
+
+  it("แคมเปญยัง live แต่โควตาหมด (sold_out) → เหมือนเดิม: นับถอยหลัง + สิทธิ์หมดแล้ว + ความคืบหน้า ไม่ใช่หน้าสิ้นสุด", async () => {
+    data.view = view({}, { sold_out: true, live: true })
+    await show()
+    expect(one("group-campaign-ended")).toBeNull()
+    expect(one("group-ended-product-link")).toBeNull()
+    expect(one("group-countdown")).not.toBeNull()
+    expect(one("group-progress")).not.toBeNull()
+    expect(one("group-status")).not.toBeNull()
+    expect(one("group-join-unavailable")?.getAttribute("data-reason")).toBe("sold_out")
+    expect(one("group-join-unavailable")?.textContent).toBe(GROUP_JOIN_STATE_LABEL.sold_out)
+  })
+
+  it("แคมเปญยังไม่เริ่ม (live false เพราะ starts_at > now) → ไม่ใช่หน้าสิ้นสุด (กฎ 49)", async () => {
+    data.view = view({}, { live: false, starts_at: at(1) })
+    await show()
+    expect(one("group-campaign-ended")).toBeNull()
+    expect(one("group-starts-at")).not.toBeNull()
+    expect(one("group-progress")).not.toBeNull()
   })
 })

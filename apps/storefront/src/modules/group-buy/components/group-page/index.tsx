@@ -22,8 +22,7 @@ import GroupJoin from "./group-join"
 
 /** กฎ 80b: สถานะที่เข้าร่วมไม่ได้ก่อนกด (ไม่มีฟอร์ม join) — `mine` เห็นฟอร์มตามเดิม, `closed` ใช้พฤติกรรมเดิมของกลุ่มที่หมดเวลา */
 const UNAVAILABLE: PoolJoinState[] = ["sold_out", "full", "target_reached", "other_group"]
-type Unavailable = Exclude<PoolJoinState, "joinable"> | "campaign_ended"
-const UNAVAILABLE_LABEL: Record<Unavailable, string> = { ...GROUP_JOIN_STATE_LABEL, campaign_ended: GROUP_CAMPAIGN_ENDED_LABEL }
+type Unavailable = Exclude<PoolJoinState, "joinable">
 
 type Props = {
   view: PublicGroupBuyGroupView
@@ -51,22 +50,41 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
   const loaded = "product" in product ? product.product : null
   // GB-N26 (กฎ 80b): เข้าร่วมไม่ได้ก่อนกด — team ใช้ helper เดียวกับ pool
   const state = poolJoinState(group, campaign, { now, myGroupId: myGroup?.id ?? null, inOtherGroup: myGroup !== null })
-  // GB-N27 (กฎ 81): แคมเปญไม่ live แล้ว (เช่น admin ตั้ง ended ก่อน ends_at) มาก่อนสถานะอื่น — backend ปฏิเสธทุกคนรวมสมาชิกเดิม
   const campaignLive = groupCampaignLive(campaign, now)
-  const reason: Unavailable | null = !campaignLive ? "campaign_ended" : UNAVAILABLE.includes(state) ? (state as Unavailable) : null
-  const unavailable = joinable && !notStarted ? reason : null
+  // GB-N39 (กฎ 89 — แทนกฎ 81b): แคมเปญเริ่มแล้วแต่ไม่ live (admin ปิด/หมดเวลา) → แค่สินค้า + "สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า
+  // มาก่อนสถานะกลุ่มทุกตัว (รวม sold_out/mine); sold_out ที่ยัง live ไม่เข้าทางนี้
+  if (!campaignLive && !notStarted) {
+    return (
+      <div className="content-container flex flex-col gap-y-6 py-8 small:py-12" data-testid="group-page">
+        <h1 className="text-3xl font-semibold tracking-tight break-words">{campaign.name}</h1>
+        <GroupProduct result={product} />
+        <p className="text-sm leading-6 font-semibold text-foreground" data-testid="group-campaign-ended">
+          {GROUP_CAMPAIGN_ENDED_LABEL}
+        </p>
+        {loaded && (
+          <LocalizedClientLink
+            href={`/products/${loaded.handle}`}
+            className="self-start text-sm leading-6 font-normal text-primary underline underline-offset-4"
+            data-testid="group-ended-product-link"
+          >
+            ดูหน้าสินค้านี้
+          </LocalizedClientLink>
+        )}
+      </div>
+    )
+  }
+  const unavailable: Unavailable | null = joinable && !notStarted && UNAVAILABLE.includes(state) ? (state as Unavailable) : null
   const unavailableNotice = unavailable && (
     <p className="text-sm leading-6 font-semibold text-foreground" data-testid="group-join-unavailable" data-reason={unavailable}>
-      {UNAVAILABLE_LABEL[unavailable]}
+      {GROUP_JOIN_STATE_LABEL[unavailable]}
     </p>
   )
   // กฎ 80c: ลิงก์กลุ่มอื่นเมื่อกลุ่มนี้เข้าร่วมไม่ได้ และแคมเปญยัง live (จบแล้วหน้ารายการเป็น notFound)
   const showOtherGroups = (!joinable || unavailable !== null) && campaignLive
   // GB-N28 (กฎ 82): ลิงก์แชร์เฉพาะเมื่อคนอื่น (ไม่ระบุตัว) ยังเข้าร่วมได้ — กลุ่มของผู้ดู/อยู่กลุ่มอื่นไม่มีผล;
-  // แคมเปญจบ (กฎ 81) หรือสินค้าไม่ขายใน region ซ่อน, โหลดสินค้าล้ม (ชั่วคราว) และแคมเปญยังไม่เริ่มยังแชร์ได้
+  // แคมเปญจบเข้าหน้าสิ้นสุดแล้ว (กฎ 89), สินค้าไม่ขายใน region ซ่อน, โหลดสินค้าล้ม (ชั่วคราว) และแคมเปญยังไม่เริ่มยังแชร์ได้
   const shareable =
     poolJoinState(group, campaign, { now, myGroupId: null, inOtherGroup: false }) === "joinable" &&
-    (campaignLive || notStarted) &&
     !("product" in product && product.product === null)
 
   return (
