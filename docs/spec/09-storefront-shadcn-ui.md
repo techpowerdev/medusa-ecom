@@ -2431,16 +2431,24 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 |----|------|------|---------|------|
 | SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 | review #1122 | — | ☐ |
 | SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` (กฎ 132, AC-687) | qa #1117 | — | ☑ |
-| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) | review #1106 | — | ☐ |
+| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) (กฎ 133, AC-688) | review #1106 | — | ☑ |
 
 ### Business rules (follow-up หลัง r76 — spec 09)
 132. (SFUI-N19 — qa #1117) ชื่อคำเดียวยาวใน footer (ชื่อ collection/หมวดหมู่ที่ admin ตั้ง เช่นตัวเลขติดกันจากข้อมูล e2e) ต้องตัดบรรทัดในคอลัมน์ของตัวเอง:
      `break-words` (`overflow-wrap: break-word`) ที่ grid คอลัมน์ลิงก์ของ `modules/layout/templates/footer/index.tsx` (track ของ `grid-cols-2`/`grid-cols-3` เป็น `minmax(0, 1fr)` อยู่แล้ว —
      ล้นเพราะข้อความไม่ตัด ไม่ใช่ track ขยาย จึงไม่ต้อง `min-w-0`); ลิงก์ collection มี testid `footer-collection-link`; ข้อความสั้นไม่เปลี่ยนการแสดงผล (font/ระยะของ AC-21 คงเดิม)
+133. (SFUI-N20 — review #1106) AlertDialog ยกเลิกการเชื่อม LINE (`modules/line/components/line-link/index.tsx` — โปรไฟล์ร้านและ Profile ของ portal, spec 11 กฎ 18):
+     (a) ปุ่ม `line-unlink-cancel` ("ไม่ยกเลิก") เป็น `AlertDialogCancel` → เปิด dialog แล้ว focus อยู่ที่ปุ่มนี้ใน dialog (ค่าเริ่มที่ปลอดภัยของ `alertdialog` — Radix focus Cancel ตอนเปิด);
+         ยังปิดผ่าน `onOpenChange` เดิม (ระหว่างส่งปิดไม่ได้, `disabled` ระหว่างส่ง) — ปุ่มยืนยันคงเป็น `Button` `isLoading` (dialog ค้างระหว่างส่ง + error ใน dialog ตาม LINE-7)
+     (b) ปุ่มเปิด `line-unlink-button` ไม่ใช่ `AlertDialogTrigger` (dialog อยู่ท้ายส่วน) → `onCloseAutoFocus` ของ `AlertDialogContent` `preventDefault` แล้ว focus ปุ่มเปิด
+         (แบบ CORE-N33 — ไม่งั้น focus ตกที่ `body` เมื่อ focus เคยเข้า dialog); ไม่แก้ `src/components/ui/alert-dialog.tsx`; testid/ข้อความเดิมคงเดิม
 
 ### Acceptance criteria (follow-up หลัง r76 — spec 09)
 - ☑ AC-687 (SFUI-N19, กฎ 132) e2e `e2e/sfui-n19-footer-long-collection.spec.ts`: สร้าง 4 collection ชื่อคำเดียว ≥ 30 ตัว (ตัวเลขติดกัน; > 3 = รายการ 2 คอลัมน์) → reload `/<cc>/shipping`
   จน footer มี `footer-collection-link` ชื่อนั้น (Data Cache — FS-17) → ที่ 320 และ 390: `document.documentElement.scrollWidth` = `innerWidth`, ขอบขวาลิงก์ ≤ viewport และชื่อตัด > 1 บรรทัด (ล้มบน develop)
+- ☑ AC-688 (SFUI-N20, กฎ 133) unit render ของจริง `src/sfui-n20-line-unlink-dialog-focus.test.tsx` (actor customer + affiliate): เปิด → `document.activeElement` = `line-unlink-cancel` อยู่ใน `line-unlink-dialog`
+  (role `alertdialog`; ล้มบน develop); ไม่ยกเลิก/Esc → ปิด ไม่เรียก action focus = `line-unlink-button`; ยืนยันแล้วล้ม → dialog คงเปิด error ใน dialog focus ยังอยู่ใน dialog;
+  e2e `e2e/line-7-profile-link.spec.ts` ขั้นยกเลิกเชื่อม: คลิกปุ่ม → `line-unlink-cancel` focused → Escape → `line-unlink-button` focused → เปิดอีกครั้งแล้วยืนยันตามเดิม
 
 ## Open questions
 - ~~ADR-032 D1–D5~~ ตัดสินแล้ว (owner 2026-11-27): **รับตามข้อเสนอ** — D1 = ก, D2 = ก (placeholder เฉพาะเบอร์โทร/รหัสไปรษณีย์), D3 = ก (`*` อย่างเดียว ไม่ใส่ "(ไม่บังคับ)"),
