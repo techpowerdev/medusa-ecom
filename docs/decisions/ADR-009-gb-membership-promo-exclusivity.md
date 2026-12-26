@@ -75,6 +75,7 @@ D. ระบุ flash ด้วย link ไป module `flash_sale` — ผูก
 3. hook `setPromotionContext` ตั้งค่า `exclusivity.code_applied` เป็น `"true"` หากชุด code **ผลลัพธ์**ของการเรียกนี้
    (คิดตาม `action` add/remove/replace จาก code เดิมของ cart + input) มี promotion ที่ `is_automatic=false`
    อย่างน้อยหนึ่งตัว (รวม `GB-*`) มิฉะนั้นตั้งเป็น `"false"` — ต้องตั้งค่าเสมอ ไม่ปล่อยว่าง
+   (**หมายเหตุ 2026-12-26: นับเฉพาะ promotion ที่ active — ดูภาคผนวก CORE-N38 ท้ายเอกสาร; ข้อ 5 ใช้นิยามเดียวกัน**)
 4. ผล: มี code ใดๆ → Medusa ไม่ใส่ flash ("code ชนะ"); ลบ code ออก → flash กลับมาเองในการคำนวณครั้งถัดไป;
    เข้าร่วม group buy (`GB-*` คือ code) → ส่วนลด GB ชนะ flash หลุดด้วยกลไกเดียวกัน
 5. hook `validate`: ปฏิเสธ (`PROMOTION_NOT_COMBINABLE`) เมื่อชุด code ผลลัพธ์มี `GB-*` ร่วมกับ code อื่นที่
@@ -161,3 +162,26 @@ CI #688 `group-buy-join.spec.ts` AC-14) และ `computeAdjustmentsForPreviewW
 + ความคืบหน้าไม่เกินเป้าจาก race · test พิสูจน์ได้โดยตั้ง progress ถึงเป้าขณะ `open`
 − subscriber ที่ล้ม/ล่าช้าทำให้กลุ่มปิดรับจน job ตัดสินที่ `ends_at` (ผลเดิมคือ succeed — ถูกต้อง)
 
+
+## ภาคผนวก 2026-12-26 — นับเฉพาะโค้ดที่ active ใน context exclusivity (CORE-N38)
+สถานะ: **accepted** (owner 2026-12-26, Q-CORE-N38 = "ก แล้วค่อย ข") · เขียนโดย builder CORE-N38 · spec 01 กฎ 220, AC-665
+
+**บริบท** — D-1 จาก qa #1120/#1124: ตะกร้ามีแฟลชแล้วใส่โค้ด `inactive`/`draft` → 200, `promotions` ว่าง และแฟลชหลุด (item_total 800 → 1000)
+สาเหตุ: ข้อ 3 ของเรื่องที่ 2 นับ "promotion ที่ `is_automatic=false`" จาก query ด้วย `code` อย่างเดียว (ไม่ดู status/ช่วง campaign) →
+context `"true"` ตัดแฟลช ส่วน Medusa 2.23.1 `computeActions` ใช้ `listActivePromotions_` (`status = active` + `starts_at`/`ends_at` ของ campaign)
+จึงไม่ใส่โค้ดนั้น ผลคือไม่มีทั้งแฟลชและโค้ด (`getPromotionCodesToApply` ตรวจแค่ว่ามีโค้ดอยู่ จึงไม่ error)
+
+**ทางเลือก**
+- ก. นับเฉพาะโค้ดที่ active ตามนิยามเดียวกับ `listActivePromotions` — query เดียว ครอบ draft/inactive/campaign ไม่อยู่ในช่วง
+- ข. dry run `computeActions` ด้วย context `"true"` ถ้าไม่มี action ของโค้ด manual ตัวใดให้ใช้ `"false"` — ครอบโค้ด active ที่ไม่ผ่าน rule/currency/limit/งบ
+  แต่เพิ่ม `computeActions` หนึ่งครั้งต่อ call ที่มีโค้ด และต้องตัดสินว่าจะ dry run เฉพาะเมื่อมีแฟลช active หรือไม่ (ผูกกับ module `flash_sale` ขัดข้อ 2)
+
+**การตัดสินใจ** ก ก่อน (CORE-N38) แล้วทำ ข ภายหลัง (CORE-N39)
+1. ข้อ 3 ของเรื่องที่ 2 อ่านเป็น: `"true"` เมื่อชุด code ผลลัพธ์มี promotion `is_automatic=false` **ที่ active ตาม `listActivePromotions`** อย่างน้อยหนึ่งตัว
+2. ข้อ 5 (hook `validate` — `GB-*` ห้ามซ้อน) ใช้นิยามเดียวกัน: `GB-*` + โค้ดที่ไม่ active ไม่ใช่การซ้อน (Medusa ไม่ใส่โค้ดนั้นอยู่แล้ว)
+3. ข้อ 6 (ด่านสำรองตอน complete) และ handler ของ `computeAdjustmentsForPreviewWorkflow` (ภาคผนวก 2026-12-01 ข้อ 3) ไม่เปลี่ยน
+
+**ผลที่ตามมา**
++ โค้ดที่ใช้ไม่ได้ไม่ทำให้ลูกค้าเสียราคาแฟลช; storefront ยังแสดง `PROMOTION_NOT_APPLICABLE` (โค้ดไม่อยู่ใน `cart.promotions`)
++ test: `integration-tests/http/core-n38-inactive-code-keeps-flash.spec.ts`
+− โค้ด active ที่ไม่ผ่าน rule/limit/งบ ยังตัดแฟลชใน call นั้น (แฟลชกลับมาตอน refresh ครั้งถัดไป) จนกว่า CORE-N39
