@@ -659,7 +659,7 @@ AC-666–734 ☑ ทั้งหมด ยกเว้นเลขที่จ�
 - ไม่มี migration/migration script ใหม่ · dependency ใหม่: ไม่มี (GB-N32 เพิ่ม `src/components/ui/progress.tsx` ผ่าน shadcn CLI ใช้ `radix-ui` เดิม)
 - **backlog หลัง r77** (ตั้งเป็นแถว ☐ ในหัวข้อ "Follow-up หลัง r77" ของ spec — owner สั่งเมื่อพร้อม):
   - (spec 03) ☑ FS-N9 ลบ `useCardFlashReady()` ที่ไม่มีผู้ใช้แล้ว (review #1160/#1161)
-  - (spec 04) GB-N41 ป้าย "ซื้อกลุ่มแบบทีม/กลุ่มเปิด" บน `/g/` ไม่มี testid → ใส่ testid + test ว่าหน้าสิ้นสุดไม่มีป้าย (review #1144)
+  - (spec 04) ☑ GB-N41 ป้าย "ซื้อกลุ่มแบบทีม/กลุ่มเปิด" บน `/g/` ไม่มี testid → ใส่ testid + test ว่าหน้าสิ้นสุดไม่มีป้าย (review #1144)
   - (spec 09) SFUI-N22 ทดสอบ `line-link-success` (`role="alert"` + focus) กับ VoiceOver/NVDA จริง — อาจอ่านซ้ำ (review #1161)
   - (spec 02) EV-N4 e2e เปลี่ยน option แล้ว partner block ของ e-voucher เปลี่ยนตาม (review #1154)
   - งาน owner (ไม่ใช่ task builder): smoke test ปัด carousel หน้าแรกบน iOS Safari จริง (spec 04 กฎ 86d) — หัวข้อ "รอบ 60–62 — งาน owner"

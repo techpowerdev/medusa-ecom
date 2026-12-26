@@ -1,0 +1,54 @@
+# GB-N41 — testid ป้ายชนิดกลุ่มบน /g/ (spec 04 กฎ 94, AC-736–737)
+branch feat/GB-N41-group-kind-testid จาก origin/develop 3b7dbeab · Node 22 · 2026-12-26 · prod build (next build + next start) + medusa develop ในเครื่อง
+
+## Red — unit บน develop (ไม่มี testid group-kind)
+     × หน้าปกติ pool → group-kind หนึ่งตัวใน header ข้อความไทยตามชนิด 11ms
+     × หน้าปกติ team → group-kind หนึ่งตัวใน header ข้อความไทยตามชนิด 8ms
+     × แคมเปญยังไม่เริ่ม / live แต่ sold_out → ยังมีป้าย (ไม่ใช่หน้าสิ้นสุด) 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/gb-n26-group-page-edge.test.tsx > GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736) > หน้าปกติ pool → group-kind หนึ่งตัวใน header ข้อความไทยตามชนิด
+ FAIL  src/gb-n26-group-page-edge.test.tsx > GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736) > หน้าปกติ team → group-kind หนึ่งตัวใน header ข้อความไทยตามชนิด
+AssertionError: expected  to have a length of 1 but got +0
+ FAIL  src/gb-n26-group-page-edge.test.tsx > GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736) > แคมเปญยังไม่เริ่ม / live แต่ sold_out → ยังมีป้าย (ไม่ใช่หน้าสิ้นสุด)
+AssertionError: expected undefined to be 'pool' // Object.is equality
+      Tests  3 failed | 40 passed (43)
+
+## Red — e2e บน build ของ develop (3b7dbeab + FS-N9 ที่ไม่แตะหน้า /g/)
+  ✘ e2e/gb-n41-group-kind.spec.ts:63 AC-737 แคมเปญ live (390) — expect(locator).toBeVisible() ล้ม: ไม่พบ group-page header [data-testid=group-kind] (อีก 2 test ไม่ได้รันเพราะ serial)
+
+## Green — unit src/gb-n26-group-page-edge.test.tsx
+
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > admin ปิดก่อน ends_at (live false) กลุ่ม open → สินค้า + สิ้นสุดแล้ว + ลิงก์หน้าสินค้า เท่านั้น 2ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > หมดเวลา (ends_at ≤ now) กลุ่ม open ที่ job ยังไม่ตัดสิน → สินค้า + สิ้นสุดแล้ว + ลิงก์หน้าสินค้า เท่านั้น 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > หมดเวลา กลุ่ม succeeded → สินค้า + สิ้นสุดแล้ว + ลิงก์หน้าสินค้า เท่านั้น 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > หมดเวลา กลุ่ม failed (ร้านปิดก่อน) → สินค้า + สิ้นสุดแล้ว + ลิงก์หน้าสินค้า เท่านั้น 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > ชนะ sold_out + กลุ่มเต็ม + สมาชิกของกลุ่ม → สินค้า + สิ้นสุดแล้ว + ลิงก์หน้าสินค้า เท่านั้น 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > สินค้าไม่ขายใน region / โหลดล้ม → ข้อความของกฎ 80e + สิ้นสุดแล้ว ไม่มีลิงก์หน้าสินค้า 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > แคมเปญยัง live แต่โควตาหมด (sold_out) → เหมือนเดิม: นับถอยหลัง + สิทธิ์หมดแล้ว + ความคืบหน้า ไม่ใช่หน้าสิ้นสุด 2ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > GB-N40: admin ปิดก่อน ends_at → ไม่อ่านลูกค้า/membership 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > GB-N40: หมดเวลา → ไม่อ่านลูกค้า/membership 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > GB-N40: แคมเปญ live / ยังไม่เริ่ม → ยังอ่านลูกค้าและ membership ครั้งเดียว (กฎ 80b) 8ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693) > แคมเปญยังไม่เริ่ม (live false เพราะ starts_at > now) → ไม่ใช่หน้าสิ้นสุด (กฎ 49) 1ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736) > หน้าปกติ pool → group-kind หนึ่งตัวใน header ข้อความไทยตามชนิด 8ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736) > หน้าปกติ team → group-kind หนึ่งตัวใน header ข้อความไทยตามชนิด 7ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736) > แคมเปญยังไม่เริ่ม / live แต่ sold_out → ยังมีป้าย (ไม่ใช่หน้าสิ้นสุด) 2ms
+ ✓ src/gb-n26-group-page-edge.test.tsx > GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736) > แคมเปญสิ้นสุด (live false) ทั้ง pool และ team → ไม่มี group-kind 1ms
+      Tests  43 passed (43)
+
+## Green — e2e (prod build ของ branch นี้, chromium)
+  ✓   48 [chromium] › e2e/gb-n41-group-kind.spec.ts:63:7 › AC-737 แคมเปญ live: ป้ายชนิดกลุ่มใน header ของหน้ากลุ่ม pool และทีม (390) (416ms)
+  ✓   49 [chromium] › e2e/gb-n41-group-kind.spec.ts:63:7 › AC-737 แคมเปญ live: ป้ายชนิดกลุ่มใน header ของหน้ากลุ่ม pool และทีม (1280) (373ms)
+  ✓   50 [chromium] › e2e/gb-n41-group-kind.spec.ts:80:5 › AC-737 admin ปิดแคมเปญ → หน้าสิ้นสุดของทั้งกลุ่ม pool และทีมไม่มีป้ายชนิดกลุ่ม (348ms)
+
+### e2e ทุก spec ที่อ้างหน้า /g/ หรือ testid ของ group-page (grep path + testid) — 27 ไฟล์
+  4 failed
+  2 skipped
+  108 passed (4.2m)
+- 4 ที่ล้มรอบแรก (group-buy-join:89, :185, group-buy-ui-polish:36, sfui-12c-feature-forms:145) ล้มด้วย ENOENT ของ test-results/.playwright-artifacts (ผู้ทดสอบรัน test:e2e:unit ใน worktree เดียวกันระหว่างนั้น → ลบโฟลเดอร์ test-results) ไม่ใช่ assertion
+  rerun 3 ไฟล์นั้นแบบ --workers=1: 15 passed (43.3s)
+- skipped 2 = test ที่ต้องใช้ Stripe จริง (ไม่มี key ในเครื่อง — รอ CI)
+
+## ชุดเต็ม
+- pnpm --filter storefront test:unit: Test Files 273 passed (273) · Tests 3764 passed (3764)
+- pnpm --filter storefront test:e2e:unit: 443 passed (7.4s)
+- pnpm --filter storefront lint: ผ่าน · typecheck: ผ่าน · pnpm --filter storefront build: ผ่าน
