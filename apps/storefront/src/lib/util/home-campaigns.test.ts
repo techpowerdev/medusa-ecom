@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import { GROUP_JOIN_CODES, groupJoinActionMessage, groupJoinErrorMessage } from "./group-join-error"
 import {
   canCreateTeam,
-  firstPool,
   groupDiscountedAmount,
   hasHomeCampaigns,
   poolProgress,
@@ -72,39 +71,6 @@ describe("poolProgress", () => {
       progress_people: 2,
     }
     expect(poolProgress(pool, campaign())).toEqual({ current: 2, target: 5, percent: 40, unit: "คำสั่งซื้อ" })
-  })
-})
-
-describe("firstPool (ลำดับคงที่ — route ไม่เรียงกลุ่ม)", () => {
-  const pool = (join_token: string, ends_at: string | null) => ({
-    id: `grp_${join_token}`,
-    name: null,
-    join_token,
-    status: "open" as const,
-    starts_at: null,
-    ends_at,
-    progress_orders: 0,
-    progress_units: 0,
-    progress_people: 0,
-  })
-
-  it("ไม่มี pool → null; หลาย pool → ends_at เร็วสุด, เท่ากันเรียง join_token, ไม่มี ends_at ไว้ท้าย ไม่ขึ้นกับลำดับใน array", () => {
-    expect(firstPool(campaign())).toBeNull()
-    const a = pool("a", "2026-11-05T00:00:00Z")
-    const b = pool("b", "2026-11-05T00:00:00Z")
-    const c = pool("c", "2026-11-04T00:00:00Z")
-    const d = pool("d", null)
-    expect(firstPool(campaign({ pool_groups: [d, b, a, c] }))?.join_token).toBe("c")
-    const orders = [
-      [d, b, a],
-      [a, b, d],
-      [b, d, a],
-    ]
-    // ลำดับ input ต่างกันจริง (กฎข้อ 34b)
-    expect(new Set(orders.map((o) => JSON.stringify(o.map((g) => g.join_token)))).size).toBe(orders.length)
-    for (const pool_groups of orders) {
-      expect(firstPool(campaign({ pool_groups }))?.join_token).toBe("a")
-    }
   })
 })
 

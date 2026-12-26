@@ -40,9 +40,9 @@ describe("HomeCampaigns (AC-48)", () => {
     expect(await render([])).toBe("")
   })
 
-  it("มีแคมเปญ group buy → มี home-campaigns และการ์ด", async () => {
-    const html = await render([campaign])
-    expect(html).toContain('data-testid="home-campaigns"')
-    expect(html).toContain('data-testid="group-campaign-card"')
+  // GB-N24 (spec 04 กฎ 78d): สินค้าของแคมเปญไม่มีใน products ของหน้าแรก → ไม่มีการ์ด และไม่มีหัวข้อเปล่า
+  // (การ์ดที่มีสินค้า render หลังข้อมูลแฟลช ready ฝั่ง client — ตรวจใน gb-n14-group-card-flash.test.tsx)
+  it("มีแคมเปญ group buy แต่สินค้าไม่มีในหน้าแรก → ไม่ render อะไรเลย", async () => {
+    expect(await render([campaign])).toBe("")
   })
 })

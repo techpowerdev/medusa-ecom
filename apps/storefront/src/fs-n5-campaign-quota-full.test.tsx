@@ -55,7 +55,8 @@ vi.mock("@modules/store/components/refinement-list", () => ({ default: () => nul
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const NOW = Date.parse("2026-12-25T00:00:00Z")
-const ENDS = "2026-12-26T00:00:00Z"
+// ends_at ต้องอยู่ในอนาคตเทียบนาฬิกาจริง (การ์ดหน้าแรกซ่อนแคมเปญที่จบแล้วด้วย Date.now) — ค่าตายตัวเดิม 2026-12-26 หมดอายุแล้ว CI แดง (CORE-N37)
+const ENDS = new Date(Date.now() + 7 * 86_400_000).toISOString()
 const sale = (sold_out: boolean, id = "fs_f"): FlashSale => ({
   id,
   name: "แฟลช F",

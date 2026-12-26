@@ -2,9 +2,9 @@ import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { retrieveCustomer } from "@lib/data/customer"
-import { retrievePublicGroup } from "@lib/data/group-buy"
-import { listProducts } from "@lib/data/products"
-import { groupSharePath } from "@lib/util/group-page"
+import { listGroupBuyMemberships, retrievePublicGroup } from "@lib/data/group-buy"
+import { retrieveGroupProduct } from "@lib/data/group-product"
+import { campaignGroupOf, groupSharePath } from "@lib/util/group-page"
 import { getSiteOrigin } from "@lib/util/site"
 import GroupPage from "@modules/group-buy/components/group-page"
 
@@ -24,16 +24,15 @@ export default async function GroupTokenPage(props: Props) {
     notFound()
   }
 
-  const productId = view.campaign.product_id
-  const [product, origin, customer] = await Promise.all([
-    productId
-      ? listProducts({ countryCode, queryParams: { id: [productId], limit: 1 } })
-          .then(({ response }) => response.products[0] ?? null)
-          .catch(() => null)
-      : null,
+  const [product, origin, { customer, memberships }] = await Promise.all([
+    // GB-N26 (กฎ 80e): ไม่ขายใน region แยกจากโหลดล้ม — data function เดียวกับหน้ารายการ
+    retrieveGroupProduct(countryCode, view.campaign.product_id),
     getSiteOrigin(),
     // GB-7a2: ที่อยู่ที่บันทึกไว้ (กฎข้อ 29c1) — ยังไม่ login → null (กด join → หน้า login)
-    retrieveCustomer().catch(() => null),
+    // GB-N26 (กฎ 80b): membership ของ GB-8 อ่านเฉพาะเมื่อ login — ยังไม่ login/อ่านล้ม = ไม่รู้ (ไม่ซ่อนฟอร์ม)
+    retrieveCustomer()
+      .catch(() => null)
+      .then(async (c) => ({ customer: c, memberships: c ? await listGroupBuyMemberships() : null })),
   ])
 
   return (
@@ -42,6 +41,7 @@ export default async function GroupTokenPage(props: Props) {
       product={product}
       shareUrl={`${origin}${groupSharePath(countryCode, token)}`}
       addresses={customer ? (customer.addresses ?? []) : null}
+      myGroup={campaignGroupOf(memberships?.memberships, view.campaign.id)}
       // เวลาของ request ใช้เริ่มนับถอยหลัง (server component render ครั้งเดียวต่อ request)
       // eslint-disable-next-line react-hooks/purity
       now={Date.now()}

@@ -35,9 +35,10 @@ test("AC-16 (กฎ 19): thumbnail และ image gallery พื้นขาว
       .filter({ hasNot: page.getByTestId("group-price-badge") })
       .first()
     await expect(card).toBeVisible()
-    const thumb = await style(card.locator("div").first())
-    expect.soft(thumb.background).toMatch(WHITE)
-    expect.soft(thumb.padding).toBe("16px")
+    // CORE-N37: ป้ายกลุ่มขึ้นหลัง hydrate ทำให้การ์ด re-render → `toHaveCSS` (retry + หา locator ใหม่) แทน `evaluate` ครั้งเดียว
+    const thumb = card.locator("div.rounded-lg").first()
+    await expect.soft(thumb).toHaveCSS("background-color", WHITE)
+    await expect.soft(thumb).toHaveCSS("padding", "16px")
     await evidence("01-store-thumbnail")
   })
 

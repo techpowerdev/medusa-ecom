@@ -1,0 +1,62 @@
+# CORE-N37 — ผลทดสอบ (hotfix: e2e AC-267 (D1) flaky ที่ 375 หลัง CORE-N35 #1118)
+
+## Root cause
+- CI #1121 run 51862865904 shard 6 (trace): ล้มเฉพาะ step @375 — i1 = 211.34 / 211.28 (attempt 1), 209.19 / 208.16 (retry) จาก i0 = 207 ทุกครั้ง; ค่าลดลงตามเวลาวัด = transient
+- shadcn Button: transition-all 0.15s + has-[>svg]:px-3 (ตอน loading มี Spinner) → จบ loading padding 12px → 16px แบบ animate; แถวช่อง+ปุ่มใน dialog ที่ 375 บน Linux เต็ม (ช่องถูก flex หด) → ปุ่มแคบชั่วคราว = ช่องขยายชั่วคราว
+- probe ในเครื่อง (rAF หลังกดใช้โค้ด, 375): paddingLeft ของปุ่ม 14.17 → 14.58 → 15.56 → 15.91 → 16px ใน ~80ms หลัง aria-busy หาย; promotion-error ขึ้นในเฟรมเดียวกับ busy หาย
+
+## repeat ก่อนแก้ (develop 577ea7b5)
+- spec จริง D1 --repeat-each=10 (macOS: แถวที่ 375 ไม่เต็ม 204+16+67.67<293): 10 passed (57.3s)
+- สำเนาชั่วคราว viewport 360 (แถวเต็มแบบ CI) --repeat-each=10: 8 failed 2 passed (1.1m)
+       6     Error: ความกว้างช่อง 194.328125 → 195.609375
+       1     Error: ความกว้างช่อง 194.328125 → 198.015625
+       1     Error: ความกว้างช่อง 194.328125 → 198.328125
+       2     Error: ความกว้างช่อง 194.328125 → 199.921875
+       1     Error: ความกว้างช่อง 194.328125 → 202.078125
+       4     Error: ตำแหน่ง x ของปุ่ม 251.328125 → 252.609375
+       1     Error: ตำแหน่ง x ของปุ่ม 251.328125 → 255.015625
+       1     Error: ตำแหน่ง x ของปุ่ม 251.328125 → 255.328125
+       2     Error: ตำแหน่ง x ของปุ่ม 251.328125 → 256.921875
+       1     Error: ตำแหน่ง x ของปุ่ม 251.328125 → 259.078125
+- สำเนา 360 + CPU throttle ×4 --repeat-each=10: 9 failed 1 passed (1.1m)
+
+## repeat หลังแก้
+- สำเนา 360 --repeat-each=20: 20 passed (2.1m)
+- สำเนา 360 + CPU ×4 --repeat-each=10: 10 passed (1.1m)
+- e2e/sfui-26g-discount-field-error.spec.ts ทั้งไฟล์ (2 test) --repeat-each=20: 40 passed (3.2m)
+
+## บน build ของ origin/feat/CORE-N36-flash-confirm-in-dialog + patch เดียวกัน
+- สำเนา 360 ก่อน patch --repeat-each=10: 7 failed 3 passed (1.0m)
+- สำเนา 360 หลัง patch --repeat-each=10: 10 passed (1.0m)
+- e2e/sfui-26g-discount-field-error.spec.ts ทั้งไฟล์ หลัง patch --repeat-each=10: 20 passed (1.6m)
+
+## e2e ทุก spec ที่อ้าง discount-* / promotion-error / public-promo-* / support/discount (24 ไฟล์, 81 test, build develop + patch)
+    e2e/core-14g-action-stale-jwt.spec.ts
+    e2e/core-40-discount-action-race.spec.ts
+    e2e/core-4g-checkout-polish.spec.ts
+    e2e/core-4j-checkout-discount-address.spec.ts
+    e2e/core-60-cart-subtotal-label.spec.ts
+    e2e/core-65-order-item-unit-price.spec.ts
+    e2e/core-66-checkout-preview-unit-price.spec.ts
+    e2e/core-n32-public-promo-list.spec.ts
+    e2e/core-n33-public-promo-flash-confirm.spec.ts
+    e2e/core-n35-discount-dialog.spec.ts
+    e2e/flash-sale-storefront.spec.ts
+    e2e/group-buy-admin-form.spec.ts
+    e2e/pay-27-promptpay-amount-changed.spec.ts
+    e2e/pay-28-cart-edit-paid-guard.spec.ts
+    e2e/sfui-12b-checkout-forms.spec.ts
+    e2e/sfui-19-button-size.spec.ts
+    e2e/sfui-21-forms.spec.ts
+    e2e/sfui-21d-alert.spec.ts
+    e2e/sfui-23-followups.spec.ts
+    e2e/sfui-24c-line-rows.spec.ts
+    e2e/sfui-24d-discount-heading-group-pay.spec.ts
+    e2e/sfui-26f-checkout-field-errors.spec.ts
+    e2e/sfui-26g-discount-field-error.spec.ts
+    e2e/thai-ui-checkout.spec.ts
+- ผล: 66 passed, 14 skipped (Stripe — ไม่มี key ในเครื่อง รอ CI), 1 failed = core-n32-public-promo-list AC-646 ENOENT ใน test-results เพราะรัน test:e2e:unit พร้อมกัน (ล้างโฟลเดอร์) — รันซ้ำ: 1 passed (37.0s)
+
+## อื่นๆ
+- pnpm --filter storefront test:e2e:unit: 431 passed (4.0s)
+- pnpm lint: 0 errors (warning เดิม 25 ไม่เกี่ยวกับไฟล์นี้) · pnpm typecheck: ผ่าน

@@ -109,6 +109,11 @@ test("AC-267 (D1): promotion-error ไม่ทำให้ช่องกว้
         await input.fill(`NOPE-SFUI26G-D1-${Date.now()}`)
         await apply.click()
         await expect(page.getByTestId("promotion-error")).toBeVisible()
+        // CORE-N37: ปุ่มของ shadcn มี `transition-all` — ตอน loading ใช้ padding `has-[>svg]:px-3` แล้วเมื่อจบ loading padding
+        // ค่อยๆ กลับ 12px → 16px (150ms) ระหว่างนั้นปุ่มแคบกว่าปกติ ถ้าแถวเต็ม (375 บน Linux) ช่องที่ถูก flex หดจะขยายชั่วคราว
+        // → วัดหลังปุ่มพ้น busy และ transition ของปุ่มจบ (ผลของ loading ไม่ใช่ของ promotion-error)
+        await expect(apply).not.toHaveAttribute("aria-busy")
+        await apply.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))))
         const [i1, b1] = [(await input.boundingBox())!, (await apply.boundingBox())!]
         expect.soft(Math.abs(i1.width - i0.width), `ความกว้างช่อง ${i0.width} → ${i1.width}`).toBeLessThanOrEqual(1)
         expect.soft(Math.abs(b1.x - b0.x), `ตำแหน่ง x ของปุ่ม ${b0.x} → ${b1.x}`).toBeLessThanOrEqual(1)

@@ -39,10 +39,18 @@ test("AC-15: หน้าแรก, store, PDP และหน้าค้นห
       .filter({ hasNot: page.getByTestId("group-price-badge") })
       .first()
     await expect(card).toBeVisible()
-    expect(await font(card.getByTestId("product-title"))).toEqual({ size: "14px", lineHeight: "22.4px", weight: "400" })
-    expect(await font(card.getByTestId("price").first())).toEqual({ size: "14px", lineHeight: "22.4px", weight: "400" })
-    // Thumbnail: rounded-lg ตามกฎ 20 (Container → rounded-lg) = --radius 0.625rem (review SFUI-5b blocker)
-    expect(await card.locator("div").first().evaluate((el) => getComputedStyle(el).borderRadius)).toBe("10px")
+    // CORE-N37: ป้ายกลุ่มของ StoreHits ขึ้นหลัง `useHitFlashPrices` ตอบ → การ์ด re-render (Thumbnail ย้ายเข้า `div.relative`,
+    // `price` → `CardGroupPriceView`) element ที่หาไว้หลุดจาก DOM ระหว่าง `evaluate` ได้ค่า "" → ใช้ `toHaveCSS` ที่ retry และหา
+    // locator ใหม่ทุกครั้ง (filter `hasNot: group-price-badge` ถูกประเมินใหม่หลังป้ายขึ้น)
+    const expectFont = async (locator: Locator, size: string, lineHeight: string, weight: string) => {
+      await expect(locator).toHaveCSS("font-size", size)
+      await expect(locator).toHaveCSS("line-height", lineHeight)
+      await expect(locator).toHaveCSS("font-weight", weight)
+    }
+    await expectFont(card.getByTestId("product-title"), "14px", "22.4px", "400")
+    await expectFont(card.getByTestId("price").first(), "14px", "22.4px", "400")
+    // Thumbnail: rounded-lg ตามกฎ 20 (Container → rounded-lg) = --radius 0.625rem (review SFUI-5b blocker) — วัดที่กล่อง Thumbnail เอง
+    await expect(card.locator("div.rounded-lg").first()).toHaveCSS("border-radius", "10px")
     // SFUI-19c (spec 09 กฎ 58, 65b, 78 (i)): ช่องค้นหาเป็น `input-group` ของ shadcn — ค่าที่ component render (`md:text-sm` 14px/20px,
     // icon ใน addon ใช้ default `size-4` = 16px)
     const input = page.getByTestId("store-search-input")

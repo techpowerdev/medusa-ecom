@@ -1,0 +1,42 @@
+GB-N26 — ผล test (spec 04 กฎ 80, AC-626–628) · 2026-12-26 · ฐาน origin/develop 41b57e2d (+ merge 577ea7b5 ก่อน push)
+
+## Red (ก่อนเขียนโค้ด)
+vitest src/gb-n26-group-page-edge.test.tsx → ไม่มี module @lib/data/group-product (no tests)
+  หลังเพิ่ม data function: 9 failed / 13 — closed_early ยังแสดง "กลุ่มไม่ครบเป้าหมาย", ไม่มี group-join-unavailable,
+  ไม่มี group-other-groups-link, ไม่มี group-product-unavailable/-load-error (สาเหตุตรง AC)
+ภาพบน develop 41b57e2d: docs/evidence/r75/GB-N26/before-closed-early-390.png, before-other-group-1280.png
+  (กลุ่มที่ร้านปิดก่อนแสดง "กลุ่มไม่ครบเป้าหมาย" ไม่มีทางไปกลุ่มอื่น; ลูกค้าที่อยู่กลุ่ม A เปิดกลุ่ม B ยังเห็นฟอร์ม join)
+
+## Green — unit
+vitest src/gb-n26-group-page-edge.test.tsx → 13 passed / 13 (AC-626, AC-628)
+  ✓ joinable ปกติ → มีฟอร์ม ไม่มี group-join-unavailable/ลิงก์กลุ่มอื่น; ไม่ login → ไม่เรียก membership
+  ✓ closed_early → "ร้านปิดกลุ่มนี้ก่อนกำหนด" + data-closed-early="true", data-status="failed", ลิงก์ /th/group-buy/<id>
+  ✓ failed อื่น → "กลุ่มไม่ครบเป้าหมาย" ไม่มี data-closed-early
+  ✓ sold_out / full / target_reached / other_group → group-join-unavailable[data-reason] ข้อความกฎ 76c, ไม่มี group-join-button, มีลิงก์กลุ่มอื่น, progress/countdown ยังแสดง
+  ✓ mine + full → มีฟอร์ม; mine + sold_out / target_reached → เข้าร่วมไม่ได้
+  ✓ แคมเปญ ends_at ≤ now (failed/succeeded/หมดเวลา) → ไม่มี group-other-groups-link; หมดเวลา/succeeded ของแคมเปญ live → มี; แคมเปญยังไม่เริ่ม → ไม่มี
+  ✓ listProducts ว่าง → group-product-unavailable; reject → group-product-load-error; ทั้งสองไม่มีฟอร์ม join
+  ✓ data function ร่วม retrieveGroupProduct: { product } / { product: null } / { error: true }
+vitest src/gb-n23-group-list-page.test.tsx → 7 passed / 7 (หน้ารายการใช้ data function + component เดียวกัน — AC-628)
+pnpm --filter storefront test:unit → Test Files 258 passed / 258, Tests 3609 passed / 3609
+  (รันครั้งแรกด้วย env ของ local stack: core-n21-buy-errors 5 ล้มเพราะ NEXT_PUBLIC_BASE_URL ของเครื่อง — รันไฟล์นั้นใหม่โดยไม่ตั้ง env → 13/13)
+playwright --project=unit → 431 passed / 431
+pnpm lint && pnpm typecheck → ผ่าน (0 error; warning เดิม)
+
+## Green — e2e (medusa develop :9226 + next build/start :8226 ในเครื่อง, ไม่ใช้ Stripe)
+e2e/gb-n26-group-page-edge.spec.ts → 2 passed / 2 (AC-627)
+  ✓ 390px / 1280px: admin fail ก่อนหมดเวลา → data-closed-early + ข้อความไทย, คลิก group-other-groups-link → /th/group-buy/<id> (group-list-page ไม่ใช่ 404);
+    แคมเปญ max_total_orders 1 join ครบ → data-reason="sold_out"; แคมเปญ ended + ends_at ผ่านแล้ว → ไม่มีลิงก์;
+    ลูกค้าในกลุ่ม A เปิดกลุ่ม B → data-reason="other_group", กลุ่ม A ของตัวเองยังมีปุ่ม join; ไม่ล้นแนวนอน
+  → docs/evidence/r75/GB-N26/after-closed-early-390.png, after-other-group-1280.png
+e2e ทุก spec ที่อ้าง /g/ หรือ testid group-* (23 ไฟล์ รวม gb-n26) → 90 passed, 2 skipped, 10 failed ในรอบแรก:
+  - group-buy-join "409 GB_GROUP_FULL": กลุ่มเต็มตั้งแต่โหลดหน้า → ตามกฎ 80b ไม่มีฟอร์มแล้ว → แก้ test ให้กลุ่มเต็มระหว่างอยู่บนหน้า (race) แล้วกด join → 409;
+    และพบว่าหน้า refresh หลัง action ซ่อน GroupJoin จน error หาย → คง GroupJoin ไว้ด้วย joinable=false (แบบ qa #238 D2)
+  - core-102-stale-jwt-401 (8) + core-103-login-return-to (1): precondition ของ test ล้ม — backend `medusa develop` ในเครื่องตอบ 400 แทน 401
+    สำหรับ token ที่เซ็นด้วย secret อื่น (ก่อนถึงหน้าเว็บ; PR นี้ไม่แตะ backend) — รอ CI (`medusa start`)
+หลังแก้: group-buy-join + gb-n26 + group-buy-group-page + sfui-26l-group-join-layout → 14 passed / 14
+
+## หลัง merge origin/develop 577ea7b5 (ก่อน push)
+pnpm lint && pnpm typecheck → ผ่าน · pnpm --filter storefront test:unit → Test Files 260 passed / 260, Tests 3638 passed / 3638
+playwright --project=unit → 431 passed / 431 · pnpm --filter storefront build → ผ่าน
+e2e gb-n26-group-page-edge + gb-n23-group-list + group-buy-join → 12 passed / 12
