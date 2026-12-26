@@ -1,0 +1,19 @@
+# CORE-N40 — ผลตรวจ (spec 01 หมายเหตุ CORE-N40, AC-669) — stack บน CORE-N47 (base develop 3069c404)
+
+owner 2026-12-26: ยอมรับพฤติกรรมของ Medusa + เขียน runbook (ไม่แก้โค้ด, ไม่ commit test reproduce)
+
+## reproduce (integration ชั่วคราว ไม่ commit — seed ร้านไทย, publishable key ของ seed, admin token)
+1. ระบบมี sales channel 1 ช่อง (`GET /admin/sales-channels` count = 1)
+   - ก่อนถอด: `/store/products?id=<t-shirt>` = [t-shirt], `/store/products/<t-shirt>` = 200
+   - `POST /admin/sales-channels/<sc>/products { remove: [<t-shirt>] }`
+   - หลังถอด: `/store/products/<t-shirt>` = 404 แต่ `/store/products?id=<t-shirt>` = [t-shirt]   ← ✕ (Expected [] / Received [prod_…])
+2. สร้าง sales channel ที่สองก่อนถอด → หลังถอด `/store/products?id=` = [] และ detail = 404   ← ✓
+Tests: 1 failed (กรณี 1 — พฤติกรรมที่รายงาน), 1 passed (กรณี 2 — ยืนยันต้นเหตุ)
+
+## ต้นเหตุ (source Medusa 2.23.1)
+`@medusajs/medusa` `dist/api/store/products/middlewares.js` — `applySalesChannelCrossModuleFilter`: query `sales_channels` (take 1) แล้วถ้า
+`metadata.count` ไม่มากกว่า 1 → `delete req.filterableFields.sales_channel_id`; route `/store/products/:id` ใช้ `applyCrossModuleFilter` ตรงเสมอ
+
+## ผล
+- pnpm lint && pnpm typecheck — ผ่าน
+- backend unit (รวม ops-runbook/backup-runbook/line-env-docs/prod-guards/ci-workflow ที่อ่าน production.md): Test Suites 171 passed, Tests 3391 passed
