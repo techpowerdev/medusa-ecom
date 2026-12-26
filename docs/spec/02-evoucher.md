@@ -750,12 +750,24 @@ regression: grep `product-row`, `cart-shipping`, `checkout-button`, `step=delive
   `modules/checkout/components/addresses/index.tsx` EV-30 เท่านั้น (SFUI-30 แตะ `shipping-address/index.tsx`) · e2e ของ EV-30 กรอก `shipping-phone-input` เสมอ (ไม่ขึ้นกับว่า SFUI-30 merge ก่อนหรือหลัง)
 - EV-29a ∥ EV-30 · EV-29b หลัง EV-29a · evidence `docs/evidence/r59/<TASK>/`
 
-## Follow-up หลัง r77 — spec 02 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: review #1154 (FS-N7 — PDP ใส่ `?v_id=` ด้วย History API) ตอนปิดรอบ r77 2026-12-26 (develop `eaf7201d`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+## Follow-up หลัง r77 — spec 02 (r78 — owner สั่ง 2026-12-26)
+ที่มา: review #1154 (FS-N7 — PDP ใส่ `?v_id=` ด้วย History API) ตอนปิดรอบ r77 2026-12-26 (develop `eaf7201d`) · กฎ 47 · AC-738
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| EV-N4 | e2e: เปลี่ยน option บน PDP ของสินค้า e-voucher แล้ว partner block (`evoucher/components/partner-block` — อ่าน `v_id` ผ่าน `useSearchParams`) เปลี่ยนตาม variant ที่เลือก (ตอนนี้พึ่งพฤติกรรมของ Next ที่ตรวจจาก source; gallery มี e2e แล้วใน SFUI-N21 AC-734) | review #1154 | — | ☐ |
+| EV-N4 | e2e: เปลี่ยน option บน PDP ของสินค้า e-voucher แล้ว partner block (`evoucher/components/partner-block` — อ่าน `v_id` ผ่าน `useSearchParams`) เปลี่ยนตาม variant ที่เลือก (ตอนนี้พึ่งพฤติกรรมของ Next ที่ตรวจจาก source; gallery มี e2e แล้วใน SFUI-N21 AC-734) | review #1154 | — | ☑ |
+
+### Business rules (follow-up หลัง r77 — spec 02)
+47. (EV-N4 — review #1154; test เท่านั้น ไม่เปลี่ยนโค้ดหน้า) e2e คุมกฎข้อ 29c หลัง FS-N7 (spec 03 กฎ 60 — PDP เขียน `v_id` ด้วย `window.history.replaceState` ที่ Next sync ให้ `useSearchParams`):
+    บน PDP ของสินค้า e-voucher ที่แต่ละ variant มี pool ของ partner คนละราย เปลี่ยนตัวเลือก → URL มี `v_id` ของ variant ใหม่ (ตรวจเฉพาะพารามิเตอร์ `v_id` — ยอม query อื่น)
+    และ `evoucher-partner-block` (หนึ่งบล็อก) แสดง `evoucher-partner-name`/`evoucher-how-to-use` ของ pool ของ variant นั้น ไม่ค้างของ variant ก่อน · ผลตรวจ: ไม่พบบั๊ก
+    (`SelectedVariantPartnerBlock` ตามทันบน build ของ develop) — mutation ในเครื่อง: ถอด patch ของ Next บน `history.replaceState` หลัง hydrate → URL เปลี่ยนแต่บล็อกค้างของเดิม → e2e ล้ม
+
+### Acceptance criteria (follow-up หลัง r77 — spec 02)
+- ☑ AC-738 (EV-N4, กฎ 47) e2e ใหม่ `e2e/ev-n4-partner-block-variant.spec.ts` (prod build, สินค้าของ test เอง: ตัวเลือก "มูลค่า" 500/1000 แต่ละ variant มี partner + pool + code 2 ใบ; afterAll ลบสินค้า)
+  ที่ 390×844 และ 1280×800: เลือก 500 → `[?&]v_id=<500>(&|$)` + partner/วิธีใช้ของ 500; เปลี่ยนเป็น 1000 → v_id + partner/วิธีใช้ของ 1000 (ไม่ใช่ของ 500); กลับเป็น 500 → ของ 500;
+  บล็อกเดียวตลอด, `evoucher-delivery-note` มีอักษรไทย — ผ่านบน develop (ไม่มีบั๊ก); mutation ตามกฎ 47 ทำให้ล้ม (`evoucher-partner-name` ค้างของ variant ก่อน);
+  e2e เดิมที่อ้าง `evoucher-partner-block` ผ่าน: `ev-7e-vouchers-partner`, `evoucher-storefront`
 
 ## คำถามที่ยังเปิดอยู่
 - ~~Q16~~ ตัดสินแล้ว (owner 2026-11-27): **(ก)** ไม่ทำตอนนี้ — คำถามเดิม: (รอบ 47 — ไม่บล็อก EV-27) pool ที่มีอยู่แล้วแต่ variant ไม่ผ่านเงื่อนไขของ import (เช่นลบ location level ทีหลัง หรือสร้าง pool ผ่าน API โดยไม่มี location) — import บนหน้า pool
