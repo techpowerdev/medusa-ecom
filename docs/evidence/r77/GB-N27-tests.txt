@@ -1,0 +1,25 @@
+GB-N27 — หน้า /g/ รู้ว่าแคมเปญจบแล้ว (spec 04 กฎ 81, AC-672–674)
+รันในเครื่อง 2026-12-26 (Node 22, Postgres/Redis ของ docker compose, backend :9252 medusa develop, storefront :8252 next build + start)
+
+[red ก่อนแก้]
+- integration group-buy-public.spec.ts -t "AC-672|AC-46|AC-615": 3 failed (ไม่มี key `live` / live undefined)
+- unit src/gb-n26-group-page-edge.test.tsx (describe GB-N27): 2 failed (ไม่มี data-reason="campaign_ended", ได้ "sold_out")
+
+[green]
+integration (ทีละไฟล์ — --listTests = 1 ไฟล์)
+  apps/backend/integration-tests/http/group-buy-public.spec.ts      6 passed (AC-45, AC-46, AC-672, AC-614 x2, AC-615)
+unit
+  apps/storefront src/gb-n26-group-page-edge.test.tsx               17 passed (รวม GB-N27 4 เคส)
+  pnpm --filter storefront test:unit                                265 files / 3709 tests passed (บน stack GB-N29 ที่มี GB-N27)
+  pnpm --filter backend test:unit                                   171 suites / 3391 tests passed
+  pnpm --filter storefront test:e2e:unit                            434 passed
+e2e (chromium, บน build ของ stack GB-N29 ที่มีโค้ด GB-N27)
+  e2e/gb-n27-group-campaign-ended.spec.ts                           2 passed (390, 1280)
+  e2e/gb-n26-group-page-edge.spec.ts                                2 passed
+  e2e/group-buy-join.spec.ts                                        7 passed
+  spec อื่นที่อ้าง /g/ หรือ testid ของหน้ากลุ่ม (22 ไฟล์ — core-30/102/103, core-32, gb-n14/n23/n24, group-buy-group-page/ui-polish/home-campaigns/not-started,
+  sfui-5e/8/9e/12c/16/18/19/21-heading/25a/26l/27)                  91 passed, 2 skipped (Stripe จริง — ไม่มี key ในเครื่อง)
+    รอบแรก 2 failed ที่ไม่เกี่ยวกับ task: group-buy-group-page ECONNRESET ตอน register (backend dev) และ core-32 option ยังไม่ขึ้นใน 5 วิ →
+    รันซ้ำผ่านทั้งคู่; group-buy-group-page 375px รูปจาก URL ภายนอกยังโหลดไม่เสร็จ 1 ครั้ง → รันซ้ำ 3 passed
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน
