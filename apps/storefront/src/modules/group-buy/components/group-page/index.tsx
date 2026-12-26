@@ -92,7 +92,8 @@ export default function GroupPage({ view: { group, campaign }, product, shareUrl
   return (
     <div className="content-container flex flex-col gap-y-6 py-8 small:py-12" data-testid="group-page">
       <header className="flex flex-col gap-y-2">
-        <span className="text-xs leading-5 font-normal text-muted-foreground">
+        {/* GB-N41 (กฎ 94): ป้ายชนิดกลุ่ม — เฉพาะหน้าปกติ (หน้าสิ้นสุดของกฎ 89 ไม่มี) */}
+        <span className="text-xs leading-5 font-normal text-muted-foreground" data-testid="group-kind" data-kind={group.kind}>
           {group.kind === "team" ? "ซื้อกลุ่มแบบทีม" : "ซื้อกลุ่มแบบกลุ่มเปิด"}
         </span>
         <h1 className="text-3xl font-semibold tracking-tight break-words">{campaign.name}</h1>

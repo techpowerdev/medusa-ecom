@@ -2143,12 +2143,25 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 - ☑ AC-729 (กฎ 93h–i) unit `membership-status.unit.spec.ts`: 4 ไฟล์ import ผ่าน AST; test ใหม่ของตัวตรวจ — import หลายบรรทัด/quote เดี่ยว/alias ผ่าน; `import type`/`{ type … }`/import จากไฟล์อื่น/ชื่ออื่น/บรรทัด comment ไม่ผ่าน
   (regex เดิมให้ผลผิดกับ quote เดี่ยว + alias และบรรทัด comment) · `LiveCardGroup` ใช้ `useCardFlashState` — unit `gb-n13-live-card-group-price`/`fs-n3-card-flash-ready` ผ่านไม่แก้
 
-## Follow-up หลัง r77 — spec 04 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม · งาน owner: ปัด carousel `home-campaigns` บน iOS Safari จริง (กฎ 86d — GB-N30) อยู่ใน ROADMAP ไม่ใช่ task
+## Follow-up หลัง r77 — spec 04 (r78 — owner สั่ง 2026-12-26)
+ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · กฎ 94 · AC-736–737 · งาน owner: ปัด carousel `home-campaigns` บน iOS Safari จริง (กฎ 86d — GB-N30) อยู่ใน ROADMAP ไม่ใช่ task
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| GB-N41 | ป้าย "ซื้อกลุ่มแบบทีม"/"ซื้อกลุ่มแบบกลุ่มเปิด" บนหน้า `/g/` (`group-page/index.tsx` ใน `<header>`) ไม่มี testid → ใส่ testid (เช่น `group-kind`) + unit/e2e ว่าหน้าแคมเปญสิ้นสุด (กฎ 89) ไม่มีป้ายนี้ และหน้าปกติมี | review #1144 | — | ☐ |
+| GB-N41 | ป้าย "ซื้อกลุ่มแบบทีม"/"ซื้อกลุ่มแบบกลุ่มเปิด" บนหน้า `/g/` (`group-page/index.tsx` ใน `<header>`) ไม่มี testid → ใส่ testid (เช่น `group-kind`) + unit/e2e ว่าหน้าแคมเปญสิ้นสุด (กฎ 89) ไม่มีป้ายนี้ และหน้าปกติมี | review #1144 | — | ☑ |
+
+### Business rules (follow-up หลัง r77 — spec 04)
+94. (GB-N41 — review #1144; หน้าตาไม่เปลี่ยน) ป้ายชนิดกลุ่มใน `<header>` ของหน้า `/<cc>/g/<token>` (`group-page/index.tsx`) มี `data-testid="group-kind"` และ `data-kind` = `group.kind`
+    (`pool` → "ซื้อกลุ่มแบบกลุ่มเปิด", `team` → "ซื้อกลุ่มแบบทีม" — ข้อความ/class เดิม) · มีเฉพาะหน้าปกติ (live, ยังไม่เริ่มตามกฎ 49, live แต่ `sold_out`) หนึ่งตัว
+    · หน้าสิ้นสุดของกฎ 89 **ไม่มี** `group-kind` (ตรงกับถ้อยคำ "ไม่มีป้ายแบบกลุ่ม" ของกฎ 89 — ตอนนี้ตรวจด้วย testid ได้)
+
+### Acceptance criteria (follow-up หลัง r77 — spec 04)
+- ☑ AC-736 (GB-N41, กฎ 94) unit `src/gb-n26-group-page-edge.test.tsx` (หน้า `/g/` ของจริง): describe ใหม่ GB-N41 — หน้าปกติ pool/team มี `group-kind` หนึ่งตัวใน `<header>`,
+  `data-kind` ตามชนิด, ข้อความไทยตามชนิด; ยังไม่เริ่ม และ live + `sold_out` ยังมีป้าย; แคมเปญสิ้นสุด (pool/team) ไม่มี · describe GB-N39 เพิ่ม `group-kind` ในรายการที่ต้องไม่มี
+  — **ล้มบน develop** (`3b7dbeab` ไม่มี testid: 3 เคสของหน้าปกติล้ม)
+- ☑ AC-737 (GB-N41, กฎ 94) e2e ใหม่ `e2e/gb-n41-group-kind.spec.ts` (แคมเปญ `both` ของสินค้าของ test เอง — กลุ่ม pool จาก admin + ทีมจาก store route): 390/1280 แคมเปญ live →
+  `group-kind` หนึ่งตัวใน header ของ `group-page`, `data-kind` ตามชนิด, ข้อความไทย; admin ตั้ง `ended` → หน้าสิ้นสุดของทั้งสองกลุ่มมี `group-campaign-ended` และไม่มี `group-kind`
+  — **ล้มบน develop** (build ของ `3b7dbeab`: ไม่พบ `group-kind`); e2e ทุก spec ที่อ้างหน้า `/g/` ผ่าน (รายการใน `docs/evidence/r78/GB-N41-tests.txt`)
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

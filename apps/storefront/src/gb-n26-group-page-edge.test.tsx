@@ -359,6 +359,8 @@ describe("GB-N26 สินค้าไม่ขายใน region / โหล�
 // sold_out ที่ยัง live คงพฤติกรรมเดิม (นับถอยหลัง + สิทธิ์หมดแล้ว); ยังไม่เริ่มคงกฎ 49
 describe("GB-N39 หน้า /g/ ของแคมเปญที่สิ้นสุดแล้ว (AC-693)", () => {
   const GONE = [
+    // GB-N41 (กฎ 94, AC-736): หน้าสิ้นสุดไม่มีป้ายชนิดกลุ่ม
+    "group-kind",
     "group-discount",
     "group-status",
     "group-progress",
@@ -455,5 +457,45 @@ describe("GB-N39 หน้า /g/ ของแคมเปญที่สิ้�
     expect(one("group-campaign-ended")).toBeNull()
     expect(one("group-starts-at")).not.toBeNull()
     expect(one("group-progress")).not.toBeNull()
+  })
+})
+
+// GB-N41 (spec 04 กฎ 94, AC-736): ป้ายชนิดกลุ่มใน <header> ของหน้าปกติมี testid `group-kind` + `data-kind`; หน้าสิ้นสุด (กฎ 89) ไม่มี (GONE ด้านบน)
+describe("GB-N41 ป้ายชนิดกลุ่มบนหน้า /g/ (AC-736)", () => {
+  it.each([
+    ["pool", "ซื้อกลุ่มแบบกลุ่มเปิด", () => (data.view = view())],
+    ["team", "ซื้อกลุ่มแบบทีม", () => (data.view = view({ kind: "team" }, { group_mode: "team", team_duration_hours: 24 }))],
+  ] as [string, string, () => void][])("หน้าปกติ %s → group-kind หนึ่งตัวใน header ข้อความไทยตามชนิด", async (kind, label, arrange) => {
+    arrange()
+    await show()
+    const badges = container.querySelectorAll('[data-testid="group-kind"]')
+    expect(badges).toHaveLength(1)
+    const badge = badges[0]
+    expect(badge.closest("header")).not.toBeNull()
+    expect(badge.getAttribute("data-kind")).toBe(kind)
+    expect(badge.textContent).toBe(label)
+    expect(badge.textContent).toMatch(/[\u0E00-\u0E7F]/)
+  })
+
+  it("แคมเปญยังไม่เริ่ม / live แต่ sold_out → ยังมีป้าย (ไม่ใช่หน้าสิ้นสุด)", async () => {
+    data.view = view({}, { live: false, starts_at: at(1) })
+    await show()
+    expect(one("group-kind")?.getAttribute("data-kind")).toBe("pool")
+
+    data.view = view({}, { live: true, sold_out: true })
+    await show()
+    expect(one("group-kind")?.getAttribute("data-kind")).toBe("pool")
+  })
+
+  it("แคมเปญสิ้นสุด (live false) ทั้ง pool และ team → ไม่มี group-kind", async () => {
+    data.view = view({}, { live: false })
+    await show()
+    expect(one("group-campaign-ended")).not.toBeNull()
+    expect(one("group-kind")).toBeNull()
+
+    data.view = view({ kind: "team" }, { group_mode: "team", team_duration_hours: 24, live: false })
+    await show()
+    expect(one("group-campaign-ended")).not.toBeNull()
+    expect(one("group-kind")).toBeNull()
   })
 })
