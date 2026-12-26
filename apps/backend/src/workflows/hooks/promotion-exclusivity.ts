@@ -78,6 +78,9 @@ const DISCOUNT_ACTIONS = new Set(["addItemAdjustment", "addShippingMethodAdjustm
 // CORE-N39 (กฎ 221, ภาคผนวก ADR-009 CORE-N39 — ทาง ข ของ Q-CORE-N38): โค้ด active ที่ Medusa ไม่ใส่ (ไม่ผ่าน rule/currency/limit/
 // งบ campaign/ไม่มี target) ต้องไม่ทำให้แฟลชหลุด → dry run `computeActions` ด้วย context เดียวกับ step ของ Medusa (cart + `"true"`)
 // นับเฉพาะโค้ด manual ที่ได้ action เพิ่มส่วนลด — dry run ทุกครั้งที่มีโค้ด manual active (ไม่ดูว่ามีแฟลช active: ADR-009 ข้อ 2)
+// CORE-N47 (กฎ 222): `listActivePromotions_` และ `computeActions` ของ Medusa 2.23.1 สร้าง `now = new Date()` เองทุก call (API ไม่รับ `now`)
+// → `manualCodes`, dry run และ call จริงของ step ห่างกันระดับ ms; โค้ดที่เปลี่ยนสถานะพอดีในช่วงนั้นได้ผลผิดเฉพาะ call นั้น (แฟลชหลุดหนึ่ง call
+// หรือแฟลชซ้อนโค้ดจนด่านสำรองตอน complete ปฏิเสธ) และ refresh ครั้งถัดไปถูก — ยอมรับ ไม่ทำ lock/แคช promotion เพิ่ม (เช็กลิสต์ bump spec 07 ข้อ 21)
 const discountedManualCodes = async (
   container: MedusaContainer,
   cart: Record<string, unknown>,

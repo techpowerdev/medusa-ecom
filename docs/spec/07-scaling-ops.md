@@ -1007,6 +1007,11 @@ none (ไม่มีของใหม่) แก้แค่โค้ดเด
 19. ข้อความ log ของ `refundPaymentsStep` (core-flows `payment/steps/refund-payments`) ตรงกับ runbook `production.md` หัวข้อ "คืนเงินล้ม/ค้าง (ADR-029)" และ `ops-runbook.unit.spec.ts` (กฎข้อ 26b)
 20. Notification module ยัง retry แถว `failure` ด้วย id เดิม และข้ามแถว `success`/`pending` (integration ของ OPS-45 AC-65) ถ้าพฤติกรรมเปลี่ยน ให้ทบทวน `lib/ops-alert.ts`
 21. `registerUsage` และ `listActivePromotions` (นอก interface) ยังเหมือนเดิม และ flow ซื้อกลุ่มที่ convert หลัง campaign หมดเวลาผ่าน (กฎข้อ 27k)
+    (CORE-N47 — spec 01 กฎ 222) context exclusivity ของ `updateCartPromotionsWorkflow.hooks.setPromotionContext` (`src/workflows/hooks/promotion-exclusivity.ts`)
+    พึ่ง Promotion module ตรง: (a) `listActivePromotions` = นิยาม active เดียวกับ `computeActions` (`status = active` + ช่วง `starts_at`/`ends_at` ของ campaign — CORE-N38);
+    (b) `computeActions` dry run ด้วย context `{ ...cart, ...ผลของ hook }` เท่ากับ `getActionsToComputeFromPromotionsStep` (merge แบบ shallow) และ action
+    `addItemAdjustment`/`addShippingMethodAdjustment` ยังมี `code` (CORE-N39); (c) ทั้งสองยังสร้าง `now` เองทุก call ไม่มี option รับ `now` —
+    ถ้ารุ่นใหม่เปิดให้ส่ง `now`/ผลลัพธ์ active ร่วมกัน ให้ทบทวนกฎ 222 · ตรวจด้วย `core-n38-inactive-code-keeps-flash.spec.ts` + `core-n39-unusable-code-keeps-flash.spec.ts` ผ่าน
 22. รายการ route ของ store ที่ refresh payment collection ของ cart ตรงกับรายการ guard ของ PAY-28 (`src/api/middlewares.ts`) ให้ค้น `refreshPaymentCollectionForCartWorkflow` ใน `@medusajs/core-flows` และ `dist/api/store/carts/**`
 23. เงื่อนไขของ `validateShippingStep` ตรงกับ `src/modules/group_buy/utils/shipping-profile.ts` (กฎข้อ 27l)
 24. static `express5-matchers.unit.spec.ts` ผ่าน และ `deps.unit.spec.ts` ผ่าน (dependency ของ admin ตรงกับ dashboard) ส่วน peer React ของ `@medusajs/medusa`/`ui`/`draft-order` ตรงกับที่ pin (`pnpm install` ไม่มี warning เรื่อง peer ของ `@medusajs/*`)

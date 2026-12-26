@@ -5157,7 +5157,7 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 | CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☐ |
 | CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
 | CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus | review #1106 | — | ☐ |
-| CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☐ |
+| CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☑ (กฎ 222, AC-668) |
 
 ### CORE-N39 — กฎ/AC (follow-up หลัง r76; แถว task อยู่ในตาราง "Tasks (r76b — spec 01)")
 221. (CORE-N39 — ทาง ข ของ Q-CORE-N38 = "ก แล้วค่อย ข"; ภาคผนวก ADR-009 CORE-N39; **แทนกฎ 220d**) โค้ด manual ที่ active แต่ Medusa ไม่ใส่ต้องไม่ทำให้แฟลชหลุด:
@@ -5180,3 +5180,16 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
   `ops-47-exclusivity-orders` ผ่านเหมือนเดิม
 - ☑ AC-667 (CORE-N39, กฎ 221b — performance) ไฟล์เดียวกัน: spy `exclusivityDryRun.computeActions` — สร้างตะกร้าแฟลช (ไม่มีโค้ด) → 0 ครั้ง; ใส่โค้ด `inactive` → 0;
   ใส่โค้ดที่ไม่ผ่าน rule → 1; ใส่โค้ดที่ใช้ได้ → รวม 2 (หนึ่งครั้งต่อ call ที่มีโค้ด manual active)
+
+### CORE-N47 — กฎ/AC (follow-up หลัง r76; nit review #1126)
+222. (CORE-N47) เวลา `now` ของ context exclusivity: Medusa 2.23.1 `listActivePromotions_` และ `computeActions` (`ComputeActionOptions` มีแค่ `prevent_auto_promotions`,
+     `skip_usage_limit_checks`) สร้าง `now = new Date()` เองทุก call — hook ส่ง `now` ร่วมกับ call จริงของ step ไม่ได้ จึง**ยอมรับ** ช่องว่างระดับ ms ระหว่าง
+     `manualCodes` → dry run (กฎ 221) → `getActionsToComputeFromPromotionsStep`:
+     (a) ผลกระทบเกิดเฉพาะโค้ดที่ `starts_at`/`ends_at` ของ campaign ตกในช่วงนั้นพอดี และเฉพาะ call นั้น: หมดเวลาหลัง dry run → แฟลชหลุดหนึ่ง call (เหมือนก่อน CORE-N39);
+         เริ่มหลัง `manualCodes`/dry run → แฟลชซ้อนโค้ดใน call นั้น ซึ่งด่านสำรองตอน complete (ADR-009 เรื่องที่ 2 ข้อ 6) ปฏิเสธ `PROMOTION_NOT_COMBINABLE`;
+         refresh ครั้งถัดไป (add-to-cart/แก้จำนวน/ใส่โค้ด) ได้ผลถูก
+     (b) ไม่เพิ่ม lock/แคช/สำเนาตรรกะ active ของเราเอง (CLAUDE.md ข้อ 3) — เหตุผลอยู่ใน comment ของ `workflows/hooks/promotion-exclusivity.ts`
+     (c) เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `computeActions` + การ merge context ของ step และให้ทบทวนกฎนี้เมื่อ API รับ `now`
+
+- ☑ AC-668 (CORE-N47, กฎ 222) เอกสาร: spec 07 เช็กลิสต์ bump ข้อ 21 มีย่อหน้า CORE-N47 อ้าง `listActivePromotions`, `computeActions`, `now` และไฟล์ test `core-n38-*`/`core-n39-*`;
+  comment ของ `discountedManualCodes` ใน `workflows/hooks/promotion-exclusivity.ts` อ้างกฎ 222 — ไม่เปลี่ยนพฤติกรรม (integration `core-n39-*`/`core-n38-*` ผ่านเหมือนเดิม)

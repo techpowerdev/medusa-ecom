@@ -1,0 +1,14 @@
+# CORE-N47 — ผล test (spec 01 กฎ 222, AC-668) — stack บน CORE-N39 (base develop 3069c404)
+
+งานเอกสาร + comment (ไม่เปลี่ยนพฤติกรรม): spec 07 เช็กลิสต์ bump ข้อ 21, spec 01 กฎ 222, comment ใน `src/workflows/hooks/promotion-exclusivity.ts`
+
+## ข้อเท็จจริงจาก source Medusa 2.23.1 (node_modules)
+- `@medusajs/promotion` `dist/services/promotion-module.js` `listActivePromotions_`: `const now = new Date()` ภายใน (ไม่รับจากผู้เรียก)
+- `computeActions(promotionCodes, applicationContext, options)` เรียก `listActivePromotions_` เอง; `ComputeActionOptions` (`@medusajs/types` `promotion/common/compute-actions.d.ts`)
+  มีแค่ `prevent_auto_promotions`, `skip_usage_limit_checks` — ไม่มี `now`
+- `@medusajs/core-flows` `cart/steps/get-actions-to-compute-from-promotions.js`: context = `{ ...computeActionContext, ...additional_promotion_context }` (shallow)
+
+## ผล
+- pnpm lint && pnpm typecheck — ผ่าน
+- backend unit: Test Suites 171 passed, Tests 3391 passed
+- integration `core-n39-unusable-code-keeps-flash.spec.ts` 9/9 และ `core-n38-inactive-code-keeps-flash.spec.ts` 9/9 ผ่านบน CORE-N39 (โค้ดของ CORE-N47 เปลี่ยนเฉพาะ comment)
