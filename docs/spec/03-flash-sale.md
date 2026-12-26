@@ -1263,7 +1263,7 @@ none (storefront เท่านั้น — ไม่แก้ backend ตา�
   (1) `getActiveFlashSalesForCards` (mock `sdk.client.fetch`): 30 variant (2 ชุด) สำเร็จทั้งสอง → `complete: true`; ชุดที่ 2 reject → `complete: false` และ `data` มี variant ของชุดแรก; `[]` → ไม่เรียก fetch, `complete: true`;
       `getActiveFlashSales` ด้วย input เดียวกันคืนผลเท่าบน develop (ล้มบางชุด → ข้อมูลส่วนที่สำเร็จ, ล้มทุกชุด → `null`)
   (2) `getCardFlashPrices`: `ready` = `complete` ทั้งสองกรณี
-  (3) render `CardFlashPricesProvider` ของจริง (mock action เป็น deferred) + consumer ที่อ่าน `useCardFlashReady()`/`useCardFlashPrice()`: ก่อน resolve → `false`; resolve `complete: true` → `true`;
+  (3) render `CardFlashPricesProvider` ของจริง (mock action เป็น deferred) + consumer ที่อ่าน `useCardFlashReady()`/`useCardFlashPrice()` (ตั้งแต่ FS-N9 อ่าน `ready` ผ่าน `useCardFlashState()` — กฎ 61): ก่อน resolve → `false`; resolve `complete: true` → `true`;
       `complete: false` → `false`; reject `TypeError("Failed to fetch")` → `false` และไม่มี unhandled rejection; `variantIdsByProduct = {}` → `true` โดยไม่เรียก action
   (4) `flashPriceAbsent`: ไม่ ready → false; ready + มีราคา → false; ready + `{ sold_out: true }` → **true** (นิยามใหม่ — กฎ 55b); ready + ไม่มี key → true;
       ไม่ ready + `{ sold_out: true }` → false; module ไม่ export ชื่อ `flashConfirmedAbsent`
@@ -1633,13 +1633,12 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
   e2e ทุก spec ที่เปิด PDP ผ่าน (รายการใน `docs/evidence/r77/FS-N7-tests.txt`); `fs-n5-campaign-quota-full` สองจุดที่ assert URL ของ PDP แบบลงท้ายด้วย handle (`$`)
   เดิมผ่านเพราะ v_id มาช้า → ตรวจ path ของสินค้านั้นตามด้วย query ใดก็ได้ (`(\?|$)` แบบ `affiliate-tracking`) — ยังพิสูจน์ว่าคลิกการ์ดแล้วไป PDP ของสินค้านั้น
 
-## Follow-up หลัง r77 — spec 03 (r78 — owner สั่ง 2026-12-26)
+## Follow-up หลัง r77 — spec 03 (r78 — ปิดแล้ว 2026-12-26)
 ที่มา: notes ของ review r77 ตอนปิดรอบ 2026-12-26 (develop `eaf7201d`) · กฎ 61 · AC-735
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| FS-N9 | `useCardFlashReady()` (`products/components/flash-sale/index.tsx`, กฎ 55d) ไม่มีผู้ใช้ใน `src` แล้ว (GB-N40 ย้าย `LiveCardGroup` ไปใช้ `useCardFlashState`) → ลบ export + unit `fs-n3-card-flash-ready.test.tsx` (3) อ่าน `ready` ผ่าน `useCardFlashState()` + แก้ถ้อยคำกฎ 55d (spec 03) และกฎ 66 (spec 04) ที่อ้างชื่อนี้ | review #1160, #1161 | — | ☑ |
-
+| FS-N9 | `useCardFlashReady()` (`products/components/flash-sale/index.tsx`, กฎ 55d) ไม่มีผู้ใช้ใน `src` แล้ว (GB-N40 ย้าย `LiveCardGroup` ไปใช้ `useCardFlashState`) → ลบ export + unit `fs-n3-card-flash-ready.test.tsx` (3) อ่าน `ready` ผ่าน `useCardFlashState()` + แก้ถ้อยคำกฎ 55d (spec 03) และกฎ 66 (spec 04) ที่อ้างชื่อนี้ | review #1160, #1161 | — | ☑ #1164 (train r78) (กฎ 61, AC-735) |
 ### Business rules (follow-up หลัง r77 — spec 03)
 61. (FS-N9 — review #1160, #1161; ไม่เปลี่ยนพฤติกรรมที่ผู้ใช้เห็น) `products/components/flash-sale/index.tsx` **ไม่ export `useCardFlashReady()`** อีก (ไม่มีผู้ใช้ใน `src` หลัง GB-N40
     ย้าย `LiveCardGroup` ไปอ่าน `useCardFlashState()` — ไม่คง alias แบบกฎ 55b) · ผู้ที่ต้องรู้ว่าข้อมูลแฟลชของ `CardFlashPricesProvider` ที่ใกล้ที่สุดพร้อมหรือยังอ่าน `useCardFlashState().ready`
