@@ -2567,13 +2567,38 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
   แต่ละครั้ง `v_id` ใน URL = variant ของสีนั้น, `product-price` `data-value` = ราคาของสีนั้น และปุ่มนั้นถูกเลือก (ล้มก่อนแก้ — กดฟ้าได้ `v_id` ของแดง) ·
   `afterAll` ลบสินค้าแล้วลบ option ของ test
 
-## Follow-up หลัง r79 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
+## Follow-up หลัง r79 — spec 09 (r80 — ปิดแล้ว 2026-12-27)
 ที่มา: notes ของ review/qa r79 ตอนปิดรอบ 2026-12-27 · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N25 | ตัวกรองตัวเลือกบน `/store` (`store-refinements/option-refinements.tsx` — facet จาก search index `sortBy: ["name:asc"]`) ยังเรียงแบบ string (500/1000/2000 → 1000, 2000, 500) ต่างจาก PDP (กฎ 136) → เสนอวิธีให้ owner ตัดสิน (ใช้กฎ 136 ฝั่งหน้าร้าน / `rank` ใน index) — owner 2026-12-27 "เรียงตัวเลขอย่างเดียว" (กฎ 139, AC-756–758) | qa #1169 D1, กฎ 136c | SFUI-N23 | ☑ |
-| SFUI-N26 | hygiene หลัง SFUI-N23/N24: (1) ค่าทศนิยมเรียงผิด (`1, 1.5, 1.25` — collator numeric เทียบทีละช่วง) (2) e2e `sfui-n24` ตรวจปุ่มที่เลือกด้วย class `border-primary` → `toBeChecked()` (3) seed `t-shirt`/`sweatshirt` ไม่ตั้ง `ranks` ทำให้หน้าร้านแสดง L, M, S → ตั้ง ranks ใน seed | review #1169/#1170, qa #1170 | SFUI-N24 | ☐ |
+| SFUI-N25 | ตัวกรองตัวเลือกบน `/store` (`store-refinements/option-refinements.tsx` — facet จาก search index `sortBy: ["name:asc"]`) ยังเรียงแบบ string (500/1000/2000 → 1000, 2000, 500) ต่างจาก PDP (กฎ 136) → เสนอวิธีให้ owner ตัดสิน (ใช้กฎ 136 ฝั่งหน้าร้าน / `rank` ใน index) — owner 2026-12-27 "เรียงตัวเลขอย่างเดียว" (กฎ 139, AC-756–758) | qa #1169 D1, กฎ 136c | SFUI-N23 | ☑ #1172 (train r80) (กฎ 139, AC-756–758) |
+| SFUI-N26 | hygiene หลัง SFUI-N23/N24: (1) ค่าทศนิยมเรียงผิด (`1, 1.5, 1.25` — collator numeric เทียบทีละช่วง) (2) e2e `sfui-n24` ตรวจปุ่มที่เลือกด้วย class `border-primary` → `toBeChecked()` (3) seed `t-shirt`/`sweatshirt` ไม่ตั้ง `ranks` ทำให้หน้าร้านแสดง L, M, S → ตั้ง ranks ใน seed | review #1169/#1170, qa #1170 | SFUI-N24 | ☑ #1173 (train r80) (กฎ 138, AC-752–755) |
+
+### กฎ (follow-up หลัง r79 — spec 09, SFUI-N26)
+138. (SFUI-N26 — review #1169/#1170, qa #1170; hygiene หลังกฎ 136–137) ลำดับค่า option และ test ที่เกี่ยวข้อง:
+     (a) แก้กฎ 136b เฉพาะกรณีค่าที่ไม่มี rank **ขึ้นต้นด้วยตัวเลขทุกค่า**: เรียงตาม **ค่าตัวเลขจริง** ของส่วนตัวเลขนำหน้า (เลขอารบิก/เลขไทย ๐–๙ ปนกันได้
+         และทศนิยมแบบจุด เช่น 1 < 1.25 < 1.5, "๑.๕" < "๒" < "10") แล้วจึงใช้ `Intl.Collator("th", { numeric: true })` เป็นตัวตัดสินรองเมื่อค่าตัวเลขเท่ากัน
+         ("2 กล่อง" < "2 แพ็ก") — เดิม collator numeric เทียบทีละช่วงตัวเลข จึงได้ 1, 1.5, 1.25 · กติกาอื่นของกฎ 136b คงเดิมทั้งหมด (rank ก่อน, ค่าที่ไม่มี rank
+         ที่มีข้อความปน → คงลำดับ API, stable, ไม่ mutate) · ไม่รองรับตัวคั่นหลักพัน ("1,000" อ่านเป็น 1 — เหมือนก่อนแก้)
+     (b) e2e `sfui-n24-thai-option-id.spec.ts` ตรวจปุ่มที่เลือกที่ radio ซึ่ง label `option-button` ผูกด้วย `for` (`toBeChecked()`/`not.toBeChecked()`
+         + `toHaveValue(<ค่าของปุ่ม>)`) แทน class `border-primary` ของ label — ถ้า id ซ้ำ (บั๊กกฎ 137a) label ชี้ radio ของอีกค่า value จะไม่ตรง
+     (c) `seed.ts` ตั้ง `rank` ของค่า "ขนาด" ของสินค้าตัวอย่างตามลำดับใน `values` (t-shirt S=0/M=1/L=2, sweatshirt M=0/L=1) → หน้าร้านแสดง S, M, L
+         (เดิมไม่มี rank ค่าข้อความคงลำดับที่ API คืน — เห็น L, M, S); Medusa 2.23.1 รับ `ranks` ใน type `CreateProductOptionDTO` แต่
+         `normalizeCreateProductInput` ของ product module ทิ้งค่าเมื่อสร้าง option พร้อมสินค้า → ตั้งด้วย `updateProductOptionsWorkflow`
+         (`{ selector: { id }, update: { ranks } }` — แบบเดียวกับ `POST /admin/product-options/:id`) หลัง `createProductsWorkflow` เฉพาะสินค้าที่ seed เพิ่งสร้าง;
+         สินค้าที่มีอยู่แล้วไม่แตะ (spec 01 กฎข้อ 17) → ร้านที่ seed ไว้ก่อนแก้ต้องให้แอดมินตั้ง rank เอง (Settings > Product Options)
+
+### Acceptance criteria (follow-up หลัง r79 — spec 09, SFUI-N26)
+- ☑ AC-752 (SFUI-N26, กฎ 138a) unit `src/sfui-n26-option-value-order.test.ts`: ทศนิยม 1.5/1/1.25 → 1, 1.25, 1.5 และ 10/2.75/0.5 → 0.5, 2.75, 10; ทศนิยมตามด้วยหน่วย;
+  เลขไทย (๑๐/๑.๕/๒/๑.๒๕ → ๑.๒๕, ๑.๕, ๒, ๑๐) และปนเลขอารบิก; ค่าตัวเลขเท่ากัน → collator ตัดสินรอง; rank ก่อน/ข้อความปนคงลำดับ API ยังเดิม
+  (4 ใน 5 เคสล้มบน helper เดิม — ได้ 1, 1.5, 1.25) · unit เดิม `sfui-n23-option-value-order`/`sfui-n24-thai-option-id` ผ่านไม่แก้
+- ☑ AC-753 (SFUI-N26, กฎ 138b) e2e `e2e/sfui-n24-thai-option-id.spec.ts` (390 + 1280) ผ่านด้วยการตรวจ radio (`toBeChecked` + `toHaveValue`) ทุกครั้งที่กด ฟ้า → แดง → ฟ้า
+  ไม่มีการอ้าง class `border-primary`
+- ☑ AC-754 (SFUI-N26, กฎ 138c) integration `integration-tests/http/seed.spec.ts` ("AC-754 ranks the size values…"): rank ของค่า "ขนาด" = `{ t-shirt: { S: 0, M: 1, L: 2 },
+  sweatshirt: { M: 0, L: 1 } }` (ล้มก่อนแก้ — null ทุกค่า; ส่ง `ranks` ใน `createProductsWorkflow` ตรงๆ ก็ยัง null) · test อื่นของไฟล์ (รวม AC-30 รันซ้ำไม่สร้างเพิ่ม) ผ่าน
+- ☑ AC-755 (SFUI-N26, กฎ 138c) e2e ใหม่ `e2e/sfui-n26-seed-option-order.spec.ts` (390 + 1280, อ่านอย่างเดียว): PDP `t-shirt` ปุ่ม `option-button` = S, M, L และ `sweatshirt` = M, L
+  บน DB ที่ seed ใหม่ (ล้มเมื่อล้าง rank — ได้ L, M, S)
 
 ### กฎ (follow-up หลัง r79 — spec 09, SFUI-N25)
 139. (SFUI-N25 — owner 2026-12-27 "เรียงตัวเลขอย่างเดียว" = ทางกฎ 136 ฝั่งหน้าร้าน ไม่ใช้ `rank`) ลำดับค่าในตัวกรองตัวเลือกของ `/store`

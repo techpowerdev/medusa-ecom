@@ -61,6 +61,18 @@ test.afterAll(async ({ request }) => {
 const option = (page: Page, value: string) =>
   page.getByTestId("product-options").getByTestId("option-button").filter({ hasText: new RegExp(`^${value}$`) })
 
+// SFUI-N26 (spec 09 กฎ 138b, AC-753 — review #1170): ตรวจสถานะเลือกที่ radio ซึ่ง label (`option-button`) ผูกด้วย `for` แทน class ของ label
+// และยืนยัน value ของ radio นั้น — ถ้า id ซ้ำ (บั๊ก SFUI-N24) label "ฟ้า" ชี้ radio ของ "แดง" → value ไม่ตรง
+const expectSelected = async (page: Page, value: string) => {
+  for (const color of [RED, BLUE]) {
+    const id = await option(page, color).getAttribute("for")
+    const radio = page.getByTestId("product-options").locator(`input[type="radio"][id="${id}"]`)
+    await expect(radio).toHaveValue(color)
+    if (color === value) await expect(radio).toBeChecked()
+    else await expect(radio).not.toBeChecked()
+  }
+}
+
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 1280, height: 800 },
@@ -75,7 +87,7 @@ for (const viewport of [
         await option(page, color).click()
         await expect(page).toHaveURL(new RegExp(`[?&]v_id=${variantIds[color]}(&|$)`))
         await expect(page.getByTestId("product-price")).toHaveAttribute("data-value", String(PRICES[color]))
-        await expect(option(page, color)).toHaveClass(/border-primary/)
+        await expectSelected(page, color)
       })
     }
     await evidence(`01-thai-value-${viewport.width}`)
