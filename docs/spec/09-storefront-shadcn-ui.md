@@ -2517,9 +2517,30 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 - ~~Q1~~ ตัดสินแล้ว (owner 2026-11-26): **ยอมรับ** browser ขั้นต่ำของ Tailwind v4 (Safari 16.4+, Chrome 111+, Firefox 128+)
 - ~~Q2~~ ตัดสินแล้ว (owner 2026-11-26): **งด release `develop → main`** ระหว่าง SFUI-2 merge จนถึง SFUI-6 merge (ยกเว้น hotfix); ทำงานแบบ stack ได้ (ดูหัวข้อ Tasks)
 
-## Follow-up หลัง r78 — spec 09 (ยังไม่เริ่ม — owner สั่งเมื่อพร้อม)
-ที่มา: notes ของ qa r78 ตอนปิดรอบ 2026-12-26 · ยังไม่มีกฎ/AC — planner เขียนก่อนเริ่ม
+## Follow-up หลัง r78 — spec 09 (r79)
+ที่มา: notes ของ qa r78 ตอนปิดรอบ 2026-12-26 · owner สั่ง 2026-12-27 "ทำ follow-up ต่อ"
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N23 | ปุ่มเลือก option บน PDP เรียงค่าแบบ string (เช่น 500/1000/2000 แสดงเป็น 1000, 2000, 500) — พฤติกรรมเดิม; ตรวจว่ามาจาก starter หรือของเรา แล้วเสนอการเรียง (ตาม `rank`/ลำดับ variant ของ Medusa หรือเลข) ให้ owner ตัดสินก่อนแก้ | qa #1166 | — | ☐ |
+| SFUI-N23 | ปุ่มเลือก option บน PDP เรียงค่าแบบ string (เช่น 500/1000/2000 แสดงเป็น 1000, 2000, 500) — พฤติกรรมเดิม; ตรวจว่ามาจาก starter หรือของเรา แล้วเสนอการเรียง (ตาม `rank`/ลำดับ variant ของ Medusa หรือเลข) ให้ owner ตัดสินก่อนแก้ | qa #1166 | — | ☑ |
+
+### กฎ (follow-up หลัง r78 — spec 09)
+136. (SFUI-N23 — owner 2026-12-27 "ตามที่แอดมินตั้ง แล้วตามตัวเลข") ลำดับค่าของ product option บนหน้าร้าน:
+     (a) ที่มา: `OptionSelect` (`product-actions/option-select.tsx` — มาจาก starter) แค่ `option.values.map` → ลำดับตามที่ store API คืน ซึ่ง Medusa ไม่เรียงให้
+         (Postgres ไม่การันตี — qa #1166 เห็น 1000, 2000, 500)
+     (b) เรียงด้วย helper `sortOptionValues` (`src/lib/util/option-value-order.ts`): ตาม `rank` ของ product option value ก่อน (Medusa ≥ 2.16 — admin ลากเรียงที่
+         Settings > Product Options; dashboard เรียงด้วย `rank ?? MAX` เหมือนกัน; rank 0 นับเป็น rank) → ค่าที่ไม่มี rank (null/undefined) อยู่หลังค่าที่มี rank
+         และเรียงกันเองแบบ natural (`Intl.Collator("th", { numeric: true })` — 500 < 1000 < 2000); rank เท่ากัน → natural; คืน array ใหม่ (ไม่ mutate prop)
+     (c) ใช้ที่ `OptionSelect` (PDP desktop + mobile และฟอร์มซื้อกลุ่ม `/g/` — component เดียวกัน) และ `OptionsPicker` (ตัวกรองตัวเลือกของ `/store`/collection/category)
+     (d) `rank` มากับ field เริ่มต้น `*options.values` ของ `GET /store/products` และ `fields=*values` ของ `GET /store/product-options` — ไม่ต้องเพิ่ม fields
+
+### Acceptance criteria (follow-up หลัง r78 — spec 09, SFUI-N23)
+- ☑ AC-744 (SFUI-N23, กฎ 136b) unit `src/sfui-n23-option-value-order.test.tsx` (describe "sortOptionValues"): ไม่มี rank → 500, 1000, 2000 (และ "1 ชิ้น", "2 ชิ้น", "10 ชิ้น");
+  rank ชนะตัวเลข (rank 0 นับ); rank null/undefined อยู่หลังแล้ว natural; rank เท่ากัน → natural; ไม่ mutate array เดิม, รับ null/undefined (ล้มบน stub ที่ไม่เรียง)
+- ☑ AC-745 (SFUI-N23, กฎ 136c) unit render ของจริงในไฟล์เดียวกัน: `OptionSelect` ปุ่ม `option-button` เรียง 500, 1000, 2000 และตาม rank เมื่อมี (prop เดิมไม่ถูกเรียง);
+  `OptionsPicker` ค่า `toggle-group-item` เรียงตามกฎเดียวกัน (ล้มบน develop — ได้ 1000, 2000, 500)
+- ☑ AC-746 (SFUI-N23, กฎ 136a–b) e2e ใหม่ `e2e/sfui-n23-option-value-order.spec.ts` ที่ 390 และ 1280: สินค้าของ test ที่ option มีค่า 1000/2000/500 ไม่มี rank → ปุ่มใน
+  `product-options` เรียง 500, 1000, 2000 (ล้มบน develop — ได้ 1000, 2000, 500)
+- ☑ AC-747 (SFUI-N23, กฎ 136b, d) e2e ไฟล์เดียวกัน: สินค้าอีกตัวตั้ง `ranks` `{ "2000": 0, "1000": 1 }` ผ่าน `POST /admin/product-options/:id` (validator
+  `AdminUpdateProductOption.ranks` — ยืนยันค่าที่บันทึก: 500 = null) ก่อนเปิดหน้าครั้งแรก (PDP cache แคตตาล็อก 60 วิ — ADR-017) → ปุ่มเรียง 2000, 1000, 500
+  (ล้มบน develop) · `afterAll` ลบสินค้าแล้วลบ option ของ test

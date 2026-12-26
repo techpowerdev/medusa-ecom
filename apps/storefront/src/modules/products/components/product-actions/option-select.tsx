@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types"
 import { cn } from "@/lib/utils"
+import { sortOptionValues } from "@lib/util/option-value-order"
 import React from "react"
 
 type OptionSelectProps = {
@@ -21,7 +22,8 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
   "data-testid": dataTestId,
   disabled,
 }) => {
-  const filteredOptions = (option.values ?? []).map((v) => v.value)
+  // SFUI-N23 (spec 09 กฎ 136): ตาม rank ที่ admin ตั้ง แล้วแบบ natural — เดิมตามลำดับที่ API คืน (ไม่การันตี)
+  const filteredOptions = sortOptionValues(option.values).map((v) => v.value)
 
   return (
     <fieldset className="flex flex-col gap-y-3" disabled={disabled}>
