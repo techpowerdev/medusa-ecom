@@ -69,3 +69,8 @@ e2e (backend dev :9261 DB medusa_fug3a, ไม่ต้องใช้ storefron
 - e2e/core-n31-promotion-storefront-public.spec.ts (widget): 1 passed
 
 pnpm lint: 0 errors (warning เดิมของ repo) · pnpm typecheck: ผ่าน
+
+== แก้ตาม review #1158 (ถ้อยคำ context_specific + nit customer_id) ==
+Red: 5 failed (customer_id helper/guard, hint en/th ตรงตัว, ข้อความ backend ตรงตัว, admin เทียบ backend)
+Green: unit 5 ไฟล์ที่เกี่ยวข้อง + src/admin/__tests__ + promotion-codes 768 passed · backend test:unit 3469 passed · storefront e2e:unit 438 passed
+pnpm lint 0 errors · pnpm typecheck ผ่าน

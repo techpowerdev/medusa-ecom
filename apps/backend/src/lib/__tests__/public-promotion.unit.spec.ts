@@ -126,6 +126,11 @@ describe("publicPromotionIneligibility (กฎข้อ 209)", () => {
     expect(publicPromotionIneligibility(ok({ rules: [{ attribute }] }), [], ["thb"])).toBeNull()
   })
 
+  // review #1158 nit: `customer_id` (ไม่มีจุด) เป็นเงื่อนไขลูกค้า → customer_specific แบบ `customer.*`
+  it("rule customer_id → customer_specific (ไม่ใช่ context_specific)", () => {
+    expect(publicPromotionIneligibility(ok({ rules: [{ attribute: "customer_id" }] }), [], ["thb"])).toBe("customer_specific")
+  })
+
   it("rule ไม่มี attribute (null) → context_specific (ปฏิเสธเมื่อไม่รู้)", () => {
     expect(publicPromotionIneligibility(ok({ rules: [{ attribute: null }] }), [], ["thb"])).toBe("context_specific")
   })

@@ -37,6 +37,10 @@ export const CART_CONTENT_RULE_ATTRIBUTES = [
 ] as const
 const CART_CONTENT_RULES = new Set<string>(CART_CONTENT_RULE_ATTRIBUTES)
 
+/** กฎข้อ 209e + 227a: rule ของลูกค้า (`customer.*` และ `customer_id` — review #1158) → `customer_specific` */
+export const isCustomerRuleAttribute = (attribute: string | null | undefined) =>
+  !!attribute && (attribute.startsWith("customer.") || attribute === "customer_id")
+
 /** กฎข้อ 227a: `true` = rule นี้ผูก context ของตะกร้า (นอก allow-list) — `customer.*` ตรวจก่อนเป็น `customer_specific` (กฎ 209e) */
 export const isContextRuleAttribute = (attribute: string | null | undefined) =>
   !CART_CONTENT_RULES.has(attribute ?? "") && !CART_CONTENT_RULE_PREFIXES.some((p) => (attribute ?? "").startsWith(p))
@@ -87,7 +91,7 @@ export function publicPromotionIneligibility(
   if (p.group_buy_group?.id || p.group_buy_campaign?.id || GROUP_BUY_CODE.test(code)) {
     return "group_buy"
   }
-  if ((p.rules ?? []).some((r) => r.attribute?.startsWith("customer."))) {
+  if ((p.rules ?? []).some((r) => isCustomerRuleAttribute(r.attribute))) {
     return "customer_specific"
   }
   if (isContextSpecific(p, regionCurrencies)) {

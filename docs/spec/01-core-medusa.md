@@ -5251,10 +5251,10 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
      (c) route กฎ 210 รอบแรกเรียก helper ด้วย `null` แล้ว query affiliate กับ region (`entity: "region"`, field `currency_code`) **ขนานกัน** โดย query region เฉพาะเมื่อ code ที่เหลือมี `currency_code`
          เพดานจึงเป็น ≤ 3 query.graph ต่อ request (แก้ "≤ 2" ของกฎ 210a และ Non-functional r76) ส่วน guard กฎ 211 ใช้ค่าผล `application_method.currency_code` (body ก่อน ค่าเดิมรอง)
          และ query region เฉพาะเมื่อมีค่า (≤ 3 query เพิ่มต่อ request) แล้วตอบ 400 `NOT_ALLOWED` ข้อความ `STOREFRONT_PUBLIC_MESSAGES.context_specific`
-         "โค้ดที่จำกัดภูมิภาค/ประเทศ/ช่องทางการขาย/สกุลเงิน แสดงต่อสาธารณะไม่ได้ / Codes limited to a region, country, sales channel or currency cannot be shown publicly";
+         (ถ้อยคำแก้โดยกฎ 227a — CORE-N48) "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly";
      (d) widget กฎ 212c: ถ้า `data.rules` มี attribute ใน (a) จะได้ hint `context_specific` ที่ปิดการเปิดสวิตช์ (ลำดับต่อจาก `group_buy` และอยู่ก่อน `fixed_shipping`; fields เริ่มต้นของ
          `GET /admin/promotions/:id` มี `rules.attribute` อยู่แล้ว จึงไม่มี request เพิ่ม) ข้อความ i18n `storefrontPublic.hint.context_specific`
-         `en` "Codes limited to a region, country, sales channel or currency cannot be shown in the code list." · `th` "โค้ดที่จำกัดภูมิภาค ประเทศ ช่องทางการขาย หรือสกุลเงิน แสดงในรายการโค้ดไม่ได้";
+         (ถ้อยคำแก้โดยกฎ 227a — CORE-N48) `en` "Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown in the code list." · `th` "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงในรายการโค้ดไม่ได้";
          ส่วนข้อ (b) ต้องรู้ region จึงตรวจที่ backend แล้วแสดงเป็น toast (แบบ `customer_specific`) — admin เก็บสำเนา `CONTEXT_RULE_ATTRIBUTES` ไว้ และ unit ตรวจว่าตรงกับของ backend
 - ☑ AC-684 (CORE-N41, กฎ 223) unit:
   - `src/lib/__tests__/public-promotion.unit.spec.ts`: rule 4 attribute ได้ `context_specific`; fixed USD ในร้าน THB ได้ `context_specific`; `THB` ตัวใหญ่ได้ `null`; region ว่างได้ `context_specific`; `null` ข้ามการเทียบ; percentage USD ได้ `context_specific`; ลำดับ customer → context → affiliate
@@ -5276,7 +5276,9 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
          รับ `attribute` อิสระ (`AdminCreatePromotionRule.attribute` = `z.string()`; `validateRuleAttribute` ใช้แค่ route ตัวเลือกของ dashboard) — ปฏิเสธเมื่อไม่รู้ปลอดภัยกว่า
          (ผลเสียสุดคือโค้ดไม่ขึ้นรายการ แต่ยังพิมพ์เอง/ลิงก์ `/promo/<code>` ได้ตามกฎ 223) ไม่ต้องไล่รายชื่อทุก bump · widget กฎ 223d ใช้สำเนา allow-list
          (`CART_CONTENT_RULE_PREFIXES`/`CART_CONTENT_RULE_ATTRIBUTES` ใน `src/admin/lib/promotion-storefront-public.ts`) แล้ว hint `context_specific` ทุก rule นอก allow-list ที่ไม่ใช่ `customer.*`
-         ข้อความ `STOREFRONT_PUBLIC_MESSAGES.context_specific` และ i18n ของ hint คงเดิม
+         **ถ้อยคำอธิบายตัว allow-list** (review #1158 — session หลักตัดสิน): `STOREFRONT_PUBLIC_MESSAGES.context_specific` = "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly"
+         และ i18n `storefrontPublic.hint.context_specific` `th` "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงในรายการโค้ดไม่ได้" · `en` "Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown in the code list."
+         · `customer_id` (ไม่มีจุด) นับเป็น `customer_specific` แบบ `customer.*` (helper `isCustomerRuleAttribute` — nit review #1158)
      (b) **สกุลเงินเทียบตรงตัว** (แก้กฎ 223b "ไม่สนตัวพิมพ์"): Medusa 2.23.1 `isCurrencyCodeValid` (`promotion-module.js`) เทียบ `applicationContext.currency_code ===
          applicationMethod.currency_code` — promotion ไม่ normalize ตัวพิมพ์ ส่วน region/cart เก็บตัวเล็ก (`normalizeCurrencyCode`) → helper เทียบ
          `regionCurrencies.includes(currency)` แบบเดียวกัน: `"THB"` ในร้าน `thb` = `context_specific` (ใส่แล้ว Medusa ไม่ให้ส่วนลด จึงไม่แสดง)
@@ -5296,15 +5298,15 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 - **หมายเหตุ CORE-N45** (ปิดโดยไม่แก้ — session หลักตัดสิน (ง) ยอมรับ 2026-12-26): `core-n32-*` รอ cache หมดแล้ว reload — เวลารอจริง ≤ ~65 วิ ตาม cache 60 วิ ของ ADR-017
   (ไม่ใช่ 150 วิ ซึ่งเป็นเพดาน timeout); ทางที่ลดเวลาได้ต้องเพิ่ม route revalidate ของ storefront + secret/env ใน `ci.yml` ซึ่งไม่คุ้มกับเวลาที่ได้คืน → ไม่มีกฎ/AC (AC-719–721 ที่เคยจองให้ใช้กับ CORE-N48)
 - **release note**: โค้ดที่เปิดธงอยู่แล้วและมี rule นอก allow-list (เช่น `region_id`, `shipping_address.province`) หรือสกุลเงินตัวพิมพ์ใหญ่ จะหายจากรายการโค้ดสาธารณะ
-  และแก้ผ่าน `POST /admin/promotions/:id` ไม่ได้ (400) จนกว่าจะปิดธง (แบบเดียวกับ CORE-N41)
+  และแก้ผ่าน `POST /admin/promotions/:id` ไม่ได้ (400) จนกว่าจะปิดธง (แบบเดียวกับ CORE-N41); ใน admin สวิตช์ของโค้ดที่มี rule นอก allow-list ขึ้น hint `context_specific` ด้วย
 
 - ☑ AC-719 (CORE-N48, กฎ 227a–b) unit `src/lib/__tests__/public-promotion.unit.spec.ts`: allow-list ตรงตามกฎ; rule `region.id`, `region_id`, `region.currency_code`, `shipping_address.country_code`,
   `shipping_address.province`, `shipping_address.postal_code`, `sales_channel_id`, `currency_code`, `email`, `locale`, `metadata.source`, ชื่อที่ไม่รู้จัก, `""` และ `null` → `context_specific`;
   `items.product.id`, `items.product.categories.id`, `items.variant_id`, `shipping_methods.shipping_option.shipping_option_type_id`, `item_total`, `subtotal` → `null`;
-  fixed `"THB"` ในร้าน `["thb"]` → `context_specific` (เดิม `null`) และ `"thb"` → `null` · admin lib unit: hint `context_specific` ของ `region_id`/`shipping_address.province`/`email`,
+  fixed `"THB"` ในร้าน `["thb"]` → `context_specific` (เดิม `null`) และ `"thb"` → `null`; `customer_id` → `customer_specific` · admin lib unit: ข้อความ hint en/th ตรงตัวตามกฎ 227a, hint `context_specific` ของ `region_id`/`shipping_address.province`/`email`,
   สำเนา allow-list ตรงกับ backend และ hint ตรงกับ `isContextRuleAttribute` (ยกเว้น `customer.*`) — ล้มบน develop `b1125fb3`
 - ☑ AC-720 (CORE-N48, กฎ 227c) unit `storefront-public.unit.spec.ts` (`guardStorefrontPublicRulesBatch`): เปิดธง + create `region.id`/`shipping_address.province` → 400 `context_specific`,
-  create `customer.groups.id` → 400 `customer_specific`, update rule เป็น `email` → 400 (query แค่ promotion); create `items.*` → `next()`; delete ล้วน → `next()` ไม่ query;
+  create `customer.groups.id`/`customer_id` → 400 `customer_specific`, update rule เป็น `email` → 400 (query แค่ promotion); ข้อความ `context_specific` ตรงตัวตามกฎ 227a; create `items.*` → `next()`; delete ล้วน → `next()` ไม่ query;
   update rule context เป็น `item_total` / create พร้อม delete rule context → `next()`; ไม่เปิดธง → `next()`; ลงทะเบียนบน `POST /admin/promotions/:id/rules/batch` ·
   integration `core-n30-storefront-public-guard.spec.ts` (12): โค้ดเปิดธง `rules/batch` create `shipping_address.province`/`region_id` → 400 `context_specific`, `customer.groups.id` → 400
   `customer_specific` และ rules ยังว่าง; `item_total` → 200 และ rules = `["item_total"]`; โค้ดไม่เปิดธง + `region.id` → 200 (ไม่ลงทะเบียน guard → (12) ล้ม 200 ≠ 400)

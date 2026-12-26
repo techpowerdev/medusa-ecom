@@ -67,6 +67,13 @@ describe("STOREFRONT_PUBLIC_MESSAGES (AC-643 (10))", () => {
   })
 })
 
+// CORE-N48 (review #1158): ถ้อยคำ context_specific อธิบายตัว allow-list (กฎ 227a)
+it("ข้อความ context_specific อธิบายเงื่อนไขนอกเหนือจากสินค้า/ยอดสั่งซื้อ/วิธีจัดส่ง", () => {
+  expect(STOREFRONT_PUBLIC_MESSAGES.context_specific).toBe(
+    "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly"
+  )
+})
+
 describe("guardStorefrontPublic", () => {
   it.each([
     [{ metadata: { storefront_public: false } }],
@@ -239,6 +246,7 @@ describe("guardStorefrontPublicRulesBatch", () => {
     ["create region.id", { create: [{ attribute: "region.id", operator: "in", values: ["reg_1"] }] }, "context_specific"],
     ["create shipping_address.province", { create: [{ attribute: "shipping_address.province", operator: "eq", values: "x" }] }, "context_specific"],
     ["create customer.groups.id", { create: [{ attribute: "customer.groups.id", operator: "in", values: ["cg"] }] }, "customer_specific"],
+    ["create customer_id", { create: [{ attribute: "customer_id", operator: "eq", values: "cus_1" }] }, "customer_specific"],
     ["update items → email", { update: [{ id: "rule_items", attribute: "email", values: ["a@b.c"] }] }, "context_specific"],
   ])("เปิดธงอยู่ + %s → 400 ข้อความของเหตุผล ไม่ query affiliate/region", async (_name, body, reason) => {
     const { req, next, graph } = setup(body, { existing: { ...FLAGGED, rules: [{ id: "rule_items", attribute: "items.product.id" }] } })

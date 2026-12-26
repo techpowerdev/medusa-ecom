@@ -8,6 +8,7 @@ import type { RemoteQueryFunction } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import {
   isContextRuleAttribute,
+  isCustomerRuleAttribute,
   type PublicPromotionIneligibility,
   type PublicPromotionSource,
   publicPromotionIneligibility,
@@ -22,8 +23,9 @@ export const STOREFRONT_PUBLIC_MESSAGES: Record<PublicPromotionIneligibility, st
   group_buy: "โค้ดซื้อแบบกลุ่มแสดงต่อสาธารณะไม่ได้ / Group-buy codes cannot be shown publicly",
   customer_specific:
     "โค้ดที่จำกัดลูกค้า/กลุ่มลูกค้าแสดงต่อสาธารณะไม่ได้ / Codes limited to customers or customer groups cannot be shown publicly",
+  // CORE-N48 (กฎ 227a, review #1158): อธิบายตัว allow-list — ครอบทุก attribute ที่ไม่ใช่สินค้า/ยอด/วิธีจัดส่ง
   context_specific:
-    "โค้ดที่จำกัดภูมิภาค/ประเทศ/ช่องทางการขาย/สกุลเงิน แสดงต่อสาธารณะไม่ได้ / Codes limited to a region, country, sales channel or currency cannot be shown publicly",
+    "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงต่อสาธารณะไม่ได้ / Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown publicly",
   affiliate:
     "โค้ดนี้ตรงกับรหัส affiliate แสดงต่อสาธารณะไม่ได้ / This code matches an affiliate code and cannot be shown publicly",
   fixed_shipping:
@@ -126,7 +128,7 @@ export async function guardStorefrontPublicRulesBatch(req: MedusaRequest, _res: 
     ...(body.create ?? []),
   ]
   // ลำดับเดียวกับกฎ 209 (e) → (e2)
-  const reason: PublicPromotionIneligibility | null = rules.some((r) => r.attribute?.startsWith("customer."))
+  const reason: PublicPromotionIneligibility | null = rules.some((r) => isCustomerRuleAttribute(r.attribute))
     ? "customer_specific"
     : rules.some((r) => isContextRuleAttribute(r.attribute))
       ? "context_specific"

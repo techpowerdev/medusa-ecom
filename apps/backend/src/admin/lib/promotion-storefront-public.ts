@@ -48,9 +48,10 @@ type PromotionLike = {
 
 const GROUP_BUY_CODE = /^GBT?-/i
 const CART_CONTENT_RULES = new Set<string>(CART_CONTENT_RULE_ATTRIBUTES)
-// กฎข้อ 227a: นอก allow-list = ผูก context; `customer.*` ไม่มี hint ฝั่ง admin (backend ตอบ customer_specific — กฎ 211b → toast)
+// กฎข้อ 227a: นอก allow-list = ผูก context; `customer.*`/`customer_id` ไม่มี hint ฝั่ง admin (backend ตอบ customer_specific — กฎ 211b → toast)
 const isContextRule = (attribute: string) =>
   !attribute.startsWith("customer.") &&
+  attribute !== "customer_id" &&
   !CART_CONTENT_RULES.has(attribute) &&
   !CART_CONTENT_RULE_PREFIXES.some((prefix) => attribute.startsWith(prefix))
 

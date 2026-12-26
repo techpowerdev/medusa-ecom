@@ -7,6 +7,7 @@ import {
   CART_CONTENT_RULE_ATTRIBUTES as BACKEND_CART_CONTENT_RULE_ATTRIBUTES,
   CART_CONTENT_RULE_PREFIXES as BACKEND_CART_CONTENT_RULE_PREFIXES,
   isContextRuleAttribute as backendIsContextRuleAttribute,
+  isCustomerRuleAttribute as backendIsCustomerRuleAttribute,
   PROMO_LINK_CODE as BACKEND_PROMO_LINK_CODE,
 } from "../../../lib/public-promotion"
 import { THAI } from "../../__tests__/i18n-check"
@@ -94,19 +95,19 @@ describe("storefrontPublicHint (กฎ 212c)", () => {
   it("allow-list ของ admin ตรงกับของ backend (กฎ 227a) และ hint ตรงกับ isContextRuleAttribute ของ backend", () => {
     expect([...CART_CONTENT_RULE_ATTRIBUTES]).toEqual([...BACKEND_CART_CONTENT_RULE_ATTRIBUTES])
     expect([...CART_CONTENT_RULE_PREFIXES]).toEqual([...BACKEND_CART_CONTENT_RULE_PREFIXES])
-    for (const attribute of ["region.id", "region_id", "email", "items.product.id", "item_total", "customer.id", "x"]) {
+    for (const attribute of ["region.id", "region_id", "email", "items.product.id", "item_total", "customer.id", "customer_id", "x"]) {
       const hinted = storefrontPublicHint({ ...base, rules: [{ attribute }] }, NOW)?.hint === "context_specific"
       // customer.* ไม่มี hint ฝั่ง admin (backend ตอบ customer_specific ก่อน — กฎ 209e)
-      expect(hinted).toBe(!attribute.startsWith("customer.") && backendIsContextRuleAttribute(attribute))
+      expect(hinted).toBe(!backendIsCustomerRuleAttribute(attribute) && backendIsContextRuleAttribute(attribute))
     }
   })
 
   it("hint context_specific (กฎข้อ 223d): en/th ตรงตัว", () => {
     expect(at("en", "storefrontPublic.hint.context_specific")).toBe(
-      "Codes limited to a region, country, sales channel or currency cannot be shown in the code list."
+      "Codes with conditions other than products, order amount or shipping method (such as region, country, address, sales channel or currency) cannot be shown in the code list."
     )
     expect(at("th", "storefrontPublic.hint.context_specific")).toBe(
-      "โค้ดที่จำกัดภูมิภาค ประเทศ ช่องทางการขาย หรือสกุลเงิน แสดงในรายการโค้ดไม่ได้"
+      "โค้ดที่มีเงื่อนไขนอกเหนือจากสินค้า ยอดสั่งซื้อ หรือวิธีจัดส่ง (เช่น ภูมิภาค ประเทศ ที่อยู่ ช่องทางการขาย สกุลเงิน) แสดงในรายการโค้ดไม่ได้"
     )
   })
 
