@@ -5156,5 +5156,17 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 | CORE-N43 | test gap backend r76: integration AC-641 กรณี `GB-*` ที่มีธง/มี link (ตอนนี้มีแค่ unit) + ยืนยัน `pagination.order` ของ route สาธารณะ + unit widget CORE-N31 ที่จับ source ด้วย regex (เปราะ) | review #1099, #1107 | — | ☐ |
 | CORE-N44 | hint `expired` ของ widget CORE-N31 ยังไม่ดู `campaign.starts_at` ที่ยังไม่ถึง (แสดงว่าโค้ดพร้อมทั้งที่ยังไม่เริ่ม) | review #1107 | — | ☐ |
 | CORE-N45 | e2e hygiene r76: `core-n32-*` รอ cache หมดแล้ว reload ≤ 150 วิ ทำ shard ช้า → ลดเวลารอ (เช่น ข้อมูลที่ไม่ผ่าน cache) | qa/review #1103 | — | ☐ |
-| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus | review #1106 | — | ☐ |
+| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus (กฎ 225, AC-689–690) | review #1106 | — | ☑ |
 | CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☐ |
+
+### Business rules (follow-up หลัง r76 — spec 01)
+225. (CORE-N46 — review #1106) ปลายทาง focus หลังยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` (กฎ 218c) **สำเร็จ** (กล่องปิดตามกฎ 217f) = `add-discount-button`
+     (ปุ่ม `DialogTrigger` ที่เปิดกล่อง — ค่าเริ่มของ Radix Dialog เหมือนใส่สำเร็จจากฟอร์ม/การ์ดที่ไม่มีแฟลช และยืนยันจาก notice ของกฎ 219c) และคงอยู่หลัง cart refresh;
+     ระหว่างส่ง focus อยู่ใน `discount-dialog` (ปุ่มยืนยันถูกถอดเมื่อกลับหน้ารายการ — FocusScope ย้ายไป container) ไม่ตกที่ `body`; ล้ม → ปุ่มการ์ดเดิม (กฎ 218c, review #1120) และ
+     ยกเลิกจาก notice → `pending-promo-apply` (กฎ 219c) คงเดิม · ตรวจซ้ำบน develop `3069c404`: nit ของ review #1106 เกิดกับ `AlertDialog` ซ้อนของ CORE-N33 ซึ่ง CORE-N36 ถอดแล้ว (กฎ 218d) —
+     ทาง in-dialog ได้ปลายทางนี้อยู่แล้วทั้ง `/cart` และ `/checkout` (คลิกและ Enter) → CORE-N46 ไม่แก้โค้ด เพิ่ม test กันถอยหลัง
+
+### Acceptance criteria (follow-up หลัง r76 — spec 01)
+- ☑ AC-689 (CORE-N46, กฎ 225) unit render ของจริง `src/core-n46-flash-confirm-focus.test.tsx`: แฟลช → การ์ด → `public-promo-confirm-apply` → action ค้าง (ปุ่มการ์ด disabled) แล้วสำเร็จ → `discount-dialog` ถูกถอด
+  และ `document.activeElement` = `add-discount-button`; ตัวควบคุม: การ์ดไม่มีแฟลชใส่สำเร็จ → `add-discount-button` เช่นกัน (ผ่านบน develop — กันถอยหลัง ไม่มีขั้นล้มเพราะพฤติกรรมถูกอยู่แล้ว)
+- ☑ AC-690 (CORE-N46, กฎ 225) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` ขั้น 1280 ยืนยันแล้วกล่องปิด: `add-discount-button` focused ทันที และยัง focused หลัง subtotal เปลี่ยนเป็นราคาปกติ (cart refresh)
