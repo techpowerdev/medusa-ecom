@@ -588,7 +588,7 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
   ปิด 2026-12-26 ที่ develop `36cf4536` · AC-653 ✕ (แทนด้วย AC-661) · PR ปิดรอบแก้ถ้อยคำกฎ 217a (`sfui-19` ต้องคาด `data-slot="dialog-trigger"`) · ลำดับ ฟอร์ม → conflict → รายการ (217c) ตรงโค้ดหลัง CORE-N36 แล้ว
 - **backlog หลัง r76** (ตั้งเป็นแถว ☐ ในตาราง "Follow-up หลัง r76" ของ spec 01/03/04/09 — owner สั่งเมื่อพร้อม):
   - (spec 01) CORE-N40 `/store/products?id=` คืนสินค้าที่ถอดจาก sales channel · CORE-N41 โค้ด rule region/country/sales channel/currency แสดงทุกคน · CORE-N42 test `expireSession` ลบ cookie โค้ดค้าง ·
-    CORE-N43 test gap backend r76 · CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39)
+    CORE-N43 test gap backend r76 · CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · ☑ CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39)
   - (spec 03) FS-N7 flaky `fs-33-pdp-regular-price:152` · FS-N8 PDP `flash-remaining` ใช้ helper เดียว · (qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 — ไม่ใช่บั๊ก ไม่ตั้ง task)
   - (spec 04) GB-N27 `/g/` ไม่รู้ status แคมเปญ (ended ก่อน `ends_at` → ลิงก์ 404 + ฟอร์ม join ยังขึ้น) · GB-N28 ซ่อน `group-share-link` เมื่อเข้าร่วมไม่ได้ · GB-N29 ข้อความ 409 ซ้ำสองที่ ·
     GB-N30 carousel `prefers-reduced-motion` + iOS Safari · GB-N31 e2e `gb-n25` ที่ 768 · GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · GB-N33 `CreateTeamButton` login กลับหน้าแรก ·

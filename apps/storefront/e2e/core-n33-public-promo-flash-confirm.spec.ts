@@ -176,8 +176,12 @@ test("AC-660: แฟลช → หน้ายืนยันใน discount-dia
       await expect(page.getByTestId("discount-row").filter({ hasText: PUBTEN })).toHaveCount(1)
       // CORE-N35 (กฎข้อ 217f): ใส่สำเร็จ → discount-dialog ปิด
       await expect(page.getByTestId("discount-dialog")).toHaveCount(0)
+      // CORE-N46 (กฎข้อ 225, AC-690): กล่องปิดแล้ว focus อยู่ที่ปุ่มเปิดกล่อง ไม่ตกที่ body
+      await expect(page.getByTestId("add-discount-button")).toBeFocused()
       await expect(page.getByTestId("flash-not-combinable")).toBeVisible()
       await expect(subtotal(page)).toHaveAttribute("data-value", `${PRICE}`)
+      // CORE-N46: focus ยังอยู่ที่ปุ่มเดิมหลัง cart refresh (ราคาเปลี่ยนแล้ว — server action revalidate หน้า)
+      await expect(page.getByTestId("add-discount-button")).toBeFocused()
       await evidence("05-cart-flash-code-applied-1280")
     })
 

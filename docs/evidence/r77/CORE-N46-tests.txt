@@ -1,0 +1,18 @@
+# CORE-N46 — ผลทดสอบ (spec 01 กฎ 225, AC-689–690) — focus หลังยืนยันโค้ดแทนราคาแฟลชใน discount-dialog สำเร็จ
+
+## ตรวจซ้ำบน develop 3069c404 (หลัง CORE-N36)
+- nit ของ review #1106 เกิดกับ AlertDialog ซ้อนของ CORE-N33 ซึ่ง CORE-N36 ถอดแล้ว — ทาง in-dialog ได้ focus = add-discount-button อยู่แล้ว
+- browser (chromium, next dev): Enter ที่ public-promo-confirm-apply → ระหว่างส่ง activeElement = discount-dialog (~0.5 วิ) → add-discount-button; 3 วิหลังกล่องปิดยังเป็น dialog-trigger — ทั้ง /cart และ /checkout
+- จึงไม่มีขั้น Red (ไม่แก้โค้ด) — test ใหม่เป็นตัวกันถอยหลัง
+
+## unit (Vitest)
+ ✓ src/core-n46-flash-confirm-focus.test.tsx > CORE-N46: focus หลังยืนยันโค้ดแทนราคาแฟลชสำเร็จ (AC-689, กฎข้อ 225) > ยืนยันสำเร็จ (action ค้างก่อนแล้วจบ) → dialog ปิด focus = add-discount-button ไม่ใช่ body
+ ✓ src/core-n46-flash-confirm-focus.test.tsx > CORE-N46: focus หลังยืนยันโค้ดแทนราคาแฟลชสำเร็จ (AC-689, กฎข้อ 225) > ตัวควบคุม: การ์ดที่ไม่มีแฟลช (ไม่ผ่านหน้ายืนยัน) ใส่สำเร็จ → focus = add-discount-button เช่นกัน
+      Tests  20 passed (20)
+
+## e2e (chromium)
+  ✓  1 [chromium] › e2e/core-n33-public-promo-flash-confirm.spec.ts:87:5 › AC-660: แฟลช → หน้ายืนยันใน discount-dialog; ยกเลิกไม่ส่ง; คลิกนอกไม่ปิด; ยืนยันใส่โค้ด; ฟอร์มไม่มีหน้ายืนยัน
+  1 passed
+
+## unit storefront ทั้งชุด: Test Files 266 passed (266) · Tests 3695 passed (3695)
+## test:e2e:unit: 434 passed · pnpm lint: 0 errors · pnpm typecheck: ผ่าน
