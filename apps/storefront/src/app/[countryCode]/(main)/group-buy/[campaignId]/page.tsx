@@ -1,6 +1,7 @@
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
 
+import { retrieveCustomer } from "@lib/data/customer"
 import { listGroupBuyMemberships, retrieveActiveGroupBuyCampaign } from "@lib/data/group-buy"
 import { retrieveGroupProduct } from "@lib/data/group-product"
 import { campaignGroupOf } from "@lib/util/group-page"
@@ -26,7 +27,10 @@ export default async function GroupListPage(props: Props) {
     // กฎ 80e: ไม่ขายใน region (สำเร็จแต่ว่าง) แยกจากโหลดล้ม — data function เดียวกับหน้า `/g/` (GB-N26)
     retrieveGroupProduct(countryCode, campaign.product_id),
     // ยังไม่ login / อ่านล้ม → null = ไม่รู้ (ไม่ซ่อนอะไรเพิ่ม — backend ตัดสินตอน join)
-    listGroupBuyMemberships(),
+    // GB-N34 (กฎ 84): อ่าน GB-8 เฉพาะเมื่อ login แบบหน้า `/g/` (GB-N26) — ไม่ยิง request ที่ได้ 401 แน่นอน
+    retrieveCustomer()
+      .catch(() => null)
+      .then((c) => (c ? listGroupBuyMemberships() : null)),
   ])
   const myGroup = campaignGroupOf(memberships?.memberships, campaign.id)
 
