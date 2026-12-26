@@ -45,6 +45,8 @@ const KNOWN_COMPONENT_FILES = [
   "src/modules/common/components/order-items-preview/index.tsx",
   // GB-N25 (spec 04 กฎ 79a; ADR-055): wrapper ของ carousel (shadcn/Embla) ที่ spec กำหนดให้อยู่ใน src/components/ — ไม่ใช่ select
   "src/components/carousel.tsx",
+  // GB-N32 (spec 04 กฎ 88): wrapper ของ Progress (shadcn) — ส่ง aria-valuenow ที่ของ CLI ไม่ส่ง + สีพื้นเดิม; ผู้ใช้ 2 ที่ (/g/ + แถวหน้ารายการกลุ่ม) ไม่ใช่ select
+  "src/components/progress.tsx",
 ]
 
 function filesUnder(dir: string): string[] {

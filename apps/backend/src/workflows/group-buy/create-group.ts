@@ -19,7 +19,7 @@ import {
   generateJoinToken,
   type TemplatePromotion,
 } from "../../modules/group_buy/utils/group-promotion"
-import { ACTIVE_MEMBERSHIP_STATUSES } from "./join-group"
+import { ACTIVE_MEMBERSHIP_STATUSES } from "../../modules/group_buy/utils/membership-status"
 
 export type CreateGroupInput = {
   campaign_id: string

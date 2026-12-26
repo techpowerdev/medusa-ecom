@@ -1954,13 +1954,13 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N27 | หน้า `/g/` ไม่รู้ status ของแคมเปญ (group view GB-11 ไม่ส่ง): admin ตั้ง `ended` ก่อน `ends_at` → `group-other-groups-link` พาไป 404 และฟอร์ม join ยังขึ้นในกลุ่มที่ยัง open → ส่ง status/ตัดสินจากแคมเปญ | review #1121, qa #1121 (O3) | — | ☑ (กฎ 81, AC-672–674) |
 | GB-N28 | ซ่อน `group-share-link` เมื่อกลุ่มเข้าร่วมไม่ได้ (เต็ม/สิทธิ์หมด/ครบเป้า/สินค้าไม่ขายใน region) | qa #1121 (O1) | — | ☑ (กฎ 82, AC-675–676) |
 | GB-N29 | หลัง join ได้ 409 ข้อความ "กลุ่มนี้เต็มแล้ว" ขึ้นซ้ำสองที่ (`group-join-error` + `group-join-unavailable`) → แสดงที่เดียว | qa #1121 (O2) | — | ☑ (กฎ 83, AC-677–678) |
-| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
-| GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
-| GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
+| GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☑ (กฎ 86, AC-698–699; iOS Safari จริงรอ owner) |
+| GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☑ (กฎ 87, AC-700) |
+| GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☑ (กฎ 88, AC-701–703) |
 | GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม (กฎ 85, AC-691–692) | builder #1116 | — | ☑ |
 | GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☑ (กฎ 84, AC-679) |
-| GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
-| GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
+| GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☑ (กฎ 90, AC-706–708) |
+| GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☑ (กฎ 91, AC-709–711) |
 | GB-N37 | hygiene storefront r74/r75: ลำดับเช็ก `flashCampaignId` กับกลุ่มใน `product-preview` ส่วนรูป/ราคาให้ตรงกัน (+ `<div>` ครอบรูปที่ไม่ต้องมี), `group-campaign-gate` ใช้ `CardFlashState` ร่วม, e2e `gb-n12` afterAll ลบข้อมูลแม้ end แคมเปญล้ม, `gb-n23` assert ไม่มี `group-list-empty` เมื่อ `sold_out` | review #1100, #1105, #1089, #1116 | — | ☐ |
 | GB-N39 | หน้า `/g/` ของแคมเปญที่ไม่ live (admin ปิด/หมดเวลา) ยังแสดงนับถอยหลัง/ความคืบหน้าของกลุ่ม → แสดงแค่สินค้า + "แคมเปญนี้สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า; sold_out ที่ยัง live คงเดิม (owner Q-GB-N39 2026-12-26 · ข้ามเลข GB-N38 — ดูหมายเหตุด้านบน) | review #1132–#1134 | GB-N27, GB-N28, GB-N29 | ☑ (กฎ 89, AC-693–694) |
 
@@ -2031,6 +2031,69 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 - ☑ AC-694 (กฎ 89) e2e `gb-n27-group-campaign-ended.spec.ts` (ปรับ) ที่ 390 และ 1280: admin ตั้ง `ended` ก่อน `ends_at` → `group-campaign-ended` + `group-product` + `group-ended-product-link`
   (คลิกแล้วไปหน้าสินค้า), ไม่มี `group-status`/`group-progress`/`group-member-count`/`group-countdown`/`group-join`/`group-share-link`/`group-other-groups-link`, ไม่ล้นแนวนอน;
   `/th/group-buy/<id>` ของแคมเปญนั้น = 404 · `gb-n26-group-page-edge.spec.ts` แคมเปญหมดเวลา → `group-campaign-ended` ไม่มี `group-progress`; e2e อื่นที่อ้าง `/g/` ผ่าน
+
+#### GB-N30 — carousel `home-campaigns` เคารพ prefers-reduced-motion (กฎ 86, AC-698–699)
+86. (GB-N30 — เพิ่มจากกฎ 79b) wrapper `SwipeRow` (`src/components/carousel.tsx`; `ui/carousel.tsx` ตรงผล CLI ไม่แก้) อ่าน `(prefers-reduced-motion: reduce)`
+    ด้วย `matchMedia` (ฟัง `change` — เปลี่ยนค่าระหว่างเปิดหน้าก็มีผล; ฝั่ง server ถือว่าไม่ reduce) เมื่อ reduce:
+    (a) ส่ง option `duration: 0` ให้ Embla → `scrollNext`/`scrollPrev`/ลูกศรคีย์บอร์ดเลื่อนถึงใบถัดไปในเฟรมเดียว (Embla 8.6 ถือ duration 0 เป็น instant);
+    (b) หลังปล่อยนิ้ว/เมาส์ (event `pointerUp` — Embla ใช้ความเร็วตายตัวไม่อ่าน option) สั่ง `scrollTo(<snap ที่เลือก>, true)` (jump) หยุดที่ snap ทันที;
+    ระหว่างลากใบยังตามนิ้ว (ควบคุมโดยตรง ไม่ใช่ animation) · (c) region มี `data-reduced-motion="true"` เมื่อ option ของ reduce มีผล (e2e รอ attribute นี้);
+    ไม่ reduce → option เดิมของกฎ 79 ทุกอย่าง (ไม่มี `duration`, ไม่ฟัง `pointerUp`) · (d) ปัดบน iOS Safari จริง: ในเครื่องไม่มี browser webkit ของ Playwright
+    (ห้าม `playwright install` — CLAUDE.md) → owner ทดสอบบนมือถือจริง (ไม่บล็อก task)
+- ☑ AC-698 (กฎ 86a–c) unit `src/gb-n30-carousel-reduced-motion.test.tsx` (Carousel ของ shadcn จริง, mock เฉพาะ hook ของ Embla): reduce → option มี `duration: 0` และ option เดิม
+  (`align`, `breakpoints`) ยังอยู่, `pointerUp` → `scrollTo(<selected>, true)`; ไม่ reduce → ไม่มี `duration` และ `pointerUp` ไม่ jump; เปลี่ยนค่า media ระหว่างเปิดหน้า → option ตามค่าใหม่
+- ☑ AC-699 (กฎ 86) e2e `e2e/gb-n25-home-campaigns-layout.spec.ts` (390, แคมเปญ 3 ใบ): เก็บ `transform` ของ `home-campaigns-list` ทุก animation frame 20 เฟรมใน page เดียวกับการสั่ง —
+  ไม่ reduce: ลูกศรขวา → มีค่ากลางทาง > 1 ค่า (การวัดจับ animation ได้); `emulateMedia({ reducedMotion: "reduce" })` ระหว่างเปิดหน้า → ลูกศรขวา: เฟรมแรกเป็นตำแหน่งใหม่และทุกเฟรมค่าเดียว;
+  ปัด (mouse drag) กลับ → หลังปล่อยทุกเฟรมค่าเดียวและใบที่สองหยุดที่ตำแหน่ง snap · ล้มบน develop (reduce ได้ 20 ค่าใน 20 เฟรม)
+
+#### GB-N31 — e2e แถวปัดที่ 768 (กฎ 87, AC-700)
+87. (GB-N31 — เพิ่มจากกฎ 79b) ช่วงจอ 640–1023px (เกิน breakpoint `sm` ของ Tailwind แต่ต่ำกว่า `small` 1024px ของเรา) ยังเป็นแถวปัดแบบจอเล็กตามกฎ 79b ทุกข้อ
+    (ทุกใบ top เท่ากัน, ใบ/การ์ด ~85% ของ viewport, เห็นขอบใบถัดไป, หน้าไม่ล้นแนวนอน) และ `home-campaigns-list` ยังไม่เป็น grid — ตรวจที่ 768 เป็นตัวแทนของช่วง
+- ☑ AC-700 (กฎ 87) e2e `e2e/gb-n25-home-campaigns-layout.spec.ts` test AC-625 390 เพิ่ม step 768×1024: `expectMobileRow(page, 768)` + `home-campaigns-list` ไม่มี `display: grid` ·
+  mutation (แนบใน evidence): เปลี่ยน `small:` → `sm:` และ query เป็น 640px ใน `src/components/carousel.tsx` → step 768 ล้ม ("ทุกใบ top เท่ากัน" ได้ 2 แถว) ขณะที่ 320/390 ยังผ่าน
+
+#### GB-N32 — แถบความคืบหน้าของกลุ่มใช้ Progress ของ shadcn (กฎ 88, AC-701–703)
+88. (GB-N32 — แทน markup แถบที่เขียนเองของกฎ 29b/77a; spec 09 กฎ 2–3) `src/components/ui/progress.tsx` = ผล `pnpm dlx shadcn@4.23.1 add progress` ตรงตัว (sha256 ใน
+    `e2e/support/shadcn-ui.json`; ไม่มี dependency ใหม่ — `radix-ui`/`cn` มีอยู่แล้ว) ใช้ผ่าน wrapper `src/components/progress.tsx` ตัวเดียวที่ `/g/` (`group-progress`)
+    และแถวหน้ารายการกลุ่ม (`group-list-item-progress`): (a) Progress ของ CLI ไม่ส่ง `value` ถึง Root ของ Radix (ไม่มี `aria-valuenow`) → wrapper ส่ง `aria-valuenow` เอง
+    — ชื่อ "ความคืบหน้าของกลุ่ม", valuemin 0, valuemax 100, valuenow = ร้อยละเดิม (`groupProgress`/`poolProgress`); (b) คง computed style ของ develop: แถบสูง 8px มุมโค้งเต็ม
+    สีพื้น `bg-muted` (ของ CLI เป็น `bg-primary/20` — wrapper ส่ง class ทับ), ส่วนที่เติมสี primary กว้างตามร้อยละ (CLI ใช้ indicator เต็มแถบเลื่อนด้วย
+    `translateX` + overflow hidden — ส่วนที่เห็นเท่าเดิม); ที่ตั้งใจต่างจากเดิม: indicator มี `transition-all` ของ CLI และ Root มี `data-state="indeterminate"` (Radix ไม่รู้ค่า — ไม่มีผลต่อการแสดงผล/ชื่อ a11y)
+- ☑ AC-701 (กฎ 88) static: `progress.tsx` อยู่ใน `shadcn-ui.json` (sha256 ตรวจโดย `sfui-7-ui-pristine`), `add progress --dry-run --diff` = "No changes.", wrapper อยู่ในรายการข้อยกเว้นของ
+  `e2e/sfui-15-select.unit.spec.ts` พร้อมเหตุผล
+- ☑ AC-702 (กฎ 88a) unit `src/gb-n32-group-progress.test.tsx` (render ของจริง ไม่ mock Progress): `GroupPage` และ `GroupListItem` (2/5 ชิ้น) → progressbar ตัวเดียว `data-slot="progress"`,
+  ชื่อ/valuemin/valuemax/valuenow 40, class `bg-muted` ไม่มี `bg-primary/20`, indicator `bg-primary` + `translateX(-60%)` · ล้มบน develop (ไม่มี `data-slot`)
+- ☑ AC-703 (กฎ 88b) e2e ใหม่ `e2e/gb-n32-group-progress.spec.ts` ที่ 390 และ 1280 (pool เป้า 5 ชิ้น ซื้อ 2): `/g/<token>` และหน้ารายการ → `data-slot="progress"`, a11y ตาม AC-702,
+  สูง 8px, สีพื้นเท่า class `bg-muted`, overflow hidden, ส่วนที่เติมสี rgb(23, 23, 23) เห็น 40% ของแถบ มุมโค้งเต็ม · ทุก assertion ยกเว้น `data-slot` ผ่านบน build ของ develop
+  (baseline) · e2e เดิมที่อ้าง progress (`sfui-5e-features`, `group-buy-group-page`, `gb-n23`, `gb-n26` ฯลฯ) ผ่านโดยไม่แก้
+
+#### GB-N35 — test/hygiene backend r75 (กฎ 90, AC-706–708)
+90. (GB-N35 — ไม่เปลี่ยนพฤติกรรม) (a) สถานะ membership ที่นับเป็นการเข้าร่วม `ACTIVE_MEMBERSHIP_STATUSES` (`joined`, `awaiting_payment`, `paid`) ประกาศที่เดียวใน
+    `src/modules/group_buy/utils/membership-status.ts` — `countActiveMembershipsByCampaign` (module, กฎ 73a) และ `joinGroupWorkflow`/`createGroupWorkflow`/`leaveGroupWorkflow` import จากไฟล์นี้
+    (ลบ `COUNTED_MEMBERSHIP_STATUSES` ของ `service.ts` และค่าที่ `join-group.ts` export; workflow ไม่ import ค่าคงที่ข้ามไฟล์ workflow กันเอง)
+    (b) test ของกฎ 70 ครอบเป้า `orders`/`units` ด้วย — `validateJoinStep` ต้องอ่าน `progress_orders`/`progress_units` ใต้ lock (ผล `query.graph` ถูก cast จึง type ไม่ช่วย: field หาย → `undefined` → join ผ่านเงียบ)
+    (c) test "leave แล้ว `sold_out` → false" ของ AC-614 join/leave ผ่าน route ของลูกค้า (`POST /store/group-buy/groups/:token/join`, `POST /store/group-buy/memberships/:id/leave`) ไม่เรียก service ตรง
+- ☑ AC-706 (กฎ 90b) integration `gb-n17-join-target-reached.spec.ts`: เป้า `orders` 2 และ `units` 2 ตั้ง `progress_orders`/`progress_units` = 2 ผ่าน module service ขณะกลุ่ม `open` → join ลูกค้าใหม่
+  409 `GB_GROUP_TARGET_REACHED`, ไม่มี membership/draft order, cart ไม่มี `GB-<token>` — **ผ่านบน develop (regression)**; ยืนยันแล้วว่าลบ `progress_orders`/`progress_units` จาก fields ของ `validateJoinStep` → สองเคสนี้ล้ม (ได้ 201)
+- ☑ AC-707 (กฎ 90c) integration `group-buy-public.spec.ts` AC-614: แคมเปญ `max_total_orders: 1` (เป้า units 5 — กลุ่มไม่ครบเป้า จึง leave ได้) join ผ่าน route 201 → `sold_out: true`;
+  leave ผ่าน route 200 membership `cancelled` → `sold_out: false`; ไม่มี `cancelGroupMembership`/`addGroupMembership` ตรงใน test นี้
+- ☑ AC-708 (กฎ 90a) unit `membership-status.unit.spec.ts`: ค่า = `["joined","awaiting_payment","paid"]`; ไม่มีไฟล์ใน `src/` (นอก `__tests__`/`admin`) ที่ประกาศ list นี้ซ้ำหรือมีชื่อ `COUNTED_MEMBERSHIP_STATUSES`;
+  `service.ts` + `join-group.ts`/`create-group.ts`/`leave-group.ts` import จาก `utils/membership-status` — ล้มบน develop
+
+#### GB-N36 — ฟอร์มสร้างแคมเปญล้าง error ของกฎ 72 ทั้งชุด + ถ้อยคำ "เกิน" (กฎ 91, AC-709–711)
+91. (GB-N36 — **แก้กฎ 72**) (a) ฟอร์ม "Create campaign" (`create-campaign.tsx`) `setError` ของกฎ 72 ด้วย `type: TARGET_REACH_ERROR` (`"targetReach"`); เมื่อช่องในชุด
+    (`target_type`, `target_value`, `max_total_orders`, `max_units_per_person`, `max_people_per_group`) เปลี่ยน → `clearErrors` error ชนิดนี้**ทุกช่องในชุด** (helper pure
+    `targetReachErrorsToClear` ใน `group-buy-form.ts`; subscription `form.watch` ของ react-hook-form) — เดิม react-hook-form ตรวจซ้ำเฉพาะช่องที่เปลี่ยน error ของช่องอื่นในชุดจึงค้างจน submit ใหม่;
+    error รูปค่า (schema) ของช่องอื่นไม่ถูกแตะ; ยังไม่ตรวจกฎ 72 ระหว่างพิมพ์ — submit ใหม่ตรวจอีกครั้ง (ค่ายังขัด → error กลับมา, POST 0)
+    (b) ข้อความ `form.errors.targetUnreachable` ใช้คำแทน ">" ให้ตรงกันสองภาษา: en "Target can't be reached: Target 6 exceeds Max people per group 5",
+    th "ไม่มีทางครบเป้า: เป้าหมาย 6 เกิน จำนวนคนสูงสุดต่อกลุ่ม 5" (ขีดจำกัดหลายตัวยังคั่นด้วย " × ")
+- ☑ AC-709 (กฎ 91a) unit `group-buy-form.unit.spec.ts` `targetReachErrorsToClear`: ช่องใดในชุด (รวม `target_type`) เปลี่ยน → คืนทุกช่องที่มี error `targetReach`; error ชนิดอื่น (schema)
+  และช่องนอกชุด (`max_quantity`) ไม่คืน; ช่องนอกชุด/ไม่มีชื่อเปลี่ยน → `[]` — ล้มบน develop
+- ☑ AC-710 (กฎ 91a) e2e admin (`lng=en`) `group-buy-admin-form.spec.ts` (describe GB-N36) ที่ 1280: people 6 / max people 5 submit → error ใต้สองช่อง; แก้ max people เป็น 6 (ไม่ submit)
+  → `gb-target-value-error` และ `gb-max-people-per-group-error` ซ่อนทั้งคู่, `aria-invalid` ไม่ใช่ `true`, POST 0; แก้ target 7 แล้ว submit → error สองช่องกลับมา (ค่าใหม่) POST 0;
+  target 6 → POST 1 ครั้ง 200 — ล้มบน develop (`gb-target-value-error` ยังมองเห็นหลังแก้ max people)
+- ☑ AC-711 (กฎ 91b) unit `i18n-group-buy.unit.spec.ts`: ข้อความ 3 ช่อง en "… exceeds … × …" และ th "… เกิน … × …" ตรงตัว, ค่า `targetUnreachable` ทั้ง en/th ไม่มี ">";
+  unit/e2e ของ AC-613 ปรับถ้อยคำตาม
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

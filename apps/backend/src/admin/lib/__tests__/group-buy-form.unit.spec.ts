@@ -8,6 +8,8 @@ import {
   emptyCampaignForm,
   isEndsAtPast,
   newIdempotencyKey,
+  TARGET_REACH_ERROR,
+  targetReachErrorsToClear,
   toCampaignBody,
   type CampaignForm,
 } from "../group-buy-form"
@@ -168,7 +170,7 @@ describe("toCampaignBody", () => {
 // GB-N19 (spec 04 กฎข้อ 72, AC-613): ค่าที่ไม่มีทางครบเป้า — helper ตัวเดียวกับ backend (targetReachConflicts ของ GB-N18)
 // error ทุกช่องใน fields ของแต่ละรายการ (ไม่ส่ง request) ข้อความ en ผ่าน FIELD_NAMES
 describe("toCampaignBody — target reachability (GB-N19)", () => {
-  const PEOPLE_6_OVER_5 = "Target can't be reached: Target 6 > Max people per group 5"
+  const PEOPLE_6_OVER_5 = "Target can't be reached: Target 6 exceeds Max people per group 5"
 
   it("people 6 / max people per group 5 → error on target_value and max_people_per_group, no body", () => {
     expect(toCampaignBody(form({ target_type: "people", target_value: "6", max_people_per_group: "5" }))).toEqual({
@@ -178,7 +180,7 @@ describe("toCampaignBody — target reachability (GB-N19)", () => {
   })
 
   it("units: 3-field conflict names every limit of the product (units per person × P)", () => {
-    const message = "Target can't be reached: Target 11 > Max units per person 2 × Max people per group 5"
+    const message = "Target can't be reached: Target 11 exceeds Max units per person 2 × Max people per group 5"
     expect(
       toCampaignBody(
         form({ target_type: "units", target_value: "11", max_units_per_person: "2", max_people_per_group: "5", max_quantity: "10" })
@@ -190,7 +192,7 @@ describe("toCampaignBody — target reachability (GB-N19)", () => {
   })
 
   it("two conflicts → target_value shows both, each limit field shows its own", () => {
-    const total = "Target can't be reached: Target 6 > Max total orders 4"
+    const total = "Target can't be reached: Target 6 exceeds Max total orders 4"
     const result = toCampaignBody(
       form({ target_type: "people", target_value: "6", max_people_per_group: "5", max_total_orders: "4" })
     )
@@ -212,6 +214,50 @@ describe("toCampaignBody — target reachability (GB-N19)", () => {
     const source = readFileSync(join(__dirname, "..", "group-buy-form.ts"), "utf8")
     expect(source).toMatch(/from "\.\.\/\.\.\/modules\/group_buy\/utils\/target-reachable"/)
     expect(source).toMatch(/targetReachConflicts\(/)
+  })
+})
+
+// GB-N36 (spec 04 กฎ 91, AC-709): error ของกฎ 72 เป็นชุด — ช่องใดในชุดเปลี่ยน → ล้าง error ของกฎ 72 ทุกช่องในชุด
+// (react-hook-form ตรวจซ้ำเฉพาะช่องที่เปลี่ยน) ส่วน error รูปค่า (schema) ของช่องอื่นคงอยู่; submit ใหม่ตรวจกฎ 72 อีกครั้ง
+describe("targetReachErrorsToClear (GB-N36)", () => {
+  const reach = { type: TARGET_REACH_ERROR, message: "x" }
+  const schema = { type: "custom", message: "must be a whole number" }
+  const allReach = {
+    target_value: reach,
+    max_total_orders: reach,
+    max_units_per_person: reach,
+    max_people_per_group: reach,
+  }
+
+  it.each(["target_type", "target_value", "max_total_orders", "max_units_per_person", "max_people_per_group"])(
+    "%s changed → every rule-72 error of the set",
+    (changed) => {
+      expect(targetReachErrorsToClear(changed, allReach).sort()).toEqual(
+        ["max_people_per_group", "max_total_orders", "max_units_per_person", "target_value"]
+      )
+    }
+  )
+
+  it("keeps schema errors of the set and ignores fields outside it", () => {
+    expect(
+      targetReachErrorsToClear("max_people_per_group", {
+        target_value: reach,
+        max_people_per_group: reach,
+        max_total_orders: schema,
+        max_quantity: reach,
+      }).sort()
+    ).toEqual(["max_people_per_group", "target_value"])
+  })
+
+  it.each<[string | undefined]>([["name"], ["max_quantity"], ["pay_within_hours"], [undefined]])(
+    "change outside the set (%s) → nothing",
+    (changed) => {
+      expect(targetReachErrorsToClear(changed, allReach)).toEqual([])
+    }
+  )
+
+  it("no rule-72 error → nothing", () => {
+    expect(targetReachErrorsToClear("target_value", { target_value: schema })).toEqual([])
   })
 })
 

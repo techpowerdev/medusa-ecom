@@ -1,0 +1,16 @@
+GB-N31 — e2e แถวปัด home-campaigns ที่ 768 (spec 04 กฎ 87, AC-700)
+รันในเครื่อง 2026-12-26 (backend :9256 build production, storefront :8256 next build + start; stack บน GB-N30)
+
+[test-only — พิสูจน์ว่า step ใหม่จับ regression ได้ (mutation)]
+- เปลี่ยน src/components/carousel.tsx: small: -> sm: และ SWIPE_ROW_DESKTOP_QUERY (min-width: 640px) แล้ว build ใหม่
+  e2e/gb-n25-home-campaigns-layout.spec.ts "AC-625 390": 1 failed ที่ step 768 — "ทุกใบ top เท่ากัน" Expected 1, Received 2 (เป็น grid แล้ว) ส่วน step 390/320 ผ่าน
+- คืนโค้ดเดิม (ไม่ commit mutation)
+
+[green]
+e2e (chromium)
+  e2e/gb-n25-home-campaigns-layout.spec.ts "AC-625 390" (+320 +768)              1 passed
+  e2e/gb-n25-home-campaigns-layout.spec.ts ทั้งไฟล์ (AC-625 x2 + AC-699 ของ GB-N30) 3 passed
+unit/static
+  pnpm --filter storefront test:e2e:unit                                         434 passed
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน
