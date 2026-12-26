@@ -16,6 +16,7 @@ import {
   FLASH_ITEM_QUOTA_FULL_TEXT,
   flashNoRightsText,
   flashOfferForVariant,
+  flashRemainingText,
   flashSalesById,
 } from "@lib/util/flash-sale"
 import { convertToLocale } from "@lib/util/money"
@@ -310,6 +311,8 @@ export default function FlashSale({
   const countdown = sale.show_countdown
     ? countdownLabel(sale.ends_at, now)
     : null
+  // FS-N8 (กฎข้อ 59): ข้อความ/เงื่อนไขเดียวกับการ์ดแคมเปญ (FS-N6 กฎ 58c)
+  const remaining = flashRemainingText(sale)
   return (
     <div
       className="flex flex-col gap-y-2 rounded-rounded border border-primary p-3"
@@ -342,9 +345,9 @@ export default function FlashSale({
               className="text-2xl leading-[36px] font-semibold text-primary"
             />
           </p>
-          {sale.remaining_units != null && (
+          {remaining && (
             <p className="text-xs leading-5 font-normal" data-testid="flash-remaining">
-              เหลือ {sale.remaining_units} ชิ้น
+              {remaining}
             </p>
           )}
         </>

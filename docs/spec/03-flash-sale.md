@@ -1603,9 +1603,23 @@ qa: การ์ดแคมเปญหน้าแรกหลังขาย�
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
 | FS-N7 | flaky `e2e/fs-33-pdp-regular-price.spec.ts:152` (a) ที่ 375px — ตะกร้ามีครบสิทธิ์แล้ว (CI #1101 retry ผ่าน; PR ไม่แตะไฟล์นี้) | CI #1101 2026-12-26 | — | ☐ |
-| FS-N8 | PDP `flash-remaining` (`flash-sale/index.tsx`) สร้างข้อความ "เหลือ N ชิ้น" เองด้วยเงื่อนไขต่างจาก `flashRemainingText` → ใช้ helper เดียว + unit FS-N6 เช็กซ้ำหลัง poll ว่าตัวนับไม่เพิ่ม | review #1117, qa #1117 | — | ☐ |
+| FS-N8 | PDP `flash-remaining` (`flash-sale/index.tsx`) สร้างข้อความ "เหลือ N ชิ้น" เองด้วยเงื่อนไขต่างจาก `flashRemainingText` → ใช้ helper เดียว + unit FS-N6 เช็กซ้ำหลัง poll ว่าตัวนับไม่เพิ่ม (กฎ 59, AC-712–713) | review #1117, qa #1117 | — | ☑ |
 
 หมายเหตุ: qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ตรวจแล้วถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 (ไม่ใช่บั๊ก — review #1127)
+
+### Business rules (follow-up หลัง r76 — spec 03)
+59. (FS-N8 — review #1117) "เหลือ N ชิ้น" บน PDP (`flash-remaining` ใน `products/components/flash-sale/index.tsx`) ใช้ `flashRemainingText(sale)` (กฎ 58c) ตัวเดียวกับหัวการ์ด/หน้า "ดูทั้งหมด"
+    — แสดงเมื่อ helper คืนข้อความ (`!sold_out && show_remaining && remaining_units != null`) ห้ามประกอบข้อความหรือเงื่อนไขเองอีก; ลำดับป้ายเดิมคง: `sold_out`/สิทธิ์หมด (`flash-sold-out`)
+    และราคาปกติของ S = 0 (กฎ 38b) ตัดสินก่อนเหมือนเดิม · ผลต่างจากก่อนแก้มีกรณีเดียว: `show_remaining: false` แต่ `remaining_units` ไม่ใช่ null (route FS-4 ไม่ส่งแบบนี้ — กฎ 4) → ไม่แสดง
+    · e2e AC-663 (5) หลัง `expect.poll` ผ่าน ตรวจซ้ำว่าตัวนับ server action นิ่ง (คิวว่าง + จำนวนเท่าเดิม 3 รอบติดห่าง 500ms ด้วย `toPass` — ไม่ใช่รอเวลาตายตัว) ก่อน assert จำนวน
+    (ปิดจุดบอด action ที่ค้างในคิวของ Next ตอน poll ผ่าน — nit review #1117; ตัวนับอยู่ใน e2e ไม่ใช่ unit — unit AC-662 (8) นับการเรียกต่อ render อยู่แล้ว)
+
+### Acceptance criteria (follow-up หลัง r76 — spec 03)
+- ☑ AC-712 (FS-N8, กฎ 59) unit ใหม่ `apps/storefront/src/fs-n8-pdp-remaining-helper.test.tsx` render `FlashSale` ของจริง: ข้อความ `flash-remaining` เท่ากับ `flashRemainingText` ทุกเคส
+  (ปกติ / `show_remaining: false` แต่มี `remaining_units` / `remaining_units: null` / `remaining_units: 0` ยังไม่ sold out) และ `show_remaining: false` → ไม่มี `flash-remaining` — **ล้มบน develop** (`3069c404` แสดง "เหลือ 3 ชิ้น");
+  ปกติ = "เหลือ 4 ชิ้น" มีอักษรไทย; e2e เดิมที่อ้าง `flash-remaining` ผ่าน: `flash-sale-storefront`, `flash-sale-fs15`, `sfui-21e-action-errors`, `sfui-9b-font`
+- ☑ AC-713 (FS-N8, กฎ 59) e2e `e2e/fs-n6-campaign-remaining-live.spec.ts` AC-663 (5): หลัง poll ผ่าน ตัวนับ server action นิ่ง 3 รอบติดและคิวว่าง (`toPass` interval 500ms) แล้วจึง assert
+  จำนวน `1 + rail` และ action id เดียว — action ที่ยิงเพิ่มหลัง poll ทำให้ assert จำนวนล้ม
 
 ## คำถามที่ยังเปิดอยู่
 - คำถามเรื่อง guest ได้ข้อสรุปแล้ว: ต้องล็อกอินทั่วทั้งร้าน

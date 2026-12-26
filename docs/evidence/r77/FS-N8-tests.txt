@@ -1,0 +1,23 @@
+# FS-N8 — ผลทดสอบ (spec 03 กฎ 59, AC-712–713) — PDP flash-remaining ใช้ flashRemainingText + ตัวนับ server action นิ่งหลัง poll
+
+## Red บน develop 3069c404 (ก่อนแก้ flash-sale/index.tsx)
+ × show_remaining: false แม้มี remaining_units → ข้อความเท่ากับ helper   (Expected: null, Received: "เหลือ 3 ชิ้น")
+ × show_remaining: false → ไม่มี flash-remaining (เดิม PDP ไม่ดู show_remaining)
+      Tests  2 failed | 4 passed (6)
+
+## Green (unit Vitest)
+ ✓ src/fs-n8-pdp-remaining-helper.test.tsx > ปกติ (show_remaining + remaining_units) → ข้อความเท่ากับ helper
+ ✓ src/fs-n8-pdp-remaining-helper.test.tsx > show_remaining: false แม้มี remaining_units → ข้อความเท่ากับ helper
+ ✓ src/fs-n8-pdp-remaining-helper.test.tsx > remaining_units: null → ข้อความเท่ากับ helper
+ ✓ src/fs-n8-pdp-remaining-helper.test.tsx > remaining_units: 0 ยังไม่ sold_out → ข้อความเท่ากับ helper
+ ✓ src/fs-n8-pdp-remaining-helper.test.tsx > show_remaining: false → ไม่มี flash-remaining (เดิม PDP ไม่ดู show_remaining)
+ ✓ src/fs-n8-pdp-remaining-helper.test.tsx > ปกติ → เหลือ 4 ชิ้น (อักษรไทย)
+ src/fs-n6-campaign-remaining-live.test.tsx: 16 passed (ไม่แก้)
+
+## e2e (chromium, build production ในเครื่อง)
+ ✓ e2e/fs-n6-campaign-remaining-live.spec.ts (AC-663/664 + AC-663 (5) ที่ตรวจซ้ำว่าตัวนับนิ่งหลัง poll)
+ ✓ e2e/flash-sale-storefront.spec.ts · e2e/flash-sale-fs15.spec.ts · e2e/sfui-21e-action-errors.spec.ts · e2e/sfui-9b-font.spec.ts
+  18 passed (1.4m)
+
+## unit storefront ทั้งชุด: Test Files 266 passed (266) · Tests 3699 passed (3699)
+## test:e2e:unit: 434 passed · pnpm lint: 0 errors · pnpm typecheck: ผ่าน
