@@ -1,7 +1,7 @@
 import { HttpTypes } from "@medusajs/types"
 import { cn } from "@/lib/utils"
 import { sortOptionValues } from "@lib/util/option-value-order"
-import React from "react"
+import React, { useId } from "react"
 
 type OptionSelectProps = {
   option: HttpTypes.StoreProductOption
@@ -24,6 +24,10 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
 }) => {
   // SFUI-N23 (spec 09 กฎ 136): ตาม rank ที่ admin ตั้ง แล้วตามตัวเลข (กฎ 136b) — เดิมตามลำดับที่ API คืน (ไม่การันตี)
   const filteredOptions = sortOptionValues(option.values).map((v) => v.value)
+  // SFUI-N24 (spec 09 กฎ 137): id ของ radio = useId ของชุดนี้ + ลำดับปุ่ม — ไม่ซ้ำแน่นอนทั้งในชุดและข้ามชุด (PDP + แถบมือถือ)
+  // เดิมสร้างจากข้อความของค่าแล้วแทนอักขระที่ไม่ใช่ A-Za-z0-9_- ด้วย "-" → ค่าไทยยาวเท่ากัน ("แดง"/"ฟ้า") id ชน
+  // label (htmlFor) ทุกปุ่มชี้ radio ตัวแรก กด "ฟ้า" แล้วได้ "แดง" (qa #1169 D2)
+  const baseId = useId()
 
   return (
     <fieldset className="flex flex-col gap-y-3" disabled={disabled}>
@@ -32,8 +36,8 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
         className="flex flex-wrap justify-between gap-2"
         data-testid={dataTestId}
       >
-        {filteredOptions.map((v) => {
-          const id = `${name}-${v}`.replace(/[^A-Za-z0-9_-]/g, "-")
+        {filteredOptions.map((v, i) => {
+          const id = `${baseId}-${i}`
           return (
             <div key={v} className="flex-1">
               <input
