@@ -591,20 +591,9 @@ Q-R76B-1..5 = ก, Q-R76B-6 = ข (owner 2026-12-26) · Depends ทุกตั�
     ☑ CORE-N43 test gap backend r76 · ☑ CORE-N44 hint `expired` ไม่ดู `starts_at` · CORE-N45 e2e `core-n32` รอ cache นาน · ☑ CORE-N46 focus หลังยืนยันแฟลชใน dialog · CORE-N47 nit CORE-N39 (spec 07 ข้อ 21, `now` แยกกัน — Depends CORE-N39) ☑ (กฎ 222)
   - (spec 03) FS-N7 flaky `fs-33-pdp-regular-price:152` · FS-N8 PDP `flash-remaining` ใช้ helper เดียว · (qa #1117 ตะกร้า 5 ชิ้นโควตาเหลือ 2 → 2 ชิ้นราคาแฟลช + 3 ราคาปกติ = ถูกต้องตาม ADR-038 ข้อ (2) / กฎ 34 — ไม่ใช่บั๊ก ไม่ตั้ง task)
   - (spec 04) ☑ GB-N27 `/g/` ไม่รู้ status แคมเปญ (ended ก่อน `ends_at` → ลิงก์ 404 + ฟอร์ม join ยังขึ้น) · ☑ GB-N28 ซ่อน `group-share-link` เมื่อเข้าร่วมไม่ได้ · ☑ GB-N29 ข้อความ 409 ซ้ำสองที่ ·
-<<<<<<< HEAD
     GB-N30 carousel `prefers-reduced-motion` + iOS Safari · GB-N31 e2e `gb-n25` ที่ 768 · GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · ☑ GB-N33 `CreateTeamButton` login กลับหน้าแรก ·
     ☑ GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · GB-N35 test/hygiene backend r75 · GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ)
-  - (spec 09) SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · ☑ SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · ☑ SFUI-N20 `line-link` AlertDialog focus
-=======
-    GB-N30 carousel `prefers-reduced-motion` + iOS Safari · GB-N31 e2e `gb-n25` ที่ 768 · GB-N32 shadcn `progress` ของ `/g/` + หน้ารายการ · GB-N33 `CreateTeamButton` login กลับหน้าแรก ·
-<<<<<<< HEAD
-    GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · GB-N35 test/hygiene backend r75 · GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ) · ☑ GB-N39 `/g/` ของแคมเปญที่สิ้นสุด = สินค้า + "สิ้นสุดแล้ว" + ลิงก์หน้าสินค้า (Depends GB-N27–N29)
-  - (spec 09) SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · SFUI-N20 `line-link` AlertDialog focus
->>>>>>> origin/feat/GB-N39-ended-campaign-group-page
-=======
-    GB-N34 หน้ารายการเรียก memberships ตอนไม่ login (401) · GB-N35 test/hygiene backend r75 · GB-N36 `clearErrors` ฟอร์ม admin + ถ้อยคำ · GB-N37 hygiene storefront r74/r75 (ข้ามเลข GB-N38 — ชนกับ code ทดสอบ)
-  - (spec 09) ☑ SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · SFUI-N20 `line-link` AlertDialog focus
->>>>>>> origin/feat/SFUI-N18-button-loading-transition
+  - (spec 09) ☑ SFUI-N18 ปุ่ม `isLoading` ขยายแบบ animate (แก้ที่ wrapper) · ☑ SFUI-N19 footer ชื่อ collection ยาวล้น 320/390 · ☑ SFUI-N20 `line-link` AlertDialog focus
   - รอ owner ตัดสินถ้อยคำ (ไม่ตั้ง task): หัวข้อ "โค้ดส่วนลดที่ใช้:" เป็น h2 ใต้ h2 "สรุปคำสั่งซื้อ" (ควร h3?) · sr-only description ของ `discount-dialog` พูดถึงรายการแม้ไม่มีโค้ด ·
     หัว "โค้ดส่วนลด" ซ้ำกับ label ช่อง · "มี N โค้ดให้เลือก" นับรวมโค้ดที่ใช้แล้ว (ตามกฎ 217b/d) — qa #1103, #1115 ·
     hint `inactive` "แสดงเมื่อเปิดใช้งาน" แสดงแม้สวิตช์ storefront_public ปิด — ควรเพิ่มเงื่อนไขสวิตช์ไหม (review #1107 nit 1; กฎ 212c ตอนนี้เขียนตามโค้ด)

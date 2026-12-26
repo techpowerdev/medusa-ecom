@@ -1997,7 +1997,6 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
   ข้อความกลุ่มเต็มปรากฏครั้งเดียว; mount ใหม่โดยไม่มี error → `group-join-unavailable[data-reason]` ไม่มีฟอร์ม · unit เดิมของ GB-N26 (AC-626) ผ่าน
 - ☑ AC-678 (กฎ 83) e2e `group-buy-join.spec.ts` (ขยายเคส 409 `GB_GROUP_FULL`): หลังปุ่ม join หาย (หน้า render ใหม่) `group-join-error` ยังเป็นข้อความกลุ่มเต็ม และ `group-join-unavailable` = 0
 
-<<<<<<< HEAD
 #### GB-N34 — หน้ารายการกลุ่มไม่อ่าน membership ตอนไม่ login (กฎ 84, AC-679)
 84. (GB-N34 — **แก้กฎ 77a ส่วน "ลูกค้าที่ login"**) หน้า `/<cc>/group-buy/<id>` เรียก `listGroupBuyMemberships()` (GB-8) **เฉพาะเมื่อ** `retrieveCustomer()` คืนลูกค้า
     (แบบหน้า `/g/` ของ GB-N26) — ไม่ login หรือ `retrieveCustomer` ล้ม → ไม่ยิง request (เดิมได้ 401 ทุกครั้ง) และ `myGroupId` = null (ไม่รู้ = ไม่ซ่อนอะไร ตามเดิม)
@@ -2015,7 +2014,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
   (ล้มบน develop — ได้ `/th`); `/th` → `/th`; path ที่ `safeReturnTo` ไม่รับ (`/th/account`) → `/th`; action ครั้งเดียวและปุ่ม disabled หลังกด
 - ☑ AC-692 (GB-N33, กฎ 85) e2e `e2e/core-30-login-return.spec.ts`: test หน้าแรกของ AC-123 คงเดิม (`return_to` = `/th`, กลับ `/th`, ทีมไม่เพิ่ม — setup แคมเปญย้ายเป็น helper `teamCampaign`)
   + test ใหม่ หน้ารายการกลุ่ม: ไม่ login กดสร้างทีมที่ `/th/group-buy/<id>` → `return_to` = path นั้น → login → กลับ path นั้นไม่มี query, ปุ่มสร้างทีมยังอยู่ และจำนวนทีม = 0 (ล้มบน develop)
-=======
+
 #### GB-N39 — หน้า `/g/` ของแคมเปญที่สิ้นสุดแล้ว (กฎ 89, AC-693–694)
 89. (GB-N39 — **แทนกฎ 81(b)**; owner Q-GB-N39 2026-12-26) แคมเปญ**เริ่มแล้วแต่ไม่ live** (`!groupCampaignLive && !groupNotStarted` — admin ตั้ง `ended`/`live: false`
     หรือเลย `ends_at` ของแคมเปญ) → หน้า `/<cc>/g/<token>` แสดง**เฉพาะ** ชื่อแคมเปญ (h1), สินค้าตามกฎ 80e (`group-product`/`group-product-unavailable`/`group-product-load-error`),
@@ -2032,7 +2031,6 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 - ☑ AC-694 (กฎ 89) e2e `gb-n27-group-campaign-ended.spec.ts` (ปรับ) ที่ 390 และ 1280: admin ตั้ง `ended` ก่อน `ends_at` → `group-campaign-ended` + `group-product` + `group-ended-product-link`
   (คลิกแล้วไปหน้าสินค้า), ไม่มี `group-status`/`group-progress`/`group-member-count`/`group-countdown`/`group-join`/`group-share-link`/`group-other-groups-link`, ไม่ล้นแนวนอน;
   `/th/group-buy/<id>` ของแคมเปญนั้น = 404 · `gb-n26-group-page-edge.spec.ts` แคมเปญหมดเวลา → `group-campaign-ended` ไม่มี `group-progress`; e2e อื่นที่อ้าง `/g/` ผ่าน
->>>>>>> origin/feat/GB-N39-ended-campaign-group-page
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

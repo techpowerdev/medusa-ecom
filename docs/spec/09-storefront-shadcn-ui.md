@@ -2429,8 +2429,7 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-<<<<<<< HEAD
-| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 | review #1122 | — | ☐ |
+| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 (กฎ 134, AC-695–697) | review #1122 | — | ☑ |
 | SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` (กฎ 132, AC-687) | qa #1117 | — | ☑ |
 | SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) (กฎ 133, AC-688) | review #1106 | — | ☑ |
 
@@ -2450,11 +2449,7 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 - ☑ AC-688 (SFUI-N20, กฎ 133) unit render ของจริง `src/sfui-n20-line-unlink-dialog-focus.test.tsx` (actor customer + affiliate): เปิด → `document.activeElement` = `line-unlink-cancel` อยู่ใน `line-unlink-dialog`
   (role `alertdialog`; ล้มบน develop); ไม่ยกเลิก/Esc → ปิด ไม่เรียก action focus = `line-unlink-button`; ยืนยันแล้วล้ม → dialog คงเปิด error ใน dialog focus ยังอยู่ใน dialog;
   e2e `e2e/line-7-profile-link.spec.ts` ขั้นยกเลิกเชื่อม: คลิกปุ่ม → `line-unlink-cancel` focused → Escape → `line-unlink-button` focused → เปิดอีกครั้งแล้วยืนยันตามเดิม
-=======
-| SFUI-N18 | ปุ่ม `isLoading` ทุกตัวกว้างขึ้นแบบ animate ~150ms หลังจบ loading (`ui/button` `transition-all` + `has-[>svg]:px-3`) → แก้ที่ wrapper `components/button.tsx` (ห้ามแก้ `ui/`); e2e ที่วัด layout ทันทีหลังกดอาจ flaky แบบ CORE-N37 (กฎ 134, AC-695–697) | review #1122 | — | ☑ |
-| SFUI-N19 | footer: ชื่อ collection ยาว (ตัวเลขติดกัน) ไม่ตัดคำ ล้นแนวนอนที่ 320/390 → `break-words` | qa #1117 | — | ☐ |
-| SFUI-N20 | `line-link/index.tsx` focus ของ `AlertDialog` ไม่เข้า dialog แบบเดียวกับที่ CORE-N33 พบ (ปุ่มยกเลิกไม่ใช่ `AlertDialogCancel`) | review #1106 | — | ☐ |
->>>>>>> origin/feat/SFUI-N18-button-loading-transition
+
 
 ### Business rules (follow-up หลัง r76 — spec 09)
 134. (SFUI-N18 — review #1122) ปุ่มของ wrapper `src/components/button.tsx` ไม่ transition property ของ layout (padding/width/height/margin):
