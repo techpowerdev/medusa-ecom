@@ -2572,5 +2572,25 @@ none — ทาง "dialog ปิดแล้วค่อยลบ" (คง busy
 
 | ID | Task | ที่มา | Depends | สถานะ |
 |----|------|------|---------|------|
-| SFUI-N25 | ตัวกรองตัวเลือกบน `/store` (`store-refinements/option-refinements.tsx` — facet จาก search index `sortBy: ["name:asc"]`) ยังเรียงแบบ string (500/1000/2000 → 1000, 2000, 500) ต่างจาก PDP (กฎ 136) → เสนอวิธีให้ owner ตัดสิน (ใช้กฎ 136 ฝั่งหน้าร้าน / `rank` ใน index) | qa #1169 D1, กฎ 136c | SFUI-N23 | ☐ |
+| SFUI-N25 | ตัวกรองตัวเลือกบน `/store` (`store-refinements/option-refinements.tsx` — facet จาก search index `sortBy: ["name:asc"]`) ยังเรียงแบบ string (500/1000/2000 → 1000, 2000, 500) ต่างจาก PDP (กฎ 136) → เสนอวิธีให้ owner ตัดสิน (ใช้กฎ 136 ฝั่งหน้าร้าน / `rank` ใน index) — owner 2026-12-27 "เรียงตัวเลขอย่างเดียว" (กฎ 139, AC-756–758) | qa #1169 D1, กฎ 136c | SFUI-N23 | ☑ |
 | SFUI-N26 | hygiene หลัง SFUI-N23/N24: (1) ค่าทศนิยมเรียงผิด (`1, 1.5, 1.25` — collator numeric เทียบทีละช่วง) (2) e2e `sfui-n24` ตรวจปุ่มที่เลือกด้วย class `border-primary` → `toBeChecked()` (3) seed `t-shirt`/`sweatshirt` ไม่ตั้ง `ranks` ทำให้หน้าร้านแสดง L, M, S → ตั้ง ranks ใน seed | review #1169/#1170, qa #1170 | SFUI-N24 | ☐ |
+
+### กฎ (follow-up หลัง r79 — spec 09, SFUI-N25)
+139. (SFUI-N25 — owner 2026-12-27 "เรียงตัวเลขอย่างเดียว" = ทางกฎ 136 ฝั่งหน้าร้าน ไม่ใช้ `rank`) ลำดับค่าในตัวกรองตัวเลือกของ `/store`
+     (`store-refinements/option-refinements.tsx`):
+     (a) ที่มา: facet `option_values` ของ search index (`@medusajs/search-postgres` — `apps/backend/src/search/product.ts`) คืนแค่ค่า `"<option>:<ค่า>"` กับจำนวน
+         ไม่มี `rank`/id และรวมค่าของ option ชื่อเดียวกันจากหลายสินค้า (option ที่สร้างพร้อมสินค้าเป็น exclusive — rank ของแต่ละสินค้าขัดกันได้);
+         หน้าร้านเรียงด้วย `sortBy: ["name:asc"]` ของ `useRefinementList` แบบ string → 1000, 2000, 500
+     (b) `groupItems` เรียงค่าในแต่ละกลุ่ม (option) แยกกันด้วย `sortOptionValues` เดิม (กฎ 136b ส่วนที่ไม่มี rank — ส่งชื่อค่า ไม่ส่ง rank): ค่าในกลุ่ม
+         **ขึ้นต้นด้วยตัวเลขทุกค่า** → natural (500 < 1000 < 2000, "2 ชิ้น" < "10 ชิ้น"); ไม่ใช่ทุกค่า (S/M/L, ข้อความไทย, ผสม) → คงลำดับฐาน `name:asc` เดิม
+         (ไม่เหมือน PDP ที่คงลำดับ API — facet ไม่มีลำดับ API ให้คง); ลำดับกลุ่ม, `value` ที่ใช้ `refine`, `count`, `isRefined` และ chip ของ `current-refinements` คงเดิม
+     (c) ไม่แก้ search index/backend (ไม่ต้อง reindex) และไม่แก้ helper `option-value-order.ts` (ผลของการแก้ทศนิยมใน SFUI-N26 ตามมาเอง)
+
+### Acceptance criteria (follow-up หลัง r79 — spec 09, SFUI-N25)
+- ☑ AC-756 (SFUI-N25, กฎ 139b) unit `src/sfui-n25-store-facet-order.test.ts` (`groupItems`): `ความจุ:1000/2000/500` → 500, 1000, 2000; `แพ็ก:10 ชิ้น/2 ชิ้น` → 2 ชิ้น, 10 ชิ้น
+  (ล้มบน develop — ได้ลำดับฐาน); `ขนาด:L/M/S` → L, M, S และค่าผสม `1000/500/Free` → คงลำดับฐาน
+- ☑ AC-757 (SFUI-N25, กฎ 139b) unit ไฟล์เดียวกัน: หลายกลุ่ม (ขนาด/ความจุ/สี) เรียงแยกกัน ลำดับกลุ่มคงเดิม; หลังเรียง `value` (`"<option>:<ค่า>"`), `count`, `isRefined`
+  ติดไปกับค่าของตัวเอง (ล้มบน develop เฉพาะส่วนลำดับ)
+- ☑ AC-758 (SFUI-N25, กฎ 139a–b) e2e ใหม่ `e2e/sfui-n25-store-facet-order.spec.ts` ที่ 390 และ 1280: สินค้าของ test (tag ของ run) option "ความจุ" 1000/2000/500 + "ขนาด" S/L
+  → กรองด้วย tag แล้วรอ index (`toPass` — ไม่ใช้ `networkidle`) → ปุ่ม `option-refinement` ของ "ความจุ" เรียง 500, 1000, 2000 และ "ขนาด" L, S (ล้มบน develop — ได้ 1000, 2000, 500)
+  · `afterAll` ลบสินค้า, option และ tag ของ test
