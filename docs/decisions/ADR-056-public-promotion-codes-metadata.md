@@ -1,6 +1,6 @@
 # ADR-056 โค้ดส่วนลดสาธารณะ: ธง "แสดงต่อสาธารณะ" ใน `promotion.metadata` + store route อ่านอย่างเดียว
 
-สถานะ: **accepted** (owner 2026-12-25 — Q-R76-5 = ก)
+สถานะ: **accepted** (owner 2026-12-25 — Q-R76-5 = ก) · ภาคผนวก 2026-12-26: โค้ดที่ผูกกับ context ของตะกร้าไม่เป็นโค้ดสาธารณะ (Q-CORE-N41 = ข)
 เกี่ยวข้อง: spec 01 หัวข้อ "Follow-up r76" (กฎข้อ 209–216, CORE-N29..N34), ADR-003, ADR-009, ADR-017, ADR-018, ADR-031
 
 ## บริบท
@@ -40,3 +40,15 @@
 − metadata ไม่มี constraint: แอดมินแก้ JSON ตรงเป็นค่าแปลก (`"yes"`) = ไม่แสดง (opt-in เข้ม) — widget แสดงสถานะจริงให้เห็น
 − โค้ดที่หมด budget/หมดเวลาอาจค้างในรายการ ≤ 60 วินาที — การใส่โค้ดตรวจโดย Medusa เสมอ ลูกค้าได้ข้อความใช้ไม่ได้ (spec 01 กฎข้อ 214)
 − ถ้า Medusa เพิ่ม store route ของ promotion ในเวอร์ชันถัดไป ให้ทบทวน ADR นี้ตอน bump (เช็กลิสต์ spec 07)
+
+## ภาคผนวก 2026-12-26: โค้ดที่ผูกกับ context ของตะกร้าไม่เป็นโค้ดสาธารณะ (CORE-N41, Q-CORE-N41 = ข)
+- ปัญหา (review #1099): โค้ดที่มีธงและมี rule region/country/sales channel/currency ยังขึ้นรายการต่อทุกคน แต่เมื่อลูกค้ากดใช้ Medusa กลับปฏิเสธ
+  route ไม่อ่านตะกร้า (ข้อ 3) และ Medusa ตรวจ rule country จาก `shipping_address` ของตะกร้า ซึ่งที่หน้า /cart ยังไม่มี (2.23.1: rule `in`/`eq` ที่ไม่มีค่าใน context จะไม่ผ่าน ส่วน `ne` ผ่าน)
+  จึงกรองตาม context ให้ครบไม่ได้
+- ทางเลือกที่เสนอ owner: ก) กรองใน route ตาม region/currency ที่ storefront ส่งมา และซ่อนโค้ดที่มี rule country · **ข) ไม่ให้เป็นโค้ดสาธารณะ** · ค) บอกเงื่อนไขบนการ์ด (ลูกค้ายังกดแล้วถูกปฏิเสธได้)
+- **ตัดสิน ข** (owner 2026-12-26): helper ข้อ 2 เพิ่มเหตุผล `context_specific` ต่อจาก `customer_specific` โดยนับ
+  (1) rule ระดับ promotion ที่ attribute เป็น `region.id`/`shipping_address.country_code`/`sales_channel_id`/`currency_code`
+  (2) `application_method.currency_code` ที่มีค่าแต่ไม่ใช่สกุลเงินของ region ใดในร้าน ใช้กับทุกชนิดส่วนลด ไม่เฉพาะ fixed เพราะ `computeActions` ของ Medusa เทียบ currency ทุกชนิดเมื่อมีค่า
+  ใช้ร่วมกันทั้ง route (โค้ดไม่ขึ้นรายการ), guard ของ `POST /admin/promotions(/:id)` (ตอบ 400) และ hint ของ widget (เฉพาะ (1) ซึ่งอ่านจาก `data.rules` ได้ ส่วน (2) ต้องรู้ region จึงตรวจที่ backend แล้วแสดงเป็น toast)
+- โค้ดเหล่านี้ยังใช้ได้ตามปกติด้วยการพิมพ์เองหรือผ่านลิงก์ `/promo/<code>` (ลิงก์ไม่ขึ้นกับธง — spec 01 กฎข้อ 216d)
+- route และ guard query region เพิ่ม**เฉพาะเมื่อ**มี `currency_code` (เพดาน query.graph จาก ≤ 2 เป็น ≤ 3 ต่อ request) ส่วน rule ที่เพิ่มภายหลังผ่าน `rules/batch` route ยังกรองทิ้งเองตามข้อ 2 — spec 01 กฎข้อ 223

@@ -1,14 +1,16 @@
 // CORE-N31 (spec 01 กฎข้อ 212, AC-644): widget สวิตช์ "แสดงในรายการโค้ดของร้าน" + ลิงก์แชร์ของหน้า detail ของ promotion
+// widget render จริงอยู่ที่ `src/admin/__tests__/promotion-storefront-public-widget.unit.spec.ts` (CORE-N43 AC-683)
 // jest ตั้ง instance แยก lng=en ไว้ที่ `src/admin/__tests__/i18n-setup.ts` — test ที่เปลี่ยนภาษาคืนเป็น en ใน afterEach
-import { readFileSync } from "fs"
-import { join } from "path"
-
 import { getI18n } from "react-i18next"
 
-import { PROMO_LINK_CODE as BACKEND_PROMO_LINK_CODE } from "../../../lib/public-promotion"
+import {
+  CONTEXT_RULE_ATTRIBUTES as BACKEND_CONTEXT_RULE_ATTRIBUTES,
+  PROMO_LINK_CODE as BACKEND_PROMO_LINK_CODE,
+} from "../../../lib/public-promotion"
 import { THAI } from "../../__tests__/i18n-check"
 import resources from "../../i18n"
 import {
+  CONTEXT_RULE_ATTRIBUTES,
   PROMO_LINK_CODE,
   STOREFRONT_PUBLIC_HINTS,
   isStorefrontPublic,
@@ -54,11 +56,45 @@ describe("storefrontPublicHint (กฎ 212c)", () => {
     ["buyget", { type: "buyget" }],
     ["group_buy", { code: "GB-abc123" }],
     ["group_buy", { code: "gbt-abc123" }],
+    ["context_specific", { rules: [{ attribute: "region.id" }] }],
+    ["context_specific", { rules: [{ attribute: "shipping_address.country_code" }] }],
+    ["context_specific", { rules: [{ attribute: "sales_channel_id" }] }],
+    ["context_specific", { rules: [{ attribute: "currency_code" }] }],
     ["fixed_shipping", { application_method: { type: "fixed", target_type: "shipping_methods" } }],
     ["code_format", { code: "SAVE 10" }],
     ["code_format", { code: "X".repeat(65) }],
   ])("%s → สวิตช์ disabled", (hint, over) => {
     expect(storefrontPublicHint({ ...base, ...over }, NOW)).toEqual({ hint, blocked: true })
+  })
+
+  // CORE-N41 (กฎข้อ 223d, AC-684): rule context อ่านจาก data.rules ได้ (fields เริ่มต้นของ GET /admin/promotions/:id มี rules.attribute)
+  // สกุลเงินที่ไม่ใช่ของ region ต้องรู้ region → ตรวจที่ backend (กฎ 223c → toast) แบบ customer_specific
+  it("rule อื่น (customer/items) ไม่มี hint ฝั่ง admin; context rule มาก่อน fixed ค่าส่ง", () => {
+    expect(storefrontPublicHint({ ...base, rules: [{ attribute: "customer.groups.id" }] }, NOW)).toBeNull()
+    expect(storefrontPublicHint({ ...base, rules: [{ attribute: "items.product.id" }] }, NOW)).toBeNull()
+    expect(
+      storefrontPublicHint(
+        {
+          ...base,
+          rules: [{ attribute: "region.id" }],
+          application_method: { type: "fixed", target_type: "shipping_methods" },
+        },
+        NOW
+      )
+    ).toEqual({ hint: "context_specific", blocked: true })
+  })
+
+  it("CONTEXT_RULE_ATTRIBUTES ของ admin ตรงกับของ backend (กฎ 223a)", () => {
+    expect([...CONTEXT_RULE_ATTRIBUTES]).toEqual([...BACKEND_CONTEXT_RULE_ATTRIBUTES])
+  })
+
+  it("hint context_specific (กฎข้อ 223d): en/th ตรงตัว", () => {
+    expect(at("en", "storefrontPublic.hint.context_specific")).toBe(
+      "Codes limited to a region, country, sales channel or currency cannot be shown in the code list."
+    )
+    expect(at("th", "storefrontPublic.hint.context_specific")).toBe(
+      "โค้ดที่จำกัดภูมิภาค ประเทศ ช่องทางการขาย หรือสกุลเงิน แสดงในรายการโค้ดไม่ได้"
+    )
   })
 
   it("เหตุผลแรกตามลำดับของกฎ 209 (automatic มาก่อน code ผิดรูปแบบ)", () => {
@@ -78,6 +114,26 @@ describe("storefrontPublicHint (กฎ 212c)", () => {
     expect(storefrontPublicHint({ ...base, ...ended }, NOW)).toEqual({ hint: "expired", blocked: false })
     const running = { campaign: { ends_at: "2026-12-27T00:00:00Z" } }
     expect(storefrontPublicHint({ ...base, ...running }, NOW)).toBeNull()
+  })
+
+  // CORE-N44 (กฎข้อ 224, AC-680): campaign ที่ยังไม่ถึง starts_at — route สาธารณะไม่แสดง (กฎ 210b) จึงต้องมี hint ไม่ใช่ null
+  it("campaign ยังไม่เริ่ม (starts_at > now) → hint ยังไม่เริ่ม (สวิตช์ยังเปิดได้)", () => {
+    const upcoming = { campaign: { starts_at: "2026-12-26T12:00:01Z", ends_at: "2026-12-31T00:00:00Z" } }
+    expect(storefrontPublicHint({ ...base, ...upcoming }, NOW)).toEqual({ hint: "not_started", blocked: false })
+    const started = { campaign: { starts_at: "2026-12-26T12:00:00Z", ends_at: null } }
+    expect(storefrontPublicHint({ ...base, ...started }, NOW)).toBeNull()
+    expect(storefrontPublicHint({ ...base, campaign: { starts_at: null } }, NOW)).toBeNull()
+  })
+
+  it("ลำดับ hint สถานะ: inactive → not_started → expired", () => {
+    const upcoming = { campaign: { starts_at: "2026-12-27T00:00:00Z" } }
+    expect(storefrontPublicHint({ ...base, ...upcoming, status: "draft" }, NOW)).toEqual({
+      hint: "inactive",
+      blocked: false,
+    })
+    // ข้อมูลผิดรูป (starts_at หลัง ends_at ที่ผ่านไปแล้ว) ยังได้ hint เดียว — not_started มาก่อน
+    const odd = { campaign: { starts_at: "2026-12-27T00:00:00Z", ends_at: "2026-12-25T00:00:00Z" } }
+    expect(storefrontPublicHint({ ...base, ...odd }, NOW)).toEqual({ hint: "not_started", blocked: false })
   })
 
   it("ข้อห้ามมาก่อนสถานะ", () => {
@@ -132,6 +188,13 @@ describe("ข้อความของ widget (กฎ 212a, ADR-031)", () => {
     expect(at("th", key)).toEqual(expect.stringMatching(THAI))
   })
 
+  it("hint not_started (กฎข้อ 224): en/th ตรงตัว", () => {
+    expect(at("en", "storefrontPublic.hint.not_started")).toBe(
+      "The campaign hasn't started yet. This code is shown once it starts."
+    )
+    expect(at("th", "storefrontPublic.hint.not_started")).toBe("ยังไม่ถึงเวลาเริ่มแคมเปญ จะแสดงเมื่อเริ่มแล้ว")
+  })
+
   it("en ของหัวข้อ = Storefront code list และ th = แสดงในรายการโค้ดของร้าน", () => {
     expect(at("en", "storefrontPublic.title")).toBe("Storefront code list")
     expect(at("th", "storefrontPublic.switchLabel")).toBe("แสดงในรายการโค้ดของร้าน")
@@ -141,41 +204,5 @@ describe("ข้อความของ widget (กฎ 212a, ADR-031)", () => {
     expect(storefrontPublicHintMessage("inactive")).toBe(at("en", "storefrontPublic.hint.inactive"))
     await getI18n().changeLanguage("th")
     expect(storefrontPublicHintMessage("inactive")).toBe(at("th", "storefrontPublic.hint.inactive"))
-  })
-})
-
-describe("widget (กฎ 212)", () => {
-  const src = readFileSync(join(__dirname, "../../widgets/promotion-storefront-public.tsx"), "utf8")
-
-  it("id literal + zone promotion.details.side", () => {
-    expect(src).toMatch(/id: "promotion-storefront-public"/)
-    expect(src).toMatch(/zone: "promotion\.details\.side"/)
-  })
-
-  it("Switch/Copy/toast ของ @medusajs/ui + testid ตามกฎ", () => {
-    expect(src).toMatch(/import\s*{[^}]*\bSwitch\b[^}]*}\s*from\s*"@medusajs\/ui"/)
-    expect(src).toMatch(/import\s*{[^}]*\bCopy\b[^}]*}\s*from\s*"@medusajs\/ui"/)
-    expect(src).toMatch(/import\s*{[^}]*\btoast\b[^}]*}\s*from\s*"@medusajs\/ui"/)
-    for (const id of ["promotion-storefront-public-switch", "promotion-storefront-public-hint", "promotion-storefront-link"]) {
-      expect(src).toContain(`data-testid="${id}"`)
-    }
-  })
-
-  it("update ผ่าน JS SDK แล้ว invalidate promotionsQueryKeys detail + lists", () => {
-    expect(src).toMatch(/sdk\.admin\.promotion\.update\(/)
-    expect(src).toMatch(/import\s*{[^}]*\bpromotionsQueryKeys\b[^}]*}\s*from\s*"@medusajs\/dashboard\/hooks"/)
-    expect(src).toMatch(/promotionsQueryKeys\.detail\(/)
-    expect(src).toMatch(/promotionsQueryKeys\.lists\(\)/)
-  })
-
-  it("กันกดซ้ำ: useSingleFlight + disabled ระหว่างส่ง", () => {
-    expect(src).toMatch(/useSingleFlight\(\)/)
-    expect(src).toMatch(/disabled=\{/)
-  })
-
-  it("storefront-url ด้วย useQuery key คงที่ staleTime Infinity", () => {
-    expect(src).toMatch(/queryKey: \["storefront-url"\]/)
-    expect(src).toMatch(/staleTime: Infinity/)
-    expect(src).toMatch(/\/admin\/storefront-url/)
   })
 })

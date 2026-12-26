@@ -74,9 +74,10 @@ const byEndsAtThenCode = (a: PublicCode, b: PublicCode) => {
   return a.code < b.code ? -1 : a.code > b.code ? 1 : 0
 }
 
-// CORE-N29 (spec 01 กฎข้อ 210, ADR-056): สาธารณะ อ่านอย่างเดียว ไม่อ่าน cart/customer — query.graph ≤ 2 ครั้งต่อ request
+// CORE-N29 (spec 01 กฎข้อ 210, ADR-056): สาธารณะ อ่านอย่างเดียว ไม่อ่าน cart/customer — query.graph ≤ 3 ครั้งต่อ request (กฎข้อ 223c)
 // (1) promotion กรองธงใน DB (ทาง ① กฎข้อ 210a1 — ไม่อ่าน GB-* ที่สะสมตามจำนวนกลุ่ม) + เพดานแถว เรียงใหม่ก่อน
 // (2) affiliate เฉพาะ code ที่เหลือหลังกรอง (ไม่มีเหลือ = ไม่ query)
+// (3) CORE-N41: สกุลเงินของ region เฉพาะเมื่อ code ที่เหลือมี application_method.currency_code (ขนานกับ (2))
 export async function GET(req: MedusaRequest, res: MedusaResponse) {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { data } = await query.graph({
@@ -96,23 +97,30 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
   }
 
   const now = new Date()
-  const candidates = rows.filter((p) => isPromotionUsableNow(p, now) && publicPromotionIneligibility(p, []) === null)
+  const candidates = rows.filter((p) => isPromotionUsableNow(p, now) && publicPromotionIneligibility(p, [], null) === null)
   if (!candidates.length) {
     res.json({ promotion_codes: [] })
     return
   }
 
   const codes = candidates.map((p) => p.code)
-  const { data: affiliates } = await query.graph({
-    entity: "affiliate",
-    fields: ["code"],
-    filters: { code: [...new Set([...codes, ...codes.map((c) => c.toLowerCase())])] },
-  })
+  const [{ data: affiliates }, regionCurrencies] = await Promise.all([
+    query.graph({
+      entity: "affiliate",
+      fields: ["code"],
+      filters: { code: [...new Set([...codes, ...codes.map((c) => c.toLowerCase())])] },
+    }),
+    candidates.some((p) => p.application_method.currency_code)
+      ? query
+          .graph({ entity: "region", fields: ["currency_code"] })
+          .then(({ data }) => (data as { currency_code: string }[]).map((r) => r.currency_code))
+      : [],
+  ])
   const affiliateCodes = (affiliates as { code: string }[]).map((a) => a.code)
 
   res.json({
     promotion_codes: candidates
-      .filter((p) => publicPromotionIneligibility(p, affiliateCodes) === null)
+      .filter((p) => publicPromotionIneligibility(p, affiliateCodes, regionCurrencies) === null)
       .map(toPublic)
       .sort(byEndsAtThenCode)
       .slice(0, PUBLIC_PROMOTION_LIMIT),
