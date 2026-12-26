@@ -2,7 +2,7 @@
 
 import { transferCart } from "@lib/data/customer"
 import { StoreCart, StoreCustomer } from "@medusajs/types"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { CircleAlert } from "lucide-react"
 import { useState } from "react"
 function CartMismatchBanner(props: {

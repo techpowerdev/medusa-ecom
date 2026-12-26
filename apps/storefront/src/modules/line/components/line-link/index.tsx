@@ -61,6 +61,9 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
   const submitting = useRef(false)
   // SFUI-N20 (spec 09 กฎ 133): ปุ่มเปิดไม่ใช่ AlertDialogTrigger (dialog อยู่ท้ายส่วน) → คืน focus เองตอนปิด
   const unlinkButtonRef = useRef<HTMLButtonElement>(null)
+  // SFUI-N21 (กฎ 135a): ยกเลิกสำเร็จ → ปุ่มเปิดหายหลัง router.refresh (focus จะตก body) → ปิด dialog แล้ว focus ข้อความสำเร็จแทน
+  const successRef = useRef<HTMLDivElement>(null)
+  const unlinked = useRef(false)
 
   // แสดงผลจากหน้า LINE ครั้งเดียว — ลบ `line`/`line_error` ออกจาก URL (reload ไม่แสดงซ้ำ); notice อยู่ใน state ต่อ
   const hasFlash = flash !== null
@@ -85,6 +88,7 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
         setDialogError(result.reason)
         return
       }
+      unlinked.current = true
       setOpen(false)
       setNotice({ state: "success", message: LINE_UNLINK_SUCCESS_MESSAGE })
       router.refresh()
@@ -134,7 +138,7 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
       </p>
 
       {notice?.state === "success" && (
-        <Alert data-testid={tid("line-link-success")}>
+        <Alert ref={successRef} tabIndex={-1} data-testid={tid("line-link-success")}>
           <AlertDescription>{notice.message}</AlertDescription>
         </Alert>
       )}
@@ -143,12 +147,18 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
       )}
 
       <AlertDialog open={open} onOpenChange={onOpenChange}>
-        {/* SFUI-N20 (กฎ 133): focus เข้า dialog ที่ AlertDialogCancel (Radix) และปิดแล้วคืน focus ปุ่มเปิด แบบ CORE-N33 (review #1106) */}
+        {/* SFUI-N20 (กฎ 133): focus เข้า dialog ที่ AlertDialogCancel (Radix) และปิดแล้วคืน focus ปุ่มเปิด แบบ CORE-N33 (review #1106)
+            SFUI-N21 (กฎ 135a): ปิดเพราะยกเลิกสำเร็จ → focus ข้อความสำเร็จ (ปุ่มเปิดกำลังจะหาย) */}
         <AlertDialogContent
           data-testid={tid("line-unlink-dialog")}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            unlinkButtonRef.current?.focus()
+            if (unlinked.current) {
+              unlinked.current = false
+              successRef.current?.focus()
+            } else {
+              unlinkButtonRef.current?.focus()
+            }
           }}
         >
           <AlertDialogHeader>

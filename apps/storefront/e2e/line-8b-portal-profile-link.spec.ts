@@ -171,6 +171,8 @@ test.describe("AC-341: affiliate emailpass เชื่อม/ยกเลิก
       await expect(page.getByTestId("affiliate-line-link-success")).toHaveText(LINE_UNLINK_SUCCESS_MESSAGE)
       await expect(page.getByTestId("affiliate-line-link-status")).toHaveAttribute("data-linked", "false", { timeout: 15_000 })
       await expect(page.getByTestId("affiliate-line-link-button")).toBeVisible()
+      // SFUI-N21 (spec 09 กฎ 135a, AC-730): ปุ่มเปิดหายหลัง refresh → focus อยู่ที่ข้อความสำเร็จ ไม่ตก body
+      await expect(page.getByTestId("affiliate-line-link-success")).toBeFocused()
       expect(await affiliateLinkStatus(request, affiliate.token)).toEqual({ linked: false, password_login: true })
     })
   })

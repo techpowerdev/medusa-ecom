@@ -1,6 +1,6 @@
 import Image from "next/image"
 
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { cn } from "@/lib/utils"
 
 // LINE-8b (CLAUDE.md กฎ 3 — ผู้ใช้ 3 ที่: `line-login-button` ของร้าน/portal, `line-link-button` ของโปรไฟล์ร้าน, `affiliate-line-link-button` ของ portal; review #818)

@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { affiliateLogout, getAffiliate } from "@lib/data/affiliate-portal"
 import PortalError from "@modules/affiliate/components/portal-error"
 import PortalNav from "@modules/affiliate/components/portal-nav"

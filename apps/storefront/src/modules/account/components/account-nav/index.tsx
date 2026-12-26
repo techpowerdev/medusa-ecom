@@ -1,7 +1,7 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Spinner } from "@/components/ui/spinner"
 import { useLinkStatus } from "next/link"
 import { useParams, usePathname } from "next/navigation"
