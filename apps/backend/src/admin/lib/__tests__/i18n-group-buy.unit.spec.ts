@@ -78,7 +78,7 @@ describe("AC-4a ตัวแทน group buy: ข้อความ lazy ตา�
     // GB-N19 (spec 04 กฎข้อ 72): ชื่อช่องผ่าน FIELD_NAMES
     [
       { target_type: "people", target_value: "6", max_people_per_group: "5" },
-      "Target can't be reached: Target 6 > Max people per group 5",
+      "Target can't be reached: Target 6 exceeds Max people per group 5",
     ],
   ])("toCampaignBody %p → en %p และ th มีอักษรไทย", async (patch, message) => {
     const error = () => {
@@ -88,6 +88,20 @@ describe("AC-4a ตัวแทน group buy: ข้อความ lazy ตา�
     expect(error()).toBe(message)
     await getI18n().changeLanguage("th")
     expect(error()).toMatch(THAI)
+  })
+
+  // GB-N36 (spec 04 กฎ 91, AC-711): ถ้อยคำเทียบเป้ากับขีดจำกัดตรงกันทั้งสองภาษา — en "exceeds" / th "เกิน" (ไม่ใช้ ">")
+  it("targetUnreachable: en exceeds / th เกิน, no \">\" in either language", async () => {
+    const error = () => {
+      const result = toCampaignBody({ ...validForm(), target_type: "units", target_value: "11", max_units_per_person: "2", max_people_per_group: "5" })
+      return "error" in result ? result.error : undefined
+    }
+    expect(error()).toBe("Target can't be reached: Target 11 exceeds Max units per person 2 × Max people per group 5")
+    await getI18n().changeLanguage("th")
+    expect(error()).toBe("ไม่มีทางครบเป้า: เป้าหมาย 11 เกิน จำนวนชิ้นสูงสุดต่อคน 2 × จำนวนคนสูงสุดต่อกลุ่ม 5")
+    for (const lng of [en, th]) {
+      expect(lng["form.errors.targetUnreachable"]).not.toMatch(/>/)
+    }
   })
 
   it("flash sale: ข้อความจำนวนเต็มบวก (refine + fieldErrorMap) ตามภาษา", async () => {

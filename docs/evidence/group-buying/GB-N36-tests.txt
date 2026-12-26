@@ -1,0 +1,18 @@
+# GB-N36 — ฟอร์มสร้างแคมเปญล้าง error ของกฎ 72 ทั้งชุด + ถ้อยคำ exceeds/เกิน (spec 04 กฎ 91, AC-709–711) — 2026-12-26
+
+## RED (บน develop)
+- unit: 14 failed (targetReachErrorsToClear ไม่มี 11 เคส + ถ้อยคำ exceeds/เกิน 3 เคส)
+- e2e AC-710 ด้วยโค้ด develop: ล้มที่ถ้อยคำ (Received "Target 6 > Max people per group 5"); ใส่เฉพาะ i18n ใหม่แล้วล้มที่ expect(gb-target-value-error).toBeHidden() — Received: visible (error ค้างหลังแก้ max people)
+
+## GREEN — unit
+PASS src/admin/lib/__tests__/i18n-group-buy.unit.spec.ts
+PASS src/admin/lib/__tests__/group-buy-form.unit.spec.ts
+Tests:       162 passed, 162 total
+
+## GREEN — e2e admin (lng=en, backend local :9258) ทุก spec ที่อ้างฟอร์มสร้างแคมเปญ
+- e2e/admin-create-double-submit.spec.ts, e2e/admin-i18n-group-buy.spec.ts, e2e/group-buy-admin-form.spec.ts (รวม GB-N19 AC-613 + GB-N36 AC-710), e2e/group-buy-admin-pages.spec.ts
+- 39 passed (2.6m), retries=0
+
+## ชุดเต็ม
+- pnpm --filter backend test:unit: Test Suites: 171 passed, 171 total Tests:       3403 passed, 3403 total 
+- pnpm lint: 0 errors · pnpm typecheck: ผ่าน

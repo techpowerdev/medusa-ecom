@@ -203,7 +203,7 @@
       "percentageMax": "ส่วนลดแบบเปอร์เซ็นต์ต้องไม่เกิน 100",
       "product": "เลือกสินค้าของแคมเปญนี้",
       "maxQuantityBelowUnits": "จำนวนสูงสุดที่ได้ส่วนลดต้องไม่น้อยกว่าจำนวนชิ้นสูงสุดต่อคน",
-      "targetUnreachable": "ไม่มีทางครบเป้า: {{target}} > {{limits}}"
+      "targetUnreachable": "ไม่มีทางครบเป้า: {{target}} เกิน {{limits}}"
     }
   },
   "flashSale": {
