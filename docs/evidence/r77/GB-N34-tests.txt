@@ -1,0 +1,15 @@
+GB-N34 — หน้ารายการกลุ่มไม่อ่าน membership ตอนไม่ login (spec 04 กฎ 84, AC-679)
+รันในเครื่อง 2026-12-26 (backend :9252, storefront :8252 next build + start ของ branch นี้)
+
+[red ก่อนแก้]
+- unit src/gb-n23-group-list-page.test.tsx (GB-N34): 1 failed — listGroupBuyMemberships ถูกเรียก 1 ครั้งตอนไม่ login (คาด 0)
+
+[green]
+unit
+  src/gb-n23-group-list-page.test.tsx                               8 passed
+  pnpm --filter storefront test:unit                                265 files / 3694 tests passed
+  pnpm --filter storefront test:e2e:unit                            434 passed
+e2e (chromium — spec ที่เปิดหน้า /<cc>/group-buy/<id>)
+  e2e/gb-n23-group-list.spec.ts, e2e/gb-n24-home-group-card.spec.ts, e2e/gb-n26-group-page-edge.spec.ts   7 passed
+lint/typecheck
+  pnpm lint (0 errors) && pnpm typecheck ผ่าน
