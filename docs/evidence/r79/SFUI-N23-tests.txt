@@ -1,0 +1,62 @@
+SFUI-N23 — ปุ่มค่า option บน PDP เรียงตาม rank แล้ว natural (spec 09 กฎ 136, AC-744–747)
+รันในเครื่อง 2026-12-27 บน worktree feat/SFUI-N23-option-value-order (ฐาน develop c0005b9f)
+stack: backend medusa develop :9263 (DB ของ task, seed), storefront next build + next start :8263
+
+== Red (ก่อนแก้) ==
+unit src/sfui-n23-option-value-order.test.tsx กับ helper stub ที่ไม่เรียง + OptionSelect/OptionsPicker ของ develop: 6 failed | 1 passed (7)
+  OptionSelect/OptionsPicker ได้ ["1000","2000","500"] แทน ["500","1000","2000"]
+e2e e2e/sfui-n23-option-value-order.spec.ts บน UI ของ develop (next dev):
+  AC-746 (390) ได้ ["1000","2000","500"] แทน ["500","1000","2000"]
+  AC-747 (390) ได้ ["1000","2000","500"] แทน ["2000","1000","500"]
+
+== Green: unit (vitest) ==
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+
+unit ทั้งชุด storefront: Test Files 274 passed (274), Tests 3773 passed (3773)
+test:e2e:unit: 443 passed
+
+== Green: e2e (chromium, production build) ==
+[92/99] [chromium] › e2e/sfui-n23-option-value-order.spec.ts:83:7 › AC-746 ค่า option ไม่มี rank → ปุ่มเรียง 500, 1000, 2000 (390)
+[93/99] [chromium] › e2e/sfui-n23-option-value-order.spec.ts:92:7 › AC-747 ตั้ง ranks ผ่าน admin → ปุ่มเรียงตาม rank แล้วค่าที่ไม่มี rank ต่อท้าย (390)
+[94/99] [chromium] › e2e/sfui-n23-option-value-order.spec.ts:83:7 › AC-746 ค่า option ไม่มี rank → ปุ่มเรียง 500, 1000, 2000 (1280)
+[95/99] [chromium] › e2e/sfui-n23-option-value-order.spec.ts:92:7 › AC-747 ตั้ง ranks ผ่าน admin → ปุ่มเรียงตาม rank แล้วค่าที่ไม่มี rank ต่อท้าย (1280)
+ไฟล์ที่อ้าง PDP/option-button/product-options/group-options/option-refinement (32 ไฟล์ รวมไฟล์ใหม่):
+  e2e/sfui-n23-option-value-order.spec.ts
+  e2e/affiliate-last-click.spec.ts
+  e2e/core-108-pagination-chip.spec.ts
+  e2e/core-19a-nav-cart-search.spec.ts
+  e2e/core-24-pdp-quantity.spec.ts
+  e2e/core-25-pdp-option-reset.spec.ts
+  e2e/core-32-shipping-profile-filter.spec.ts
+  e2e/core-4e-checkout-polish.spec.ts
+  e2e/core-87-facet-heading.spec.ts
+  e2e/core-93-label-chip.spec.ts
+  e2e/core-store.spec.ts
+  e2e/ev-30-confirm-shipping-address.spec.ts
+  e2e/ev-n4-partner-block-variant.spec.ts
+  e2e/group-buy-join.spec.ts
+  e2e/group-buy-ui-polish.spec.ts
+  e2e/sfui-12c-feature-forms.spec.ts
+  e2e/sfui-16-select.spec.ts
+  e2e/sfui-18-thai-address.spec.ts
+  e2e/sfui-19d-refinements.spec.ts
+  e2e/sfui-24b-manual-findings.spec.ts
+  e2e/sfui-25a-manual-findings.spec.ts
+  e2e/sfui-26l-group-join-layout.spec.ts
+  e2e/sfui-27-focus-under-header.spec.ts
+  e2e/sfui-3b-sheet.spec.ts
+  e2e/sfui-4-store.spec.ts
+  e2e/sfui-8-floating-label.spec.ts
+  e2e/sfui-9b-font.spec.ts
+  e2e/sfui-n21-pdp-variant-gallery.spec.ts
+  e2e/thai-ui-checkout.spec.ts
+  e2e/thai-ui-pages.spec.ts
+  e2e/sfui-21c-choice-card.spec.ts
+  e2e/sfui-19-button-size.spec.ts
+ผลรวม: 95 passed, 4 skipped (test ที่ต้องใช้ Stripe key จริง — รอ CI)
+
+== lint / typecheck / build ==
+pnpm lint: 0 errors (warning เดิม 26 — ไม่มีของไฟล์ที่ task นี้เพิ่ม; options-picker:54 set-state-in-effect เป็นของเดิม)
+pnpm typecheck: ผ่าน
+pnpm --filter storefront build: ผ่าน
