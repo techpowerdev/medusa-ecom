@@ -27,6 +27,8 @@ vi.mock("next/navigation", () => ({
     throw new Error("NEXT_NOT_FOUND")
   },
   useRouter: () => ({ push: vi.fn() }),
+  // GB-N33: CreateTeamButton ใช้ path ของหน้าเป็น return_to
+  usePathname: () => "/th/group-buy/gbc_1",
   useParams: () => ({ countryCode: "th" }),
 }))
 vi.mock("@lib/data/group-buy", () => ({

@@ -1957,7 +1957,7 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
 | GB-N30 | carousel `home-campaigns` ไม่เคารพ `prefers-reduced-motion` (ตั้ง duration/jump ผ่าน wrapper ใน `src/components/`) + ทดสอบปัดบน iOS Safari จริง | qa #1125 | — | ☐ |
 | GB-N31 | e2e `gb-n25-home-campaigns-layout` เพิ่ม `expectMobileRow` ที่ 768 (ช่วง 640–1023) | review #1125 | — | ☐ |
 | GB-N32 | `pnpm dlx shadcn@4.23.1 add progress` แล้วใช้ร่วม `/g/` (`group-page/index.tsx`) และหน้ารายการ (`group-list-item.tsx`) + `e2e/support/shadcn-ui.json` | review #1116 | — | ☐ |
-| GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม | builder #1116 | — | ☐ |
+| GB-N33 | `CreateTeamButton` login แล้วกลับหน้าแรก ไม่กลับหน้าที่กด (หน้ารายการกลุ่ม) — ต้องปรับ `core-30-login-return` ที่ผูกพฤติกรรมเดิม (กฎ 85, AC-691–692) | builder #1116 | — | ☑ |
 | GB-N34 | หน้ารายการกลุ่มเรียก `listGroupBuyMemberships()` แม้ไม่ login (ได้ 401) → ข้ามเมื่อไม่มี auth cookie | review #1116 | — | ☑ (กฎ 84, AC-679) |
 | GB-N35 | test/hygiene backend r75: integration GB-N17 เคสเป้า units/orders ปิดรับ (ลบ `progress_*` จาก fields แล้วไม่มี test ล้ม), AC-614 leave ผ่าน route แทน service ตรง, `COUNTED_`/`ACTIVE_MEMBERSHIP_STATUSES` import จากแหล่งเดียว | review #1093, #1095, #1092 | — | ☐ |
 | GB-N36 | ฟอร์ม admin แคมเปญ (GB-N19): แก้ช่องหนึ่งแล้ว error ของอีกช่องในชุดเดียวกันค้างจน submit ใหม่ → `clearErrors` ทั้งชุด + ถ้อยคำ ">" กับ "เกิน" ให้ตรงกัน | review #1101 | — | ☐ |
@@ -2001,6 +2001,18 @@ GB-N22 (หลัง GB-N12 + GB-N20) → GB-N23 → (GB-N24 หลัง GB-N14
     (แบบหน้า `/g/` ของ GB-N26) — ไม่ login หรือ `retrieveCustomer` ล้ม → ไม่ยิง request (เดิมได้ 401 ทุกครั้ง) และ `myGroupId` = null (ไม่รู้ = ไม่ซ่อนอะไร ตามเดิม)
 - ☑ AC-679 (กฎ 84) unit `src/gb-n23-group-list-page.test.tsx`: ไม่ login → `listGroupBuyMemberships` 0 ครั้ง ทุกแถวตามสถานะแบบไม่ระบุลูกค้า; login → 1 ครั้ง และแถวของตัวเองเป็น `mine`;
   `retrieveCustomer` reject → 0 ครั้ง · unit เดิมของ AC-619 ผ่าน (ตั้งลูกค้าที่ login ในเคสที่มี membership)
+
+### Business rules (follow-up หลัง r76 — spec 04)
+85. (GB-N33 — builder #1116) ลูกค้าที่ยังไม่ login กด `group-create-team-button` (`modules/home/components/campaigns/create-team-button.tsx` — การ์ดหน้าแรก/carousel และหน้ารายการกลุ่ม
+    `/<cc>/group-buy/<campaign_id>`) → `loginPathForReturn(<cc>, safeReturnTo(<pathname ของหน้าที่กด>) ?? "/<cc>")` (path จาก `usePathname`, ไม่มี query) แล้ว login สำเร็จกลับหน้านั้น
+    ตามกลไกเดิมของ spec 01 กฎ 87/165 (CORE-30/CORE-103) — แทนค่า hard-code หน้าแรกเดิม; หน้าแรกได้ `/<cc>` เท่าเดิม; หลังกลับ**ไม่**สร้างทีมให้อัตโนมัติ (คงกฎ 87)
+    และปุ่มคง disabled จนเปลี่ยนหน้า (GB-7c กฎ 29g)
+
+### Acceptance criteria (follow-up หลัง r76 — spec 04)
+- ☑ AC-691 (GB-N33, กฎ 85) unit render ของจริง `src/gb-n33-create-team-login-return.test.tsx` (action คืน `unauthorized`): pathname `/th/group-buy/gbc_1` → `router.push(loginPathForReturn("th", "/th/group-buy/gbc_1"))`
+  (ล้มบน develop — ได้ `/th`); `/th` → `/th`; path ที่ `safeReturnTo` ไม่รับ (`/th/account`) → `/th`; action ครั้งเดียวและปุ่ม disabled หลังกด
+- ☑ AC-692 (GB-N33, กฎ 85) e2e `e2e/core-30-login-return.spec.ts`: test หน้าแรกของ AC-123 คงเดิม (`return_to` = `/th`, กลับ `/th`, ทีมไม่เพิ่ม — setup แคมเปญย้ายเป็น helper `teamCampaign`)
+  + test ใหม่ หน้ารายการกลุ่ม: ไม่ login กดสร้างทีมที่ `/th/group-buy/<id>` → `return_to` = path นั้น → login → กลับ path นั้นไม่มี query, ปุ่มสร้างทีมยังอยู่ และจำนวนทีม = 0 (ล้มบน develop)
 
 ## Open questions
 - ~~**Q24**~~ **ตัดสินแล้ว (owner 2026-11-21) = (ก)** ล็อก `GB-<token>` ตลอดอายุกลุ่ม (ADR-026 accepted) → GB-25 — คำถามเดิม: (รอบ 40, ADR-026) "ล็อกส่วนลดตอน join" ตีความว่า **ส่วนลดของกลุ่ม (`GB-<token>`) แก้ไม่ได้ตลอดอายุกลุ่ม** เพื่อให้สมาชิกกลุ่มเดียวกันได้ส่วนลดเท่ากัน (ส่วนลดของแต่ละคนถูก freeze ใน draft order ตอน join อยู่แล้ว — กฎข้อ 5)

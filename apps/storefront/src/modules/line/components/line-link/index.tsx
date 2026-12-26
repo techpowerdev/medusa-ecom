@@ -7,6 +7,7 @@ import { Button } from "@/components/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -58,6 +59,8 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
   const [dialogError, setDialogError] = useState<LineLinkFailure | null>(null)
   // กันกดยืนยันซ้ำก่อน state disabled ถูก render
   const submitting = useRef(false)
+  // SFUI-N20 (spec 09 กฎ 133): ปุ่มเปิดไม่ใช่ AlertDialogTrigger (dialog อยู่ท้ายส่วน) → คืน focus เองตอนปิด
+  const unlinkButtonRef = useRef<HTMLButtonElement>(null)
 
   // แสดงผลจากหน้า LINE ครั้งเดียว — ลบ `line`/`line_error` ออกจาก URL (reload ไม่แสดงซ้ำ); notice อยู่ใน state ต่อ
   const hasFlash = flash !== null
@@ -107,7 +110,13 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
             <LineButton href={lineLinkHref(countryCode, actor)} testId={tid("line-link-button")} label="เชื่อม LINE" />
           )}
           {status.linked && status.passwordLogin && (
-            <Button variant="outline" type="button" onClick={() => onOpenChange(true)} data-testid={tid("line-unlink-button")}>
+            <Button
+              ref={unlinkButtonRef}
+              variant="outline"
+              type="button"
+              onClick={() => onOpenChange(true)}
+              data-testid={tid("line-unlink-button")}
+            >
               ยกเลิกการเชื่อม
             </Button>
           )}
@@ -134,7 +143,14 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
       )}
 
       <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent data-testid={tid("line-unlink-dialog")}>
+        {/* SFUI-N20 (กฎ 133): focus เข้า dialog ที่ AlertDialogCancel (Radix) และปิดแล้วคืน focus ปุ่มเปิด แบบ CORE-N33 (review #1106) */}
+        <AlertDialogContent
+          data-testid={tid("line-unlink-dialog")}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            unlinkButtonRef.current?.focus()
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>ยกเลิกการเชื่อมบัญชี LINE?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -143,15 +159,9 @@ const LineLink = ({ countryCode, status, flash, actor = "customer" }: Props) => 
           </AlertDialogHeader>
           {dialogError && <ErrorMessage error={LINE_LINK_MESSAGES[dialogError]} data-testid={tid("line-unlink-error")} />}
           <AlertDialogFooter>
-            <Button
-              variant="outline"
-              type="button"
-              disabled={pending}
-              onClick={() => onOpenChange(false)}
-              data-testid={tid("line-unlink-cancel")}
-            >
+            <AlertDialogCancel disabled={pending} data-testid={tid("line-unlink-cancel")}>
               ไม่ยกเลิก
-            </Button>
+            </AlertDialogCancel>
             <Button
               variant="destructive"
               type="button"

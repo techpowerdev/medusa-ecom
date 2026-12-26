@@ -5204,3 +5204,18 @@ release: **CORE-N32–N36 ออก release เดียวกัน** (N32 ล�
 - ☑ AC-669 (CORE-N40) เอกสาร: `docs/ops/production.md` มีหัวข้อ "ซ่อนสินค้าจากหน้าร้าน (CORE-N40)" ที่ระบุ status `draft` เป็นวิธีซ่อน, ห้ามใช้การถอดออกจาก sales channel,
   อ้าง `applySalesChannelCrossModuleFilter` และวิธีตรวจหลังซ่อน; spec 07 เช็กลิสต์ bump ข้อ 29a ตรวจ middleware นี้ตอน bump; unit `ops-runbook`/`backup-runbook`/`line-env-docs`/
   `prod-guards`/`ci-workflow` (อ่าน `production.md`) ผ่าน
+
+| CORE-N46 | หลังกดยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` focus ตกที่ `body` (ปุ่มการ์ด disabled ตอนคืน focus) — ตรวจซ้ำหลัง CORE-N36 แล้วกำหนดปลายทาง focus (กฎ 225, AC-689–690) | review #1106 | — | ☑ |
+| CORE-N47 | nit ของ CORE-N38/N39: เช็กลิสต์ bump spec 07 ข้อ 21 ระบุว่า context exclusivity พึ่ง `listActivePromotions` + `now` ของ hook กับ `computeActions` แยกกัน (race ระดับ ms) | review #1126 | CORE-N39 | ☐ |
+
+### Business rules (follow-up หลัง r76 — spec 01)
+225. (CORE-N46 — review #1106) ปลายทาง focus หลังยืนยันโค้ดแทนราคาแฟลชใน `discount-dialog` (กฎ 218c) **สำเร็จ** (กล่องปิดตามกฎ 217f) = `add-discount-button`
+     (ปุ่ม `DialogTrigger` ที่เปิดกล่อง — ค่าเริ่มของ Radix Dialog เหมือนใส่สำเร็จจากฟอร์ม/การ์ดที่ไม่มีแฟลช และยืนยันจาก notice ของกฎ 219c) และคงอยู่หลัง cart refresh;
+     ระหว่างส่ง focus อยู่ใน `discount-dialog` (ปุ่มยืนยันถูกถอดเมื่อกลับหน้ารายการ — FocusScope ย้ายไป container) ไม่ตกที่ `body`; ล้ม → ปุ่มการ์ดเดิม (กฎ 218c, review #1120) และ
+     ยกเลิกจาก notice → `pending-promo-apply` (กฎ 219c) คงเดิม · ตรวจซ้ำบน develop `3069c404`: nit ของ review #1106 เกิดกับ `AlertDialog` ซ้อนของ CORE-N33 ซึ่ง CORE-N36 ถอดแล้ว (กฎ 218d) —
+     ทาง in-dialog ได้ปลายทางนี้อยู่แล้วทั้ง `/cart` และ `/checkout` (คลิกและ Enter) → CORE-N46 ไม่แก้โค้ด เพิ่ม test กันถอยหลัง
+
+### Acceptance criteria (follow-up หลัง r76 — spec 01)
+- ☑ AC-689 (CORE-N46, กฎ 225) unit render ของจริง `src/core-n46-flash-confirm-focus.test.tsx`: แฟลช → การ์ด → `public-promo-confirm-apply` → action ค้าง (ปุ่มการ์ด disabled) แล้วสำเร็จ → `discount-dialog` ถูกถอด
+  และ `document.activeElement` = `add-discount-button`; ตัวควบคุม: การ์ดไม่มีแฟลชใส่สำเร็จ → `add-discount-button` เช่นกัน (ผ่านบน develop — กันถอยหลัง ไม่มีขั้นล้มเพราะพฤติกรรมถูกอยู่แล้ว)
+- ☑ AC-690 (CORE-N46, กฎ 225) e2e `e2e/core-n33-public-promo-flash-confirm.spec.ts` ขั้น 1280 ยืนยันแล้วกล่องปิด: `add-discount-button` focused ทันที และยัง focused หลัง subtotal เปลี่ยนเป็นราคาปกติ (cart refresh)
